@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151619">
+<meta name="description" content="Run a live production company. Book shows, staff crew, and call the cuts live.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Show Day">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Show Day: Live Production Sim</title>
+<style>
+:root{--bg:#f3f1ec;--panel:#fff;--ink:#222120;--muted:#6d6961;--line:#dcd7cd;--accent:#c4862a;--soft:#ece7dd;--good:#5a8466;--mid:#a88a4a;--low:#8d8a84;--field:#e4e9df}
+@media (prefers-color-scheme:dark){:root{--bg:#151619;--panel:#1e1f23;--ink:#ecebe7;--muted:#9b978f;--line:#303137;--accent:#d9a04a;--soft:#25262b;--good:#82ad8b;--mid:#c9a865;--low:#6f6c67;--field:#1f2a22}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+a{color:var(--accent)}
+#app{max-width:1120px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+.tile,button{touch-action:manipulation}
+h1{font-size:44px;margin:0 0 4px;letter-spacing:-.5px}
+h2{font-size:24px;margin:4px 0 10px}
+h3{font-size:19px;margin:2px 0 8px}
+button{font:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);border-color:var(--accent);color:#1a1307;font-weight:600}
+button.ghost{background:transparent}
+button.small,.small{font-size:14px}
+.muted{color:var(--muted)}
+input,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.co{font-size:26px;font-weight:700}
+.stats{display:flex;gap:22px;flex-wrap:wrap}
+.stats div{display:flex;flex-direction:column;align-items:flex-end}
+.stats span{font-size:13px;color:var(--muted)}
+.stats b{font-size:22px}
+.tabs{display:flex;gap:6px;margin:16px 0;flex-wrap:wrap}
+.tabs button{background:transparent;border-color:transparent}
+.tabs button.on{background:var(--panel);border-color:var(--line);font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel{margin-top:14px}
+.panel.soft{background:var(--soft);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.card.dim{opacity:.6}
+.card button{margin-top:10px;width:100%}
+.kicker{font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+.row span{color:var(--muted)}
+.bar{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center;font-size:14px;margin:4px 0;color:var(--muted)}
+.track{height:8px;background:var(--soft);border-radius:6px;overflow:hidden}
+.fill{height:100%;background:var(--good);border-radius:6px}
+.fill.mid{background:var(--mid)}.fill.low{background:var(--low)}
+.skills{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0;text-align:center}
+.skills div{background:var(--soft);border-radius:8px;padding:4px}
+.skills span{display:block;font-size:12px;color:var(--muted)}
+.btns{display:flex;gap:8px}.btns button{flex:1}
+.note{background:var(--soft);border-left:3px solid var(--accent);padding:10px 14px;border-radius:8px;margin-bottom:14px}
+.slot{display:grid;grid-template-columns:170px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.check{display:flex;gap:10px;align-items:center;margin:12px 0}.check input{width:auto;transform:scale(1.3)}
+.showtop{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.livetag{display:inline-block;background:var(--accent);color:#1a1307;font-weight:700;font-size:13px;padding:2px 8px;border-radius:6px;margin-right:8px;letter-spacing:1px}
+.prog{height:6px;background:var(--soft);border-radius:4px;margin:12px 0 16px;overflow:hidden}
+#progbar{height:100%;background:var(--accent);width:0;transition:width .25s linear}
+.grid2{display:grid;grid-template-columns:1.15fr 1fr;gap:16px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}.slot{grid-template-columns:1fr}}
+.pgm{background:#0e0f11;color:#e9e7e2;border-radius:12px;height:170px;display:flex;flex-direction:column;justify-content:center;align-items:center;border:3px solid var(--accent);transition:opacity .08s}
+.pgm.cut{opacity:.35}
+.pgm .big{font-size:30px;font-weight:700}
+.pgm .soft{opacity:.7}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+.tile{text-align:left;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--soft);min-height:92px}
+.tile.live{border-color:var(--accent)}
+.tile.hot .tst{color:var(--good);font-weight:700}
+.tile.soft .tshot{filter:blur(1.5px);opacity:.6}
+.tnum{font-weight:700}
+.pgmtag{background:var(--accent);color:#1a1307;font-size:11px;padding:1px 6px;border-radius:4px;margin-left:4px}
+.tst{font-size:14px;color:var(--muted);margin-top:2px}
+.hint{font-size:14px;color:var(--muted);margin-top:10px}
+.map{width:100%;height:auto;display:block}
+.map .field{fill:var(--field);stroke:var(--line)}
+.map text{fill:var(--ink);font-size:13px;text-anchor:middle;font-family:system-ui}
+.map .lbl{fill:var(--muted);font-size:12px}
+.map .camc{fill:var(--panel);stroke:var(--line);stroke-width:2}
+.map .camc.on{stroke:var(--accent);stroke-width:3}
+.map .act{fill:var(--accent);opacity:.85;transition:transform .9s ease}
+.map .actring{fill:none;stroke:var(--accent);opacity:.4;transition:transform .9s ease}
+.meters .bar{grid-template-columns:80px 1fr 40px;font-size:15px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+#modal[hidden]{display:none}
+.dialog{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;max-width:540px;width:100%}
+.opts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.opt{text-align:left;display:flex;flex-direction:column;gap:2px}
+.stars{font-size:40px;color:var(--accent);letter-spacing:4px}
+.quote{font-size:20px;font-style:italic;margin:6px 0 4px}
+ul.log{padding-left:18px;margin:6px 0}ul.log li{margin:4px 0}
+.foot{margin-top:30px;display:flex;justify-content:flex-end}
+.howto{line-height:1.6}
+.src li{margin:6px 0}
+.clock{font-variant-numeric:tabular-nums}
+
+.pgmc{width:100%;height:auto;display:block;border-radius:12px;border:3px solid var(--accent);background:#000}
+.mapc{width:100%;height:auto;display:block;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.tile{padding:0;overflow:hidden;min-height:0}
+.tile canvas{width:100%;height:auto;display:block}
+.tlab{padding:6px 10px;font-size:14px}
+.tile.hot{border-color:var(--good)}
+.tile.live{border-color:var(--accent)}
+#modal{align-items:flex-end;justify-content:flex-end;background:rgba(0,0,0,.12)}
+@media(max-width:820px){#modal{justify-content:center}}
+#modal .dialog{box-shadow:0 10px 40px rgba(0,0,0,.35);margin-bottom:8px}
+.vurow{display:flex;align-items:center;gap:10px;margin-top:8px}.vurow canvas{flex:1;max-width:300px;height:22px}
+.feedbox{margin-top:12px;min-height:120px;display:flex;flex-direction:column;gap:4px}
+.av{border-radius:50%;flex:none}
+.who{display:flex;gap:12px;align-items:center}
+.venue{width:calc(100% + 32px);margin:-16px -16px 12px;display:block;border-radius:14px 14px 0 0}
+.crewrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal" hidden></div>
+<script>
+const $=s=>document.querySelector(s);
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const money=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const first=n=>n.split(' ')[0];
+const dots=(n,m)=>'●'.repeat(n)+'○'.repeat(m-n);
+const r25=n=>Math.round(n/25)*25;
+
+/* calendar: week 1 starts Monday, Nov 16, 2026 */
+const START=new Date(2026,10,16);
+const weekDate=w=>{const d=new Date(START);d.setDate(d.getDate()+(w-1)*7);return d};
+const fmtDate=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+const monthOf=w=>weekDate(w).getMonth()+1;
+
+const FIRST=['Mara','Jules','Dee','Hector','Priya','Cole','Tasha','Ren','Big Mike','Luz','Omar','Kit','Sam','Bea','Theo','Nico','Ivy','Rafa','Gus','June','Dante','Wren'];
+const LAST=['Reyes','Okafor','Lind','Barrow','Nakamura','Holt','Vega','Pryce','Duarte','Kowal','Sutton','Ames','Ortiz','Byrne'];
+const ROLES={A1:'Audio (A1)',CAM:'Camera Op',GFX:'Graphics',UTIL:'Utility'};
+/* 10-hour day rates. CAM and A1 ranges from posted gigs (see Sources). GFX and UTIL are estimates. */
+const RATE={CAM:[275,750],A1:[450,850],GFX:[350,650],UTIL:[250,400]};
+const rateFor=(role,sk)=>r25(RATE[role][0]+(RATE[role][1]-RATE[role][0])*(sk-1)/9);
+const TRAITS=[
+ {k:'calm',n:'Calm under pressure',d:'better odds when things go wrong'},
+ {k:'coffee',n:'Coffee powered',d:'loses energy slower'},
+ {k:'chatty',n:'Chatty on comms',d:'lifts the whole crew after a show'},
+ {k:'nerd',n:'Gear nerd',d:'great with power, signal and network problems'},
+ {k:'pro',n:'Old pro',d:'steady framing, quotes a higher rate'},
+ {k:'green',n:'Eager rookie',d:'learns fast'}
+];
+const GIGS=[
+ {n:'Friday Night Football',client:'School district',type:'sports',pay:[1500,2000],cams:2,gfx:false,rep:0,diff:1,hours:6.5,days:1,months:[8,9,10],note:'Regular-season streaming rights belong to the school.'},
+ {n:'Sunday Service Stream',client:'Community church',type:'service',pay:[1800,2400],cams:2,gfx:false,rep:0,diff:1,hours:5.5,days:1},
+ {n:'Wedding Livestream',client:'The couple',type:'event',pay:[1500,2500],cams:2,gfx:false,rep:0,diff:1,hours:8,days:1},
+ {n:'Club Night Livestream',client:'Downtown venue',type:'club',pay:[1800,2500],cams:2,gfx:false,rep:4,diff:2,hours:8,days:1,coi:true},
+ {n:'Basketball Doubleheader',client:'Athletics department',type:'sports',pay:[1800,2400],cams:2,gfx:true,rep:6,diff:2,hours:7,days:1,months:[11,12,1,2]},
+ {n:'Graduation Ceremony',client:'School district',type:'service',pay:[1800,3000],cams:3,gfx:true,rep:6,diff:2,hours:6,days:1,months:[5,6]},
+ {n:'UIL Playoff Game',client:'Local media outlet',type:'sports',pay:[2000,2500],cams:3,gfx:true,rep:10,diff:3,hours:7,days:1,months:[11,12],playoff:true,note:'Victory+ and NFHS Network pick their playoff games first. If either takes this one, your booking is off.'},
+ {n:'Corporate Town Hall',client:'Regional bank',type:'corp',pay:[4500,7000],cams:3,gfx:true,rep:12,diff:2,hours:10,days:1,coi:true},
+ {n:'Concert Livestream',client:'Promoter',type:'event',pay:[6000,10000],cams:3,gfx:true,rep:25,diff:3,hours:12,days:1,coi:true},
+ {n:'Esports Tournament',client:'Gaming league',type:'corp',pay:[7000,10000],cams:4,gfx:true,rep:35,diff:3,hours:12,days:1,coi:true},
+ {n:'Conference General Session',client:'Industry association',type:'corp',pay:[15000,22000],cams:4,gfx:true,rep:50,diff:4,hours:12,days:2,coi:true}
+];
+const SEGS={sports:['Pregame','First quarter','Second quarter','Halftime','Third quarter','Fourth quarter','Postgame'],service:['Walk-in','Opening','Main program','Announcements','Close'],event:['Doors','Opening','Main set','Encore','Close'],club:['Doors','Opener','Headliner','Late set'],corp:['Walk-in','Keynote','Panel','Q and A','Close']};
+const SHOTS={sports:['Wide high','Tight follow','Sideline','End zone'],service:['Center wide','Podium tight','Stage left','Crowd'],event:['Wide','Tight on stage','Stage left','Crowd'],club:['Wide','DJ tight','Dance floor','Bar side'],corp:['Wide','Speaker tight','Panel','Audience']};
+const GEAR=[
+ {k:'vixia',n:'Canon VIXIA HF G21 camcorder',d:'Prosumer camera with 20x zoom. HDMI out.',cost:699,cam:true},
+ {k:'ursa',n:'URSA Broadcast G2 with Fujinon 16x lens',d:'Broadcast camera chain. Noticeably better picture. SDI out.',cost:9814,cam:true,req:()=>S.gear.sw>=2,reqT:'Needs the SDI switcher first'},
+ {k:'sw',n:'ATEM 2 M/E Constellation HD',d:'SDI production switcher. Cleaner shows. Required for broadcast cameras.',cost:1695,max:2},
+ {k:'mics',n:'Shure SLX-D handheld wireless system',d:'Each spare system is an instant fix for a mic dropout.',cost:709,max:6},
+ {k:'ups',n:'Tripp Lite 1500VA rackmount UPS',d:'Rides through power blips.',cost:942,max:1},
+ {k:'comms',n:'Hollyland Solidcom C1 intercom, 4 headsets',d:'Wireless backup when wired comms die.',cost:799,max:2},
+ {k:'bond',n:'Bonded cellular encoder',d:'Keeps the stream up when venue internet fails.',cost:2595,max:1}
+];
+const RENT_CAM=650, GFX_KIT=180, INS_MONTH=51, NET_WEEKS=4;
+const REVIEWS={5:['Flawless. We want you back.','Best stream we have ever had.'],4:['Really solid. A couple tiny things.','Great crew, great show.'],3:['It got done. Some rough spots.','Fine overall. We noticed a few misses.'],2:['We got complaints from viewers.','Not quite what we were hoping for.'],1:['That one was a struggle.','We should talk before the next one.']};
+
+const INCIDENTS=[
+{t:'Wireless mic dropout',fx:'mic',d:()=>"The main talker's handheld is crackling and cutting out.",opts:[
+ {l:'Hand them a spare wireless system',use:'mics',req:()=>S.gear.mics>1,reqT:'Needs a spare wireless mic system (Gear)',ok:'Clean swap. Hardly anyone noticed.'},
+ {l:'Have your A1 swap the batteries',role:'A1',diff:4,ok:'swapped batteries in under a minute.',fail:'got there late. A rough minute on air.',failFx:{audio:-12,client:-6}},
+ {l:'Push through it',ok:'You pushed through. Audio was rough for a while.',okFx:{audio:-15,client:-8}}]},
+{t:'RF interference',fx:'rf',d:()=>'Something in the building is stepping on your wireless frequency. Hits and dropouts.',opts:[
+ {l:'A1 rescans and moves the frequency',role:'A1',diff:5,nerd:true,ok:'found a clean frequency and moved everyone.',fail:'took a while to find clear spectrum.',okFx:{audio:-3},failFx:{audio:-14,client:-5}},
+ {l:'Switch to a wired mic',ok:'Wired mic works, but the talker is stuck at the podium.',okFx:{audio:-5,client:-3}}]},
+{t:'Feedback squeal',fx:'feedback',d:()=>'A monitor wedge starts ringing right as the room goes quiet.',opts:[
+ {l:'Let your A1 notch it out',role:'A1',diff:5,ok:'found the frequency and pulled it.',fail:'took a few tries. The stream heard every one.',failFx:{audio:-14,client:-5}},
+ {l:'Pull the whole fader down',ok:'Feedback gone, and so was the audio for a bit.',okFx:{audio:-8}}]},
+{t:'Power blip',fx:'power',d:()=>'The house circuit hiccups. Every screen at your position flickers.',opts:[
+ {l:'Trust the UPS',req:()=>S.gear.ups>0,reqT:'Needs a UPS (Gear)',ok:'The UPS caught it. Nothing dropped.'},
+ {l:'Utility resets the breaker',role:'UTIL',diff:5,nerd:true,ok:'had everything back up fast.',fail:'had to reboot the switcher. Black on air for a moment.',okFx:{pic:-4},failFx:{pic:-15,client:-12}},
+ {l:'Reboot everything yourself',chance:.45,ok:'Back up quicker than expected.',fail:'Two full minutes of slate.',okFx:{pic:-6},failFx:{pic:-20,client:-15}}]},
+{t:'Venue internet tanks',fx:'net',d:()=>'The venue upload speed drops off a cliff. The stream is buffering.',opts:[
+ {l:'Fail over to bonded cellular',req:()=>S.gear.bond>0,reqT:'Needs a bonded cellular encoder (Gear)',ok:'Bonded cell took over. Viewers never knew.'},
+ {l:'Utility finds a hardline in the IT closet',role:'UTIL',diff:5,nerd:true,ok:'found a live port and ran cable.',fail:'could not find venue IT in time.',okFx:{client:-3},failFx:{client:-15}},
+ {l:'Drop the stream bitrate',ok:'The stream stayed up, but it looks soft.',okFx:{pic:-8,client:-5}}]},
+{t:'Client wants a new lower third',fx:'lt',d:()=>'The client is at your shoulder: "Can we get the sponsor name up? Right now?"',opts:[
+ {l:'Have graphics build it',role:'GFX',diff:4,ok:'had it on screen in ninety seconds.',fail:'misspelled the sponsor. The client noticed.',okFx:{client:6},failFx:{client:-10}},
+ {l:'Promise it after the break',ok:'The client nodded, not thrilled.',okFx:{client:-6}},
+ {l:'Type it yourself',chance:.5,ok:'Nailed it. The client is impressed.',fail:'You fumbled it and missed a cut.',okFx:{client:8},failFx:{client:-4,pic:-6}}]},
+{t:'Camera cable damaged',fx:'cable',cam:true,d:c=>'A cart just rolled over the cable for CAM '+(c.cam+1)+'. Picture is sparkling.',opts:[
+ {l:'Utility re-runs a spare cable',role:'UTIL',diff:4,ok:'had a new run patched in a few minutes.',fail:'had to run it twice.',okFx:{lock:true,lockT:10},failFx:{lock:true}},
+ {l:'Lose that camera for now',ok:'Down a camera for a while.',okFx:{lock:true}}]},
+{t:'Camera op needs a break',fx:'break',cam:true,d:c=>'CAM '+(c.cam+1)+' says on comms they really need the restroom.',opts:[
+ {l:'Utility covers the camera',role:'UTIL',diff:3,ok:'jumped on the camera. Solid cover.',fail:'covered, but the framing wandered.',failFx:{pic:-6}},
+ {l:'Lock it off on a wide',ok:'Locked off. That camera is stuck for a while.',okFx:{lock:true}},
+ {l:'Ask them to hold it',ok:'They held it. They are not happy with you.',okFx:{mood:-15}}]},
+{t:'Comms go down',fx:'comms',d:()=>'Your wired intercom drops. Nobody can hear your calls.',opts:[
+ {l:'Switch to the wireless headsets',req:()=>S.gear.comms>=2,reqT:'Needs a wireless intercom (Gear)',ok:'Back on comms in seconds.'},
+ {l:'Utility traces the cable',role:'UTIL',diff:4,nerd:true,ok:'found a kicked connector and fixed it.',fail:'could not find it fast. Lots of hand signals.',failFx:{pic:-10}},
+ {l:'Run the show on hand signals',ok:'It worked, sort of. Shots were late.',okFx:{pic:-10,client:-3}}]},
+{t:'Rain rolls in',fx:'rain',when:g=>g.type==='sports',cam:true,d:c=>'A sudden downpour. CAM '+(c.cam+1)+' is getting soaked.',opts:[
+ {l:'Utility runs rain covers out',role:'UTIL',diff:3,ok:'got every camera covered.',fail:'was a step slow. One lens is fogged.',failFx:{lock:true,pic:-5}},
+ {l:'Keep rolling and hope',chance:.4,ok:'Lucky. The gear survived.',fail:'The camera went down. Repair bill incoming.',failFx:{lock:true,pic:-8,cash:-600}}]},
+{t:'Game goes to overtime',fx:'ot',when:g=>g.type==='sports',d:()=>'Tied at the end of regulation. Nobody is going home yet.',opts:[
+ {l:'Stay on air through overtime',ok:'Great finish. Your crew clock keeps running.',okFx:{hours:1,client:6}}]},
+{t:'Show is running long',fx:'long',when:g=>g.type!=='sports',d:()=>'The program is way behind schedule. The client wants to keep streaming.',opts:[
+ {l:'Stay on air',ok:'The client is grateful. Extra hours go on the crew clock.',okFx:{hours:1.5,client:5}},
+ {l:'End the stream at the scheduled time',ok:'You wrapped on time. The client is unhappy.',okFx:{client:-12}}]},
+{t:'Someone is waving at the camera',fx:'fan',when:g=>['sports','club','event'].includes(g.type),cam:true,d:c=>'A very enthusiastic fan is right in front of CAM '+(c.cam+1)+'.',opts:[
+ {l:'Have the op reposition',role:'CAM',diff:3,ok:'shifted and got a clean angle back.',fail:'had to fight for the shot.',failFx:{lock:true}},
+ {l:'Lean into it for a crowd shot',chance:.6,ok:'The crowd loved it. So did the client.',fail:'The client did not love it.',okFx:{client:5},failFx:{client:-8}}]},
+{t:'Talent goes off script',fx:'offscript',when:g=>g.type!=='sports',cam:true,d:()=>'The host wanders into the crowd. Nobody planned this.',opts:[
+ {l:'Trust your camera op to follow',role:'CAM',diff:5,ok:'found them and held a great shot.',fail:'lost them for a bit.',okFx:{pic:6,client:6},failFx:{pic:-8}},
+ {l:'Go wide and wait',ok:'Safe. A little boring.',okFx:{pic:-3}}]}
+];
+
+let S=null,SH=null,uid=1,resetArmed=false;
+function save(){try{localStorage.setItem('showday-v2',JSON.stringify(S))}catch(e){}}
+function load(){try{const r=localStorage.getItem('showday-v2');if(r){S=JSON.parse(r);uid=Math.max(1,...S.crew.map(c=>c.id),...S.pool.map(c=>c.id),...S.offers.map(o=>o.id))+1;if(S.screen==='show')S.screen='assign'}}catch(e){S=null}}
+
+function makeCrew(role,lvl){
+ const skills={A1:rnd(1,3),CAM:rnd(1,3),GFX:rnd(1,3),UTIL:rnd(1,4)};
+ const t=pick(TRAITS);
+ skills[role]=clamp(lvl+rnd(-1,1)+(t.k==='pro'?1:0),1,10);
+ const taken=S?[...S.crew,...(S.pool||[])].map(x=>first(x.name)):[];let fn=pick(FIRST);for(let k=0;k<20&&taken.includes(fn);k++)fn=pick(FIRST);
+ return {id:uid++,name:fn+' '+pick(LAST),role,skills,trait:t.k,energy:100,mood:75,wage:rateFor(role,skills[role])+(t.k==='pro'?50:0),shows:0};
+}
+function newGame(name){
+ uid=1;
+ S={name:name||'Night Shift Productions',week:1,cash:6000,rep:0,shows:0,screen:'office',tab:'book',ins:true,
+  gear:{vixia:2,ursa:0,sw:1,mics:1,ups:0,comms:1,bond:0},
+  crew:[makeCrew('A1',3),makeCrew('CAM',3),makeCrew('CAM',2)],offers:[],pool:[],history:[],ar:[],msg:'',craft:false,repeat:null};
+ rollWeek();save();render();
+}
+const ownedCams=()=>S.gear.vixia+S.gear.ursa;
+function rollWeek(){
+ const m=monthOf(S.week),inSeason=g=>!g.months||g.months.includes(m);
+ const open=GIGS.filter(g=>g.rep<=S.rep&&inSeason(g)).sort(()=>Math.random()-.5);
+ const tease=GIGS.filter(g=>g.rep>S.rep&&g.rep<=S.rep+15&&inSeason(g));
+ let list=[];
+ if(S.repeat){const g=GIGS.find(x=>x.n===S.repeat);if(g&&inSeason(g))list.push({...g,repeat:true});S.repeat=null}
+ open.forEach(g=>{if(list.length<2&&!list.some(x=>x.n===g.n))list.push(g)});
+ if(tease.length)list.push(tease[0]);else if(open[2]&&!list.some(x=>x.n===open[2].n))list.push(open[2]);
+ S.offers=list.map(g=>({...g,fee:Math.round(rnd(g.pay[0],g.pay[1])/50)*50,id:uid++}));
+ const lvl=Math.floor(S.rep/15);
+ S.pool=[0,1,2].map(()=>makeCrew(pick(['A1','CAM','CAM','GFX','UTIL','UTIL']),clamp(rnd(2,4)+lvl,1,9)));
+}
+const byId=id=>S.crew.find(c=>c.id===id);
+const tier=()=>S.rep>=70?'Network ready':S.rep>=45?'The go-to shop':S.rep>=25?'Regional name':S.rep>=10?'Known around town':'Local crew';
+const owed=()=>S.ar.reduce((a,x)=>a+x.amt,0);
+const away=c=>c.away===S.week&&c.matched!==S.week;
+
+
+const HAIR=['#2b2220','#5a3a24','#a0703c','#d8c49a','#7b7b7b','#3b2a40'];
+function avatar(c,sz=48){const sk=['#f1d3b3','#e3b58f','#c98f62','#9a6644','#6b4429'][c.id%5],hr=HAIR[(c.id*7)%6],st=(c.id*13)%4,sh=['#5b7fa8','#7f9a7a','#a6a0c4','#b07a6a'][c.id%4];
+ const hair=st===0?`<path d="M15 19c0-8 18-8 18 0c-3-3-15-3-18 0z" fill="${hr}"/>`:st===1?`<path d="M14 23c-2-11 22-11 20 0l-1 9c-1-7-2-11-9-11s-8 4-9 11z" fill="${hr}"/>`:st===2?`<path d="M14 18c0-6 20-6 20 0z" fill="${hr}"/><rect x="11" y="16" width="16" height="3" rx="1.5" fill="${hr}"/>`:'';
+ return `<svg width="${sz}" height="${sz}" viewBox="0 0 48 48" class="av"><circle cx="24" cy="24" r="24" fill="var(--soft)"/><path d="M8 48c2-10 9-14 16-14s14 4 16 14z" fill="${sh}"/><circle cx="24" cy="22" r="9" fill="${sk}"/>${hair}<path d="M14.5 22a9.5 9.5 0 0 1 19 0" stroke="#333" stroke-width="2" fill="none"/><rect x="12.5" y="20" width="4" height="7" rx="2" fill="#333"/><path d="M14.5 27q2 6 8 5" stroke="#333" stroke-width="1.5" fill="none"/>${c.energy<30?'<text x="36" y="12" font-size="10">z</text>':''}</svg>`}
+function venueArt(o){
+ const t=o.type,stars=[...Array(14)].map((_,i)=>`<circle cx="${(i*73)%280}" cy="${(i*31)%40+4}" r="1" fill="#fff" opacity=".5"/>`).join('');
+ const crowd=(y,n,col)=>[...Array(n)].map((_,i)=>`<circle cx="${8+i*(264/n)+(i%2)*4}" cy="${y+(i%3)*2}" r="5" fill="${col}"/>`).join('');
+ let s;
+ if(t==='sports')s=`<rect width="280" height="110" fill="#1a2030"/>${stars}<rect x="0" y="50" width="280" height="12" fill="#2a2c33"/>${crowd(52,30,'#5d5f68')}<rect x="0" y="62" width="280" height="48" fill="#41653e"/>${[0,1,2,3,4,5,6,7].map(i=>`<line x1="${i*40}" y1="62" x2="${i*44-20}" y2="110" stroke="#fff" stroke-opacity=".35"/>`).join('')}${[24,252].map(x=>`<rect x="${x}" y="10" width="3" height="40" fill="#555"/><rect x="${x-11}" y="6" width="25" height="9" rx="2" fill="#f2e3b0"/><path d="M${x-11} 15 L${x-40} 110 L${x+60} 110 L${x+14} 15z" fill="#f2e3b0" opacity=".07"/>`).join('')}`;
+ else if(t==='corp')s=`<rect width="280" height="110" fill="#14161c"/><rect x="70" y="12" width="140" height="56" rx="3" fill="#2b3140"/><rect x="82" y="22" width="60" height="5" fill="${ACC}"/><rect x="82" y="34" width="100" height="3" fill="#596277"/><rect x="82" y="42" width="84" height="3" fill="#596277"/><rect x="0" y="74" width="280" height="8" fill="#2a2b31"/><rect x="130" y="58" width="20" height="18" fill="#3a3b44"/>${crowd(98,26,'#08090b')}`;
+ else if(t==='club')s=`<rect width="280" height="110" fill="#0d0d12"/>${[0,1,2,3,4].map(i=>`<path d="M${40+i*50} 0 L${110+i*10} 76 L${130+i*10} 76z" fill="${i%2?ACC:'#8fa3c8'}" opacity=".18"/>`).join('')}<rect x="105" y="60" width="70" height="16" rx="2" fill="#2a2b31"/><circle cx="140" cy="52" r="7" fill="#e3b58f"/>${crowd(96,26,'#08090b')}`;
+ else if(t==='service')s=`<rect width="280" height="110" fill="#191a1f"/><rect x="60" y="14" width="160" height="50" rx="3" fill="#2a2d36"/><path d="M60 14 L140 4 L220 14z" fill="#33363f"/><rect x="0" y="64" width="280" height="8" fill="#2a2b31"/><rect x="132" y="50" width="16" height="16" fill="#3a3b44"/>${[78,90,102].map(y=>`<rect x="14" y="${y}" width="252" height="5" rx="2" fill="#2b2c33"/>`).join('')}`;
+ else s=`<rect width="280" height="110" fill="#121318"/><rect x="60" y="10" width="160" height="50" fill="hsl(30,28%,22%)"/>${[0,1,2,3].map(i=>`<path d="M${70+i*45} 0 L${120+i*12} 70 L${150+i*12} 70z" fill="${i%2?ACC:'#8fa3c8'}" opacity=".16"/>`).join('')}<rect x="0" y="66" width="280" height="8" fill="#26272d"/><circle cx="140" cy="54" r="6" fill="#e3b58f"/><rect x="134" y="58" width="12" height="10" fill="#9c6b42"/>${crowd(96,26,'#08090b')}`;
+ return `<svg viewBox="0 0 280 110" class="venue" preserveAspectRatio="xMidYMid slice">${s}</svg>`;
+}
+function render(){
+ if(!S)return renderStart();
+ if(S.screen==='assign')return renderAssign();
+ if(S.screen==='result')return renderResult();
+ renderOffice();
+}
+function renderStart(){
+ $('#app').innerHTML=`<div style="max-width:580px;margin:60px auto"><div class="kicker">A live production sim</div><h1>Show Day</h1><p class="muted">Run a live production company with real-world day rates, gear prices, overtime, insurance and slow-paying clients. Book shows, staff them, and call the cuts live.</p><div class="card"><label class="muted small">Name your company</label><input id="coname" placeholder="Night Shift Productions" maxlength="40"><button class="primary" style="width:100%;margin-top:12px" data-act="start">Open the shop</button></div></div>`;
+}
+function header(){return `<header class="top"><div><div class="co">${esc(S.name)}</div><div class="muted">Week of ${fmtDate(weekDate(S.week))} · ${tier()}</div></div><div class="stats"><div><span>Cash</span><b>${money(S.cash)}</b></div><div><span>Owed to you</span><b>${money(owed())}</b></div><div><span>Reputation</span><b>${S.rep}</b></div></div></header>`}
+function bar(l,v,num){v=Math.round(v);return `<div class="bar"><span>${l}</span><div class="track"><div class="fill ${v<30?'low':v<60?'mid':''}" style="width:${clamp(v,0,100)}%"></div></div>${num?`<b>${v}</b>`:''}</div>`}
+
+function renderOffice(){
+ const t=S.tab||'book';
+ const tabs=[['book','Bookings'],['crew','Crew ('+S.crew.length+')'],['hire','Hire'],['gear','Gear'],['biz','Business'],['hist','History'],['src','Sources']];
+ const body={book:bookHTML,crew:()=>`<p class="muted">Freelance day rates are for a 10-hour day. Past 10 hours, overtime is time and a half.</p><div class="cards">${S.crew.map(c=>crewCard(c,'crew')).join('')}</div>`,hire:()=>`<p class="muted">Freelancers looking for work. Hiring costs nothing up front. You pay their day rate when they work.</p><div class="cards">${S.pool.map(c=>crewCard(c,'hire')).join('')||'<p class="muted">Everyone this week is booked. New people next week.</p>'}</div>`,gear:gearHTML,biz:bizHTML,hist:histHTML,src:srcHTML}[t]();
+ $('#app').innerHTML=header()+`<nav class="tabs">${tabs.map(([k,n])=>`<button data-act="tab" data-v="${k}" class="${k===t?'on':''}">${n}</button>`).join('')}</nav>`+(S.msg?`<div class="note">${S.msg}</div>`:'')+body+`<div class="foot">${installEvt?'<button class="small" data-act="install" style="margin-right:8px">Install app</button>':''}<button class="ghost small" data-act="reset">${resetArmed?'Tap again to start over':'New game'}</button></div>`;
+}
+function bookHTML(){
+ return (S.shows===0?`<div class="panel howto" style="margin:0 0 14px"><b>How it works.</b> You are the director. Book a show, staff it, then call the cuts live: take the camera marked <b>On the action</b> by clicking it or pressing 1 to 4. Clients pay by invoice ${NET_WEEKS} weeks after the show, but your crew gets paid the night of. Watch your cash.</div>`:'')+
+ `<div class="cards">${S.offers.map(o=>{const lk=o.rep>S.rep,noCoi=o.coi&&!S.ins,rent=Math.max(0,o.cams-ownedCams());return `<div class="card ${lk?'dim':''}">${venueArt(o)}<div class="kicker">${esc(o.client)}${o.repeat?' · Repeat client':''}</div><h3>${esc(o.n)}</h3>
+ <div class="row"><span>Fee</span><b>${money(o.fee)}</b></div><div class="row"><span>Paid</span><b>${NET_WEEKS} weeks after</b></div><div class="row"><span>Call to wrap</span><b>${o.hours} hrs${o.days>1?' x '+o.days+' days':''}</b></div><div class="row"><span>Cameras</span><b>${o.cams}${rent?` (rent ${rent})`:''}</b></div><div class="row"><span>Graphics</span><b>${o.gfx?'Yes':'No'}</b></div><div class="row"><span>Difficulty</span><b>${dots(o.diff,5)}</b></div>
+ ${o.note?`<p class="small muted">${o.note}</p>`:''}${o.coi?`<p class="small muted">Requires a certificate of insurance.</p>`:''}
+ ${lk?`<p class="muted small">Unlocks at ${o.rep} reputation</p>`:noCoi?`<button disabled>No insurance on file</button>`:`<button class="primary" data-act="book" data-v="${o.id}">Book this show</button>`}</div>`}).join('')}</div>
+ <div class="panel soft"><div style="flex:1"><b>Crew looking tired?</b> <span class="muted">Skip this week. Everyone rests up.</span></div><button data-act="rest">Take the week off</button></div>`;
+}
+function crewCard(c,mode){
+ const tr=TRAITS.find(t=>t.k===c.trait);
+ return `<div class="card"><div class="who">${avatar(c,56)}<div><div class="kicker">${ROLES[c.role]}${c.temp?' · Freelancer':''}</div><h3 style="margin:0">${esc(c.name)}</h3></div></div><div class="muted small">${tr.n}: ${tr.d}</div>
+ <div style="margin-top:8px">${bar('Energy',c.energy)}${bar('Mood',c.mood)}</div>
+ <div class="skills">${Object.keys(ROLES).map(r=>`<div><span>${r}</span><b>${c.skills[r]}</b></div>`).join('')}</div>
+ <div class="row"><span>Day rate (10 hrs)</span><b>${money(c.wage)}</b></div><div class="row"><span>Overtime per hour</span><b>${money(c.wage/10*1.5)}</b></div>
+ ${mode==='crew'?`<div class="btns"><button data-act="bonus" data-v="${c.id}" ${S.cash<150?'disabled':''}>Bonus $150</button><button class="ghost" data-act="fire" data-v="${c.id}">Stop calling</button></div>`:''}
+ ${mode==='hire'?`<button class="primary" data-act="hire" data-v="${c.id}">Add to your call list</button>`:''}</div>`;
+}
+function gearHTML(){
+ return `<p class="muted">You own ${ownedCams()} camera${ownedCams()===1?'':'s'} (max 4). Shows needing more get a rented URSA Broadcast G2 fiber kit at ${money(RENT_CAM)} each.</p><div class="cards">${GEAR.map(g=>{const lv=S.gear[g.k],mx=g.cam?ownedCams()>=4:lv>=g.max,blocked=g.req&&!g.req();return `<div class="card"><h3>${g.n}</h3><div class="muted small">${g.d}</div><div class="row" style="margin-top:8px"><span>Price</span><b>${money(g.cost)}</b></div><div class="row"><span>You have</span><b>${g.k==='sw'?(lv>=2?'Constellation':'ATEM Mini Pro'):g.k==='comms'?(lv>=2?'Wired + wireless':'Wired only'):lv}</b></div>${mx?'<p class="muted small">All set here</p>':blocked?`<button disabled>${g.reqT}</button>`:`<button data-act="buy" data-v="${g.k}" ${S.cash<g.cost?'disabled':''}>Buy</button>`}</div>`}).join('')}</div>`;
+}
+function bizHTML(){
+ return `<div class="cards"><div class="card"><div class="kicker">Insurance</div><h3>Business owner's policy</h3><p class="muted small">General liability plus equipment. Venues and corporate clients ask for a certificate of insurance before they book you.</p><div class="row"><span>Cost</span><b>$611 a year, billed ${money(INS_MONTH)} a month</b></div><div class="row"><span>Status</span><b>${S.ins?'Active':'Not active'}</b></div><button data-act="ins">${S.ins?'Cancel policy':'Start policy'}</button></div>
+ <div class="card"><div class="kicker">Accounts receivable</div><h3>Invoices out</h3>${S.ar.length?S.ar.map(x=>`<div class="row"><span>${esc(x.client)} · pays week of ${fmtDate(weekDate(x.due))}</span><b>${money(x.amt)}</b></div>`).join(''):'<p class="muted small">No open invoices.</p>'}<div class="row" style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><span>Total</span><b>${money(owed())}</b></div></div></div>`;
+}
+function histHTML(){
+ if(!S.history.length)return '<p class="muted">No shows yet. Your first one is waiting in Bookings.</p>';
+ return `<div class="panel" style="margin:0">${S.history.slice().reverse().map(h=>`<div class="row"><span>${fmtDate(weekDate(h.week))} · ${esc(h.n)}</span><b>${'★'.repeat(h.stars)}${'☆'.repeat(5-h.stars)} · margin ${money(h.net)}</b></div>`).join('')}</div>`;
+}
+function srcHTML(){
+ const L=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+ return `<div class="panel howto" style="margin:0"><h3>Where the numbers come from</h3><ul class="src">
+ <li>10-hour day standard and time and a half after 10 hours: ${L('https://centric.events/blog/av-labor-guide/','Centric, AV labor guide')}.</li>
+ <li>Camera op rates ($275 full day, $137.50 under 5 hours, up to $750 for 10 hours): ${L('https://www.ihirebroadcasting.com/jobs/view/521286933','iHireBroadcasting posting')}, ${L('https://staffmeup.com/jobs/Camera-Operator-Houston-TX-Reality-Doc-%28TV%29-441297/apply','StaffMeUp postings')}.</li>
+ <li>A1 and A2 rates ($550 minimum, $550 to $650 per 10-hour day): ${L('https://contentcreators.com/career/jobs/audio-engineer-convene-hospitality-group-3caca768','Convene A1 posting')}, ${L('https://staffmeup.com/jobs/A2-Chicago-IL-Live-Special-Event-702412/apply','StaffMeUp A2 posting')}.</li>
+ <li>Graphics kit fee ($180 for a streaming laptop): ${L('https://staffmeup.com/jobs/Technical-Director-New-Orleans-LA-Digital-684356/apply','StaffMeUp posting')}.</li>
+ <li>Show fees: Dallas multi-camera $1,800 to $6,000 (${L('https://beverlyboy.com/dallas-live-streaming-company/','Beverly Boy')}), multi-camera with TD and graphics $4,500 to $10,000 (${L('https://beverlyboy.com/live-streaming-services/los-angeles-live-streaming-company/','Beverly Boy')}), high school game with 1 to 3 cameras up to $2,000 (${L('https://fortune.com/2017/02/01/digital-media-firms-search-for-revenue-in-high-school-bleachers','Fortune')}), corporate multi-camera broadcast averaging $18,500 (${L('https://centric.events/blog/live-streaming-your-event-is-it-worth-the-investment/','Centric')}).</li>
+ <li>UIL playoff rights (Victory+ up to 20 playoff games plus championships, NFHS Network the rest, regular season rights with schools): ${L('https://www.si.com/high-school/texas/uil-update-victory-secures-first-rights-to-playoff-and-championship-games-nfhs-still-involved-01jxg7n5s524','High School On SI')}.</li>
+ <li>Insurance ($611 a year business owner's policy, video production median): ${L('https://photovideo.insureon.com/resources/cost/video-insurance','Insureon')}.</li>
+ <li>Gear: URSA Broadcast G2 with Fujinon lens $9,814 (${L('https://www.sweetwater.com/store/detail/UrsaBG2Bn1--blackmagic-design-ursa-broadcast-g2-with-fujinon-la16x8brm-xb1a-lens','Sweetwater')}), its fiber kit rental $650 for 4 days (${L('https://lensprotogo.com/rent/product/blackmagic-ursa-broadcast-g2-studio-fiber-kit-b4','LensProToGo')}), VIXIA HF G21 $699 (${L('https://scorebird.com/blog/building-pro-sports-broadcast-under-2000','Scorebird')}), ATEM 2 M/E Constellation HD $1,695 launch price (${L('https://cined.com/?p=234880','CineD')}), Shure SLXD24+/58 $709 (${L('https://www.fullcompass.com/deals/pro-audio-sound/wireless-systems/?in_stock-type=1','Full Compass')}), Tripp Lite SMART1500RM2U $942 (${L('https://www.cdwg.com/product/tripp-1500va-ups-smart-120v-2u-rm/582532','CDW')}), Solidcom C1 4-headset $799 (${L('https://soundpro.com/products/hollyland-hl-solidcom-c1-4s','SoundPro')}), bonded cellular encoder $2,595 (${L('https://www.bhphotovideo.com/c/buy/cellular-bonding-systems/ci/55934','B&amp;H')}).</li>
+ </ul><p class="muted small">Game estimates, not sourced: graphics and utility day rates, the ${NET_WEEKS}-week payment timing, the $25 per person meal cost, incident odds, and skill effects.</p></div>`;
+}
+
+/* staffing */
+function slots(g){const s=[{k:'A1',r:'A1',req:true}];for(let i=0;i<g.cams;i++)s.push({k:'CAM-'+i,r:'CAM',req:true,label:'Camera '+(i+1)});if(g.gfx)s.push({k:'GFX',r:'GFX',req:true});s.push({k:'UTIL',r:'UTIL',req:false});return s}
+function autoAssign(){
+ const g=S.pending,used=new Set(),a={};
+ const score=(c,r)=>c.skills[r]*(.5+c.energy/200)+(c.role===r?2:0);
+ slots(g).forEach(s=>{const c=S.crew.filter(x=>!used.has(x.id)&&!away(x)).sort((x,y)=>score(y,s.r)-score(x,s.r))[0];a[s.k]=c?c.id:null;if(c)used.add(c.id)});
+ S.assign=a;
+}
+function labor(c,g,over){
+ const h=g.hours,d=g.days;
+ const base=(h<=5?c.wage/2:c.wage)*d+(c.matched===S.week?c.match:0);
+ const otH=d*Math.max(0,h-10)+Math.max(0,h+over-10)-Math.max(0,h-10);
+ return {base,ot:Math.round(otH*c.wage/10*1.5),otH};
+}
+function costs(over=0){
+ const g=S.pending,ppl=assignedCrew();
+ let base=0,ot=0,otH=0;ppl.forEach(c=>{const l=labor(c,g,over);base+=l.base;ot+=l.ot;otH=Math.max(otH,l.otH)});
+ const rent=Math.max(0,g.cams-ownedCams())*RENT_CAM;
+ const kit=g.gfx&&S.assign.GFX?GFX_KIT*g.days:0;
+ const craft=S.craft?ppl.length*25*g.days:0;
+ return {base,ot,otH,rent,kit,craft,total:base+ot+rent+kit+craft};
+}
+const assignedCrew=()=>Object.values(S.assign||{}).filter(Boolean).map(byId).filter(Boolean);
+function renderAssign(){
+ const g=S.pending,sl=slots(g),k=costs();
+ const missing=sl.filter(s=>s.req&&!S.assign[s.k]).length;
+ const outs=S.crew.filter(c=>c.away===S.week);
+ const rows=sl.map(s=>{const id=S.assign[s.k];return `<div class="slot"><div><b>${s.label||ROLES[s.r]}</b>${s.req?'':' <span class="muted small">optional, handles fixes</span>'}</div><select data-slot="${s.k}"><option value="">Nobody</option>${S.crew.filter(c=>!away(c)).map(c=>`<option value="${c.id}" ${c.id===id?'selected':''}>${esc(c.name)} · ${s.r} skill ${c.skills[s.r]} · ${money(c.wage)} · energy ${Math.round(c.energy)}</option>`).join('')}</select>${id?'<span></span>':`<button class="ghost small" data-act="freelance" data-v="${s.k}">Call a freelancer</button>`}</div>`}).join('');
+ $('#app').innerHTML=header()+`<div class="panel"><div class="kicker">${esc(g.client)} · fee ${money(g.fee)} · paid ${NET_WEEKS} weeks after</div><h2>${esc(g.n)}</h2><p class="muted">Call to wrap: ${g.hours} hours${g.days>1?' each day for '+g.days+' days':''}. ${g.hours>10?'That is past a 10-hour day, so overtime is already baked in.':'Inside a 10-hour day unless the show runs long.'}</p>
+ ${outs.map(c=>`<div class="note">${esc(first(c.name))} got a call for a bigger multi-day show. ${c.matched===S.week?`You matched it. ${esc(first(c.name))} is yours for an extra ${money(c.match)}.`:`Match the offer for ${money(c.match)} more, or staff around it. <button class="small" data-act="match" data-v="${c.id}">Match</button>`}</div>`).join('')}
+ ${rows}
+ <label class="check"><input type="checkbox" data-act="craft" ${S.craft?'checked':''}> Feed the crew ($25 each per day). Lifts mood and energy.</label>
+ <div class="row"><span>Crew day rates</span><b>${money(k.base)}</b></div>${k.ot?`<div class="row"><span>Scheduled overtime</span><b>${money(k.ot)}</b></div>`:''}${k.rent?`<div class="row"><span>Camera rentals</span><b>${money(k.rent)}</b></div>`:''}${k.kit?`<div class="row"><span>Graphics kit fee</span><b>${money(k.kit)}</b></div>`:''}${k.craft?`<div class="row"><span>Crew meals</span><b>${money(k.craft)}</b></div>`:''}
+ <div class="row" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>Due the night of the show</span><b>${money(k.total)}</b></div><div class="row"><span>Projected margin</span><b>${money(g.fee-k.total)}</b></div>
+ <div class="btns" style="margin-top:14px"><button class="ghost" data-act="cancel">Back</button><button class="primary" data-act="go" ${missing?'disabled':''}>${missing?missing+' position'+(missing>1?'s':'')+' still open':'Go live'}</button></div></div>`;
+}
+
+/* show */
+const POS=[[300,30],[50,160],[550,160],[300,290]];
+const ZS={sports:[[300,105],[178,160],[422,160],[300,215]],stage:[[300,92],[232,92],[368,92],[300,190]]};
+const zones=()=>SH.g.type==='sports'?ZS.sports:ZS.stage;
+const TRUCK=[45,296],A1POS=[555,296],UTHOME=[45,44];
+const CROWD=['#c9a26b','#8a9bb0','#b07a6a','#7f9a7a','#a6a0c4','#d0c8b8','#6f7f99','#b8956a'];
+const TEAM=['#d39a3a','#5b7fa8'];
+const SKIN=['#f1d3b3','#e3b58f','#c98f62','#9a6644','#6b4429'];
+let ACC='#c4862a';
+const camOp=i=>byId(S.assign['CAM-'+i]);
+const skinOf=c=>SKIN[(c?c.id:0)%5];
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function initWorld(g){
+ const sp=g.type==='sports',w={ax:300,ay:sp?150:92,tx:300,ty:sp?150:92,players:[],crowd:[],fx:{},score:[0,0],perf:{x:300,y:92},jump:0,lt:0,black:0,banner:null,ut:null,utp:[...UTHOME],ops:POS.map(p=>[p[0]+16,p[1]+4]),brk:-1,brkT:0,fanT:0,offT:0,cart:null,spark:0,raining:false,ot:false};
+ if(sp){
+  for(let i=0;i<10;i++)w.players.push({x:300+rnd(-60,60),y:160+rnd(-60,60),team:i%2,num:rnd(1,99),ox:rnd(-50,50),oy:rnd(-45,45),ph:Math.random()*60});
+  for(let i=0;i<140;i++){const top=i<70;w.crowd.push({x:106+(i%70)*5.6,y:top?48+rnd(-4,4):272+rnd(-4,4),c:pick(CROWD),ph:Math.random()*6})}
+ }else{
+  for(let i=0;i<120;i++)w.crowd.push({x:118+(i%20)*18.5+rnd(-4,4),y:138+Math.floor(i/20)*19+rnd(-4,4),c:pick(CROWD),ph:Math.random()*6});
+ }
+ return w;
+}
+function startShow(){
+ const g=S.pending,segs=SEGS[g.type];
+ if(S.craft)assignedCrew().forEach(c=>{c.mood=clamp(c.mood+10,0,100);c.energy=clamp(c.energy+10,0,100)});
+ const bcShare=Math.min(g.cams,S.gear.ursa+Math.max(0,g.cams-ownedCams()))/g.cams;
+ ACC=getComputedStyle(document.body).getPropertyValue('--accent').trim()||ACC;
+ SH={g,segs,seglen:24,total:segs.length*24,tick:0,live:0,best:1,next:12,onShot:0,shaky:0,count:0,audio:70,audioSum:0,adj:{audio:0,pic:0,client:0},reframe:Array(g.cams).fill(0),locked:Array(g.cams).fill(0),lockKind:Array(g.cams).fill('lock'),paused:false,log:[],feed:[],extra:0,over:0,shots:SHOTS[g.type],picBonus:bcShare*8+(S.gear.sw>=2?4:0),f:0,nextMoment:rnd(26,40),soft:false,caught:0,missed:0};
+ SH.w=initWorld(g);
+ const n=clamp(g.diff+rnd(0,1),1,5);
+ const pool=INCIDENTS.filter(i=>!i.when||i.when(g)).sort(()=>Math.random()-.5).slice(0,n);
+ const times=pool.map(()=>rnd(16,SH.total-14)).sort((a,b)=>a-b);
+ for(let i=1;i<times.length;i++)if(times[i]-times[i-1]<12)times[i]=times[i-1]+12;
+ SH.queue=pool.map((inc,i)=>({inc,t:times[i]})).filter(x=>x.t<SH.total-3);
+ S.screen='show';buildShow();updShow();SH.timer=setInterval(tick,250);requestAnimationFrame(frame);
+}
+function buildShow(){
+ const g=SH.g,cams=[...Array(g.cams).keys()];
+ $('#app').innerHTML=`<div class="showtop"><div><span class="livetag">LIVE</span><b style="font-size:20px">${esc(g.n)}</b></div><div class="muted"><span id="segname"></span> · <span id="clock" class="clock"></span></div></div><div class="prog"><div id="progbar"></div></div>
+ <div class="grid2"><div><canvas id="pgmc" class="pgmc" width="640" height="360"></canvas><div class="tiles">${cams.map(i=>`<button class="tile" id="tile${i}" data-take="${i}"><canvas id="tc${i}" width="320" height="180"></canvas><div class="tlab"><b id="tn${i}"></b> <span id="ts${i}" class="tst"></span><span class="small muted" style="float:right">${camOp(i)?esc(first(camOp(i).name)):''}${i>=ownedCams()?' · rented':''}</span></div></button>`).join('')}</div><div class="hint">Take the camera marked On the action. Click a feed or press 1 to ${g.cams}. Big moments only count if you are on the right camera when they happen.</div></div>
+ <div><canvas id="mapc" class="mapc" width="600" height="340"></canvas>
+ <div class="card meters" style="margin-top:12px"><div id="meters"></div><div class="vurow"><span class="small muted">PGM audio</span><canvas id="vu" width="300" height="22"></canvas></div></div>
+ <div class="card feedbox" id="feed"></div></div></div>`;
+ SH.pc=$('#pgmc').getContext('2d');SH.mc=$('#mapc').getContext('2d');SH.vc=$('#vu').getContext('2d');
+ SH.tc=cams.map(i=>$('#tc'+i).getContext('2d'));
+}
+function feedMsg(t){SH.feed.unshift(t);SH.feed=SH.feed.slice(0,6)}
+function liveScores(){
+ const n=Math.max(1,SH.count);
+ const pic=clamp(SH.onShot/n*120-SH.shaky/n*80+SH.adj.pic+SH.picBonus,0,100);
+ const audio=clamp(SH.audioSum/n+SH.adj.audio,0,100);
+ const client=clamp(72+SH.adj.client+(pic-60)*.2+(audio-60)*.15,0,100);
+ return {pic,audio,client,overall:pic*.4+audio*.35+client*.25};
+}
+function segName(){return SH.segs[Math.min(SH.segs.length-1,Math.floor(SH.tick/SH.seglen))]}
+function updShow(){
+ const g=SH.g;
+ $('#segname').textContent=segName();
+ const hrs=(g.hours*SH.tick/SH.total+SH.over);
+ $('#clock').textContent=`crew clock ${hrs.toFixed(1)} hrs${hrs>10?' · overtime':''}`;
+ $('#progbar').style.width=(SH.tick/SH.total*100)+'%';
+ for(let i=0;i<g.cams;i++){
+  const t=$('#tile'+i),hot=i===SH.best&&!SH.locked[i];
+  t.className='tile'+(i===SH.live?' live':'')+(hot?' hot':'');
+  $('#tn'+i).innerHTML='CAM '+(i+1)+(i===SH.live?' <span class="pgmtag">PGM</span>':'');
+  $('#ts'+i).textContent=SH.locked[i]?(SH.lockKind[i]==='cable'?'Down':'Locked off'):SH.reframe[i]?'Finding the shot':hot?'On the action':'Standing by';
+ }
+ const s=liveScores();
+ $('#meters').innerHTML=bar('Picture',s.pic,1)+bar('Audio',s.audio,1)+bar('Client',s.client,1);
+ $('#feed').innerHTML=SH.feed.length?SH.feed.map((t,i)=>`<div class="small" style="opacity:${1-i*.14}">${t}</div>`).join(''):'<div class="small muted">Comms are quiet. Call your shots.</div>';
+}
+function tick(){
+ if(!SH||SH.paused)return;
+ const g=SH.g,w=SH.w;SH.tick++;
+ if(SH.tick>=SH.next){
+  const open=[...Array(g.cams).keys()].filter(i=>i!==SH.best&&!SH.locked[i]);
+  if(open.length){SH.best=pick(open);const z=zones()[SH.best];w.tx=z[0]+rnd(-25,25);w.ty=z[1]+rnd(-12,12);const op=camOp(SH.best);
+   if(op){const p=clamp(.6-op.skills.CAM*.06+(op.energy<30?.2:0)-(op.trait==='pro'?.1:0),.04,.75);if(Math.random()<p)SH.reframe[SH.best]=rnd(2,5)}}
+  SH.next=SH.tick+Math.max(6,rnd(10,18)-g.diff);
+ }
+ for(let i=0;i<g.cams;i++){if(SH.reframe[i]>0)SH.reframe[i]--;if(SH.locked[i]>0)SH.locked[i]--}
+ SH.count++;
+ if(SH.live===SH.best&&!SH.reframe[SH.live]&&!SH.locked[SH.live])SH.onShot++;
+ if(SH.reframe[SH.live]||SH.locked[SH.live])SH.shaky++;
+ const a1=byId(S.assign.A1),sk=a1?a1.skills.A1:1;
+ const tgt=62+sk*3.6-(a1&&a1.energy<30?8:0);
+ SH.audio=clamp(SH.audio+(tgt-SH.audio)*.15+(Math.random()-.5)*8*(1.15-sk/10),0,100);SH.audioSum+=SH.audio;
+ assignedCrew().forEach(c=>c.energy=clamp(c.energy-(c.trait==='coffee'?.05:.09),0,100));
+ if(SH.tick>=SH.nextMoment&&!/Halftime|Walk-in|Doors|Pregame/.test(segName())){SH.nextMoment=SH.tick+rnd(26,44);moment()}
+ if(SH.queue.length&&SH.tick>=SH.queue[0].t){openInc(SH.queue.shift().inc)}
+ if(SH.tick>=SH.total){endShow();return}
+ updShow();
+}
+function moment(){
+ const w=SH.w,sp=SH.g.type==='sports';
+ const caught=SH.live===SH.best&&!SH.reframe[SH.live]&&!SH.locked[SH.live];
+ w.jump=110;
+ let name;
+ if(sp){const t=rnd(0,1),r=pick([['Touchdown',7],['Touchdown',7],['Field goal',3],['Interception',0]]);name=r[0];w.score[t]+=r[1]}
+ else name=pick({corp:['Big announcement','Standing ovation'],club:['The drop hits','Crowd goes wild'],event:['Big chorus','Crowd goes wild'],service:['Standing ovation','Big moment']}[SH.g.type]);
+ if(caught){SH.adj.pic+=3;SH.caught++;w.banner={t:name.toUpperCase(),f:110};feedMsg(`<b>Got it.</b> ${name} live on CAM ${SH.live+1}.`)}
+ else{SH.adj.pic-=2;SH.missed++;feedMsg(`<b>Missed it.</b> ${name} happened on CAM ${SH.best+1}.`)}
+}
+function take(i){if(!SH||SH.paused||i>=SH.g.cams||i===SH.live)return;SH.live=i;SH.cutF=6;updShow()}
+
+/* animation */
+function frame(){
+ if(!SH||!SH.pc)return;
+ const w=SH.w,g=SH.g,F=++SH.f;
+ const halftime=segName()==='Halftime';
+ w.ax+=(w.tx-w.ax)*.035;w.ay+=(w.ty-w.ay)*.035;
+ if(g.type==='sports')w.players.forEach(p=>{let tx,ty;if(halftime){tx=150+p.num*3;ty=p.team?250:70}else{tx=w.ax+p.ox+Math.sin(F/40+p.ph)*10;ty=w.ay+p.oy+Math.cos(F/45+p.ph)*8}p.x+=(clamp(tx,105,495)-p.x)*.03;p.y+=(clamp(ty,65,255)-p.y)*.03});
+ else{const tx=w.offT>0?300:clamp(w.ax,215,385),ty=w.offT>0?185:92;w.perf.x+=(tx-w.perf.x)*.04;w.perf.y+=(ty-w.perf.y)*.04;if(w.offT>0){w.offT--;w.tx=w.perf.x;w.ty=w.perf.y}}
+ ['jump','lt','black','fanT','spark','brkT'].forEach(k=>{if(w[k]>0)w[k]--});
+ if(w.banner&&--w.banner.f<=0)w.banner=null;
+ if(w.cart){w.cart.p+=.008;if(Math.abs(w.cart.p-.5)<.01)w.spark=60;if(w.cart.p>1)w.cart=null}
+ const ut=w.ut&&w.ut.t>0?[w.ut.tx,w.ut.ty]:UTHOME;if(w.ut&&w.ut.t>0)w.ut.t--;
+ w.utp[0]+=(ut[0]-w.utp[0])*.04;w.utp[1]+=(ut[1]-w.utp[1])*.04;
+ POS.forEach((p,i)=>{const away=w.brk===i&&w.brkT>0,t=away?[TRUCK[0]+30,TRUCK[1]-20]:[p[0]+16,p[1]+4];w.ops[i][0]+=(t[0]-w.ops[i][0])*.03;w.ops[i][1]+=(t[1]-w.ops[i][1])*.03});
+ drawMap();
+ SH.tc.forEach((c,i)=>drawFeed(c,i,false));
+ drawFeed(SH.pc,SH.live,true);drawProgramGfx();drawVU();
+ if(SH.cutF>0)SH.cutF--;
+ requestAnimationFrame(frame);
+}
+function person(c,x,y,col,skin,s=1){c.fillStyle=col;c.beginPath();c.arc(x,y+4*s,5*s,0,7);c.fill();c.fillStyle=skin;c.beginPath();c.arc(x,y-2.5*s,3.6*s,0,7);c.fill();c.strokeStyle='#222';c.lineWidth=1.2;c.beginPath();c.arc(x,y-2.5*s,4.4*s,Math.PI*1.1,Math.PI*1.9);c.stroke()}
+function rings(c,x,y,col,F){c.strokeStyle=col;c.lineWidth=2;for(let k=0;k<3;k++){const r=((F*1.2+k*16)%48);c.globalAlpha=1-r/48;c.beginPath();c.arc(x,y,r,0,7);c.stroke()}c.globalAlpha=1}
+function bubble(c,x,y,t){c.fillStyle='#f4efe4';rr(c,x-11,y-26,22,18,6);c.fill();c.fillStyle='#222';c.font='bold 13px system-ui';c.textAlign='center';c.fillText(t,x,y-13)}
+function drawMap(){
+ const c=SH.mc,w=SH.w,g=SH.g,sp=g.type==='sports',F=SH.f,cams=[...Array(g.cams).keys()];
+ c.clearRect(0,0,600,340);
+ if(sp){
+  for(let i=0;i<10;i++){c.fillStyle=i%2?'#44663f':'#3d5d39';c.fillRect(100+i*40,60,40,200)}
+  c.fillStyle='rgba(255,255,255,.07)';c.fillRect(100,60,30,200);c.fillRect(470,60,30,200);
+  c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1;for(let x=130;x<=470;x+=34){c.beginPath();c.moveTo(x,60);c.lineTo(x,260);c.stroke()}
+  c.fillStyle='#2a2c33';c.fillRect(100,40,400,18);c.fillRect(100,262,400,18);
+  c.fillStyle='#2b2c31';rr(c,470,6,124,22,5);c.fill();c.fillStyle='#eee';c.font='bold 11px system-ui';c.textAlign='center';c.fillText(`HOME ${w.score[0]}  AWAY ${w.score[1]}${w.ot?'  OT':''}`,532,21);
+ }else{
+  c.fillStyle='#1d1e23';rr(c,100,60,400,200,12);c.fill();
+  c.fillStyle='#33343c';rr(c,200,70,200,40,6);c.fill();
+  c.fillStyle=ACC;c.globalAlpha=.35;c.fillRect(230,62,140,6);c.globalAlpha=1;
+  for(let k=0;k<4;k++){c.globalAlpha=.07+.05*Math.sin(F/25+k);c.fillStyle=k%2?ACC:'#8fa3c8';c.beginPath();c.moveTo(225+k*50,64);c.lineTo(w.perf.x-25,w.perf.y+14);c.lineTo(w.perf.x+25,w.perf.y+14);c.fill()}c.globalAlpha=1;
+  if(g.type==='corp'){c.fillStyle='#4a4b55';c.fillRect(290,100,20,10)}
+ }
+ w.crowd.forEach(p=>{const j=w.jump>0?Math.abs(Math.sin(F/6+p.ph))*3:Math.sin(F/14+p.ph)*.6;c.fillStyle=p.c;c.beginPath();c.arc(p.x,p.y-j,2.6,0,7);c.fill()});
+ cams.forEach(i=>{const [x,y]=POS[i],bad=(w.fx.cable&&w.fx.cam===i)||(SH.locked[i]&&SH.lockKind[i]==='cable');c.strokeStyle=bad?ACC:'rgba(150,150,150,.45)';c.lineWidth=bad?2.5:1.5;c.setLineDash(bad?[5,4]:[]);c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x,TRUCK[1],TRUCK[0]+20,TRUCK[1]);c.stroke();c.setLineDash([])});
+ c.strokeStyle='rgba(150,150,150,.45)';c.lineWidth=1.5;c.beginPath();c.moveTo(A1POS[0],A1POS[1]);c.quadraticCurveTo(300,322,TRUCK[0]+20,TRUCK[1]+6);c.stroke();
+ if(sp){w.players.slice().sort((a,b)=>a.y-b.y).forEach(p=>{c.fillStyle=TEAM[p.team];c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=1;c.beginPath();c.arc(p.x,p.y,5,0,7);c.fill();c.stroke()});c.fillStyle='#7a4a2a';c.beginPath();c.ellipse(w.ax,w.ay,3.5,2.3,0,0,7);c.fill()}
+ else{c.fillStyle=ACC;c.shadowColor=ACC;c.shadowBlur=12;c.beginPath();c.arc(w.perf.x,w.perf.y,7,0,7);c.fill();c.shadowBlur=0}
+ cams.forEach(i=>{const [x,y]=POS[i],on=i===SH.best&&!SH.locked[i],tg=on?[w.ax,w.ay]:zones()[i],a=Math.atan2(tg[1]-y,tg[0]-x),half=[.32,.12,.24,.28][i],L=Math.hypot(tg[0]-x,tg[1]-y)+25;
+  if(SH.locked[i]&&SH.lockKind[i]==='cable')return;
+  c.fillStyle=i===SH.live?ACC:'#ffffff';c.globalAlpha=i===SH.live?.22:.06;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a-half)*L,y+Math.sin(a-half)*L);c.lineTo(x+Math.cos(a+half)*L,y+Math.sin(a+half)*L);c.fill();c.globalAlpha=1});
+ cams.forEach(i=>{const [x,y]=POS[i];c.fillStyle='#2b2c31';c.strokeStyle=i===SH.live?ACC:'#666';c.lineWidth=i===SH.live?3:1.5;c.beginPath();c.arc(x,y,14,0,7);c.fill();c.stroke();c.fillStyle='#eee';c.font='bold 11px system-ui';c.textAlign='center';c.fillText('C'+(i+1),x,y+4);
+  const op=camOp(i);if(op){const [ox,oy]=w.ops[i];person(c,ox,oy,'#4c4f58',skinOf(op));if(w.fx.comms)bubble(c,ox,oy-4,'×');dot(c,ox+6,oy-9,op.energy)}});
+ c.fillStyle='#2b2c31';rr(c,A1POS[0]-18,A1POS[1]-8,36,14,3);c.fill();for(let k=0;k<6;k++){c.fillStyle=k<SH.audio/17?'#82ad8b':'#555';c.fillRect(A1POS[0]-14+k*5,A1POS[1]-5,3,8)}
+ const a1=byId(S.assign.A1);if(a1){person(c,A1POS[0],A1POS[1]+16,'#4c4f58',skinOf(a1));if(w.fx.comms)bubble(c,A1POS[0],A1POS[1]+12,'×')}
+ c.fillStyle='#3a3b42';rr(c,TRUCK[0]-35,TRUCK[1]-18,90,34,5);c.fill();c.fillStyle='#ddd';c.font='bold 10px system-ui';c.textAlign='center';c.fillText('TRUCK',TRUCK[0]+10,TRUCK[1]-5);
+ person(c,TRUCK[0],TRUCK[1]+6,ACC,'#e3b58f',.9);c.fillStyle='#ccc';c.font='9px system-ui';c.fillText('you',TRUCK[0],TRUCK[1]+20);
+ const gf=byId(S.assign.GFX);if(gf)person(c,TRUCK[0]+24,TRUCK[1]+6,'#4c4f58',skinOf(gf),.9);
+ const u=byId(S.assign.UTIL);if(u){person(c,w.utp[0],w.utp[1],'#6b6f7a',skinOf(u));if(w.ut&&w.ut.t>0&&Math.hypot(w.utp[0]-w.ut.tx,w.utp[1]-w.ut.ty)<8){c.strokeStyle=ACC;c.lineWidth=2;c.beginPath();c.arc(w.utp[0],w.utp[1],10+Math.sin(F/4)*2,0,7);c.stroke()}}
+ if(w.fx.rf)rings(c,w.rfx,w.rfy,'#a6a0c4',F);
+ if(w.fx.feedback)rings(c,sp?300:300,sp?262:115,ACC,F*1.6);
+ if(w.fx.mic){const mx=sp?300:w.perf.x,my=sp?262:w.perf.y;bubble(c,mx,my,F%20<10?'~':'≈')}
+ if(w.fx.lt){person(c,TRUCK[0]+60,TRUCK[1]-30,'#7f9a7a','#c98f62');bubble(c,TRUCK[0]+60,TRUCK[1]-34,'!')}
+ if(w.fx.fan||w.fanT>0){const [x,y]=POS[w.fanCam];const fx=x+(300-x)*.15,fy=y+(160-y)*.15;person(c,fx,fy,'#b07a6a','#e3b58f');c.strokeStyle='#e3b58f';c.lineWidth=2;c.beginPath();c.moveTo(fx+4,fy);c.lineTo(fx+9+Math.sin(F/4)*3,fy-9);c.stroke()}
+ if(w.cart){const i=w.cart.cam,[x0,y0]=POS[i],mx=.25*x0+.5*x0+.25*(TRUCK[0]+20),my=.25*y0+.5*TRUCK[1]+.25*TRUCK[1];const cx=mx-110+220*w.cart.p,cy=my-6;c.fillStyle='#9aa0a8';rr(c,cx-10,cy-6,20,12,3);c.fill();c.fillStyle='#333';c.fillRect(cx-8,cy+5,4,3);c.fillRect(cx+4,cy+5,4,3)}
+ if(w.spark>0&&w.sparkAt){for(let k=0;k<6;k++){c.strokeStyle=ACC;c.lineWidth=2;const a=Math.random()*7,r=4+Math.random()*8;c.beginPath();c.moveTo(w.sparkAt[0],w.sparkAt[1]);c.lineTo(w.sparkAt[0]+Math.cos(a)*r,w.sparkAt[1]+Math.sin(a)*r);c.stroke()}}
+ if(w.raining)rain(c,600,340,F,.5);
+ if(w.fx.power&&F%24<5){c.fillStyle='rgba(0,0,0,.55)';c.fillRect(0,0,600,340)}
+}
+function dot(c,x,y,e){c.fillStyle=e>60?'#82ad8b':e>30?'#c9a865':'#8d8a84';c.beginPath();c.arc(x,y,3,0,7);c.fill()}
+function rain(c,W,H,F,a){c.strokeStyle=`rgba(200,210,230,${a})`;c.lineWidth=1;c.beginPath();for(let k=0;k<70;k++){const x=(k*97+F*5)%W,y=(k*53+F*14)%H;c.moveTo(x,y);c.lineTo(x-3,y+11)}c.stroke()}
+function noise(c,W,H){c.fillStyle='#16171a';c.fillRect(0,0,W,H);for(let k=0;k<500;k++){const v=(Math.random()*120)|0;c.fillStyle=`rgb(${v},${v},${v})`;c.fillRect(Math.random()*W,Math.random()*H,3,2)}}
+function figure(c,x,y,sz,col,num,a){
+ const st=Math.sin(a/5)*sz*.16;
+ c.fillStyle='#e8e4dc';c.fillRect(x-sz*.3+st,y-sz*.85,sz*.22,sz*.85);c.fillRect(x+sz*.08-st,y-sz*.85,sz*.22,sz*.85);
+ c.fillStyle=col;rr(c,x-sz*.4,y-sz*1.75,sz*.8,sz*.98,sz*.14);c.fill();
+ c.beginPath();c.arc(x,y-sz*2,sz*.34,0,7);c.fill();
+ c.fillStyle='rgba(255,255,255,.55)';c.fillRect(x-sz*.3,y-sz*2.02,sz*.6,sz*.07);
+ if(sz>15){c.fillStyle='#fff';c.font=`bold ${sz*.48|0}px system-ui`;c.textAlign='center';c.fillText(num,x,y-sz*1.12)}
+}
+const VS=[{z:1.6,ax:'x',hz:.30},{z:5.5,ax:'x',hz:.08},{z:2.8,ax:'y',hz:.30},{z:2.2,ax:'x',hz:.32,goal:1}];
+function drawSportsView(c,W,H,i,cx,cy){
+ const v=VS[i],w=SH.w,s=W/400*v.z,F=SH.f,hz=H*v.hz,cu=v.ax==='x'?cx:cy;
+ c.fillStyle='#24262c';c.fillRect(0,0,W,hz+2);
+ if(hz>6)for(let r=0;r<4;r++)for(let k=0;k<44;k++){const ux=((k*53+r*29)%400)+100,sx=W/2+(ux-cu)*s*.55;if(sx<-8||sx>W+8)continue;const jy=w.jump>0?Math.abs(Math.sin(F/6+k+r))*hz*.08:Math.sin(F/15+k)*.8;c.fillStyle=CROWD[(k+r)%8];c.beginPath();c.arc(sx,hz*(.2+r*.21)-jy,Math.max(1.6,s*1.1),0,7);c.fill()}
+ c.fillStyle='#41653e';c.fillRect(0,hz,W,H-hz);
+ for(let u=100;u<500;u+=40){const sx=W/2+(u-cu)*s;if(((u-100)/40)%2){c.fillStyle='#4a7147';c.fillRect(sx,hz,40*s,H-hz)}}
+ c.strokeStyle='rgba(255,255,255,.42)';c.lineWidth=Math.max(1,s*.5);
+ for(let u=130;u<=470;u+=34){const sx=W/2+(u-cu)*s;if(sx<-W||sx>2*W)continue;c.beginPath();c.moveTo(sx,hz);c.lineTo(sx+(sx-W/2)*.3,H);c.stroke()}
+ if(v.goal){const gx=W/2+(300-cu)*s*.2;c.strokeStyle='#d8c06a';c.lineWidth=4;c.beginPath();c.moveTo(gx,hz+H*.25);c.lineTo(gx,hz+H*.12);c.moveTo(gx-W*.12,hz+H*.12);c.lineTo(gx+W*.12,hz+H*.12);c.moveTo(gx-W*.12,hz+H*.12);c.lineTo(gx-W*.12,0);c.moveTo(gx+W*.12,hz+H*.12);c.lineTo(gx+W*.12,0);c.stroke()}
+ const proj=p=>{const u=v.ax==='x'?p.x:p.y,d=v.ax==='x'?p.y:600-p.x,dc=v.ax==='x'?cy:600-cx;return [W/2+(u-cu)*s,hz+(H-hz)*.6+(d-dc)*s*.42]};
+ w.players.map(p=>{const [x,y]=proj(p);return {p,x,y}}).sort((a,b)=>a.y-b.y).forEach(o=>{if(o.x<-60||o.x>W+60||o.y<hz||o.y>H+90)return;const sz=s*3.1*(.85+(o.y-hz)/(H-hz)*.4);figure(c,o.x,o.y,sz,TEAM[o.p.team],o.p.num,F+o.p.ph)});
+ const [bx,by]=proj({x:w.ax,y:w.ay});c.fillStyle='#7a4a2a';c.beginPath();c.ellipse(bx,by-s*3.4,s*1.1,s*.7,.3,0,7);c.fill();
+}
+const VT=[1.4,5,3.2,2];
+function performer(c,x,y,sz,F,corp){
+ c.fillStyle='#2a2a30';c.fillRect(x-sz*.28,y-sz*.9,sz*.22,sz*.9);c.fillRect(x+sz*.06,y-sz*.9,sz*.22,sz*.9);
+ c.fillStyle=corp?'#3d4a63':'#9c6b42';rr(c,x-sz*.42,y-sz*1.85,sz*.84,sz*1,sz*.15);c.fill();
+ c.fillStyle='#e3b58f';c.beginPath();c.arc(x,y-sz*2.15,sz*.33,0,7);c.fill();
+ c.fillStyle='#2b2220';c.beginPath();c.arc(x,y-sz*2.27,sz*.33,Math.PI,0);c.fill();
+ const ar=corp?.2:Math.sin(F/10)*.6;c.strokeStyle=corp?'#3d4a63':'#9c6b42';c.lineWidth=sz*.18;c.lineCap='round';c.beginPath();c.moveTo(x+sz*.35,y-sz*1.7);c.lineTo(x+sz*.55,y-sz*(2+ar*.5));c.stroke();c.lineCap='butt';
+ c.fillStyle='#222';c.beginPath();c.arc(x+sz*.55,y-sz*(2.05+ar*.5),sz*.09,0,7);c.fill();
+}
+function drawStageView(c,W,H,i,cx,cy){
+ const g=SH.g,w=SH.w,F=SH.f,s=W/400*VT[i],corp=g.type==='corp',stageY=H*.6+(92-cy)*s*.4;
+ c.fillStyle='#101116';c.fillRect(0,0,W,H);
+ const sx0=W/2+(230-cx)*s,sw=140*s;
+ if(corp){c.fillStyle='#2b3140';c.fillRect(sx0,stageY-sw*.42,sw,sw*.3);c.fillStyle=ACC;c.fillRect(sx0+sw*.08,stageY-sw*.37,sw*.35,sw*.03);c.fillStyle='#596277';for(let k=0;k<3;k++)c.fillRect(sx0+sw*.08,stageY-sw*.3+k*sw*.05,sw*.6,sw*.018)}
+ else{c.fillStyle=`hsl(${(F*.4)%360},28%,${g.type==='club'?18:24}%)`;c.fillRect(sx0,stageY-sw*.42,sw,sw*.3);
+  for(let k=0;k<5;k++){c.globalAlpha=.09+.07*Math.sin(F/18+k*1.3);c.fillStyle=k%2?ACC:'#8fa3c8';const tx=W/2+(200+k*50-cx)*s,px=W/2+(w.perf.x-cx)*s+Math.sin(F/30+k)*40*s/5;c.beginPath();c.moveTo(tx,0);c.lineTo(px-26*s/2,stageY);c.lineTo(px+26*s/2,stageY);c.fill()}c.globalAlpha=1}
+ c.fillStyle='#26272d';c.fillRect(0,stageY,W,Math.max(6,s*6));
+ const px=W/2+(w.perf.x-cx)*s,py=stageY+(w.perf.y-92)*s*.42;
+ performer(c,px,py,s*7.2,F,corp);
+ if(corp&&w.offT<=0){const dx=W/2+(300-cx)*s;c.fillStyle='#3a3b44';c.fillRect(dx-s*5,stageY-s*8,s*10,s*8+2)}
+ const cs=i===3?2:1;
+ w.crowd.forEach(p=>{const hx=W/2+(p.x-cx)*s*.9,hy=stageY+H*(i===2?.2:.08)+(p.y-130)*s*.33*cs,r=s*(1.9+(p.y-130)/45);if(hx<-r*2||hx>W+r*2||hy>H+r*2)return;const j=w.jump>0?Math.abs(Math.sin(F/6+p.ph))*r*.9:0;c.fillStyle='#08090b';c.beginPath();c.arc(hx,hy-r*1.5-j,r,0,7);c.fill();c.fillRect(hx-r*1.4,hy-r*.7-j,r*2.8,r*2);if(((p.ph*10)|0)%7===0){c.fillStyle='#f3e6c4';c.fillRect(hx+r*.7,hy-r*2.4-j,r*.4,r*.6)}if(w.jump>0&&((p.ph*10)|0)%3===0){c.strokeStyle='#08090b';c.lineWidth=r*.5;c.beginPath();c.moveTo(hx-r,hy-r*1.2-j);c.lineTo(hx-r*1.4,hy-r*3-j);c.stroke()}});
+}
+function drawFeed(c,i,big){
+ const W=c.canvas.width,H=c.canvas.height,w=SH.w,sp=SH.g.type==='sports',F=SH.f;
+ if(w.black>0&&big){c.fillStyle='#000';c.fillRect(0,0,W,H);return}
+ if(SH.locked[i]&&SH.lockKind[i]==='cable'){noise(c,W,H);c.fillStyle='rgba(0,0,0,.6)';c.fillRect(W/2-W*.2,H/2-H*.1,W*.4,H*.2);c.fillStyle='#ddd';c.font=`bold ${H*.09|0}px system-ui`;c.textAlign='center';c.fillText('NO SIGNAL',W/2,H/2+H*.03);return}
+ const z=zones()[i],best=i===SH.best&&!SH.locked[i];
+ let cx,cy;if(SH.locked[i]){cx=z[0];cy=z[1]}else if(best){cx=w.ax;cy=w.ay}else{cx=z[0]+Math.sin(F/90+i*2)*18;cy=z[1]}
+ const rf=SH.reframe[i]>0;if(rf){cx+=Math.sin(F*.35)*14;cy+=Math.cos(F*.3)*6}
+ c.save();
+ if(rf||(big&&SH.soft))c.filter=rf?'blur(2.5px)':'blur(1px)';
+ if(sp)drawSportsView(c,W,H,i,cx,cy);else drawStageView(c,W,H,i,cx,cy);
+ c.filter='none';
+ if((w.fx.fan&&w.fanCam===i)||(w.fanT>0&&w.fanCam===i)){c.fillStyle='rgba(10,10,12,.94)';c.beginPath();c.arc(W*.3,H*.72,H*.24,0,7);c.fill();c.fillRect(W*.08,H*.88,W*.45,H*.2);c.strokeStyle='rgba(10,10,12,.94)';c.lineWidth=H*.1;c.lineCap='round';c.beginPath();c.moveTo(W*.45,H*.9);c.lineTo(W*.55+Math.sin(F/4)*W*.05,H*.35);c.stroke();c.lineCap='butt'}
+ if(w.raining)rain(c,W,H,F+i*13,.35);
+ if(SH.locked[i]&&SH.lockKind[i]!=='cable'){c.fillStyle='rgba(0,0,0,.55)';c.fillRect(6,6,W*.36,H*.12);c.fillStyle='#ddd';c.font=`bold ${H*.07|0}px system-ui`;c.textAlign='left';c.fillText('LOCKED OFF',12,6+H*.09)}
+ if(w.fx.power&&F%24<5){c.fillStyle='rgba(0,0,0,.6)';c.fillRect(0,0,W,H)}
+ if(!big&&i===SH.live){c.strokeStyle=ACC;c.lineWidth=6;c.strokeRect(0,0,W,H)}
+ c.restore();
+}
+function drawProgramGfx(){
+ const c=SH.pc,W=640,H=360,w=SH.w,g=SH.g,F=SH.f;
+ if(SH.cutF>0){c.fillStyle=`rgba(255,255,255,${SH.cutF*.05})`;c.fillRect(0,0,W,H)}
+ if(w.black>0){c.fillStyle='#777';c.font='bold 20px system-ui';c.textAlign='center';c.fillText('BLACK ON AIR',W/2,H/2);return}
+ c.fillStyle=ACC;rr(c,16,16,62,26,5);c.fill();c.fillStyle='#1a1307';c.font='bold 15px system-ui';c.textAlign='center';c.fillText('LIVE',47,34);
+ if(g.type==='sports'){c.fillStyle='rgba(18,19,24,.86)';rr(c,16,H-52,300,36,6);c.fill();c.font='bold 16px system-ui';c.textAlign='left';c.fillStyle=TEAM[0];c.fillRect(24,H-44,8,20);c.fillStyle='#eee';c.fillText('HOME '+w.score[0],38,H-28);c.fillStyle=TEAM[1];c.fillRect(126,H-44,8,20);c.fillStyle='#eee';c.fillText('AWAY '+w.score[1],140,H-28);c.fillStyle='#bbb';c.fillText(w.ot?'OT':segName().replace(' quarter','').replace('First','Q1').replace('Second','Q2').replace('Third','Q3').replace('Fourth','Q4'),236,H-28)}
+ const showLT=w.lt>0||(g.type!=='sports'&&SH.tick%SH.seglen<6&&SH.tick>3);
+ if(showLT){const t=w.lt>0?['Presented by Lakeside Credit Union','Thanks to our sponsor']:[g.type==='corp'?'Dana Whitfield':g.type==='club'?'DJ Northline':'Live from '+S.name,segName()];c.fillStyle='rgba(18,19,24,.88)';rr(c,40,H-96,360,58,6);c.fill();c.fillStyle=ACC;c.fillRect(40,H-96,6,58);c.textAlign='left';c.fillStyle='#f2efe8';c.font='bold 19px system-ui';c.fillText(t[0],58,H-70);c.fillStyle='#b9b4aa';c.font='15px system-ui';c.fillText(t[1],58,H-48)}
+ if(w.banner){const a=Math.min(1,w.banner.f/20),sc=1+Math.max(0,(w.banner.f-90)/40);c.save();c.globalAlpha=a;c.translate(W/2,H*.42);c.scale(sc,sc);c.fillStyle='rgba(18,19,24,.8)';rr(c,-170,-30,340,56,8);c.fill();c.fillStyle=ACC;c.font='bold 30px system-ui';c.textAlign='center';c.fillText(w.banner.t,0,9);c.restore()}
+ if(w.fx.net){c.fillStyle='rgba(0,0,0,.65)';rr(c,W-200,14,186,34,6);c.fill();c.strokeStyle=ACC;c.lineWidth=3;c.beginPath();c.arc(W-180,31,9,F/6,F/6+4.5);c.stroke();c.fillStyle='#ddd';c.font='bold 13px system-ui';c.textAlign='left';c.fillText('STREAM BUFFERING',W-164,36)}
+}
+function drawVU(){
+ const c=SH.vc,w=SH.w,F=SH.f;c.clearRect(0,0,300,22);
+ let lv=SH.audio/100*.78+Math.sin(F/3)*.05+Math.random()*.08;
+ if(w.fx.mic&&F%14<6)lv*=.2;if(w.fx.rf&&Math.random()<.3)lv=Math.random();if(w.fx.feedback)lv=.98;if(w.black>0)lv=0;
+ for(let ch=0;ch<2;ch++)for(let k=0;k<30;k++){const on=k/30<lv-ch*.02;c.fillStyle=on?(k>25?ACC:k>20?'#c9a865':'#82ad8b'):'rgba(128,128,128,.25)';c.fillRect(k*10,ch*12,8,9)}
+}
+const staffFor=(role,ctx)=>role==='CAM'?camOp(ctx.cam):byId(S.assign[role]);
+function chanceFor(o,c){return clamp(.3+(c.skills[o.role]-o.diff)*.09+(c.trait==='calm'?.1:0)+(c.trait==='nerd'&&o.nerd?.15:0)-(c.energy<30?.15:0),.08,.95)}
+function optOK(o,ctx){if(o.req&&!o.req())return o.reqT;if(o.role&&!staffFor(o.role,ctx))return 'Needs a '+ROLES[o.role]+' on this show';return true}
+function cableMid(i){const [x0,y0]=POS[i];return [.25*x0+.5*x0+.25*(TRUCK[0]+20),.25*y0+.75*TRUCK[1]]}
+function utTarget(k,ctx){const sp=SH.g.type==='sports';if(['cable'].includes(k))return cableMid(ctx.cam);if(['break','rain','fan'].includes(k))return POS[ctx.cam];if(k==='power'||k==='net'||k==='comms')return [TRUCK[0]+50,TRUCK[1]-20];return sp?[300,262]:[300,118]}
+function openInc(inc){
+ SH.paused=true;const w=SH.w,ctx={cam:rnd(0,SH.g.cams-1)},k=inc.fx;SH.cur={inc,ctx};
+ w.fx[k]=true;w.fx.cam=ctx.cam;
+ if(k==='rf'){w.rfx=rnd(150,450);w.rfy=rnd(90,230)}
+ if(k==='cable'){w.cart={cam:ctx.cam,p:0};w.sparkAt=cableMid(ctx.cam)}
+ if(k==='break'){w.brk=ctx.cam;w.brkT=99999}
+ if(k==='fan')w.fanCam=ctx.cam;
+ if(k==='rain')w.raining=true;
+ if(k==='offscript')w.offT=99999;
+ if(k==='ot')w.ot=true;
+ feedMsg(`<b>${inc.t}.</b>`);
+ $('#modal').innerHTML=`<div class="dialog"><div class="kicker">Live problem · show paused</div><h2>${inc.t}</h2><p>${inc.d(ctx)}</p><div class="opts">${inc.opts.map((o,i)=>{const ok=optOK(o,ctx);let hint='';if(ok!==true)hint=ok;else if(o.role){const c=staffFor(o.role,ctx);hint=`${esc(first(c.name))}, skill ${c.skills[o.role]}, about ${Math.round(chanceFor(o,c)*100)}% to go well`}else if(o.chance)hint=`About ${Math.round(o.chance*100)}% to go well`;else if(o.use)hint='Uses one spare system';else if(o.okFx&&o.okFx.hours){const extra=costs(SH.over+o.okFx.hours).ot-costs(SH.over).ot;hint=`Adds about ${money(extra)} in crew overtime`}return `<button class="opt" data-act="choose" data-v="${i}" ${ok===true?'':'disabled'}><b>${o.l}</b>${hint?`<span class="small muted">${hint}</span>`:''}</button>`}).join('')}</div></div>`;
+ $('#modal').hidden=false;
+}
+function choose(i){
+ const {inc,ctx}=SH.cur,o=inc.opts[i],w=SH.w,k=inc.fx;let ok=true,txt;
+ if(o.role){const c=staffFor(o.role,ctx);ok=Math.random()<chanceFor(o,c);txt=first(c.name)+' '+(ok?o.ok:o.fail)}
+ else if(o.chance){ok=Math.random()<o.chance;txt=ok?o.ok:o.fail}
+ else txt=o.ok;
+ const f=(ok?o.okFx:o.failFx)||{};
+ if(f.audio)SH.adj.audio+=f.audio;if(f.pic)SH.adj.pic+=f.pic;if(f.client)SH.adj.client+=f.client;
+ if(f.lock){SH.locked[ctx.cam]=f.lockT||rnd(24,40);SH.lockKind[ctx.cam]=(k==='cable'||k==='rain')?'cable':'lock'}
+ if(f.cash)SH.extra-=f.cash;
+ if(f.hours)SH.over+=f.hours;
+ if(f.mood){const c=camOp(ctx.cam);if(c)c.mood=clamp(c.mood+f.mood,0,100)}
+ delete w.fx[k];
+ if(o.role==='UTIL'){const t=utTarget(k,ctx);w.ut={tx:t[0],ty:t[1],t:220}}
+ if(k==='break'){w.brkT=/hold/i.test(o.l)?0:(f.lock?(SH.locked[ctx.cam]*15):200)}
+ if(k==='fan')w.fanT=f.lock?SH.locked[ctx.cam]*15:0;
+ if(k==='lt'&&ok&&(o.role==='GFX'||o.chance))w.lt=300;
+ if(k==='power'&&!ok)w.black=110;
+ if(k==='net'&&!o.req&&!o.role)SH.soft=true;
+ if(k==='offscript')w.offT=ok&&o.role?260:0;
+ SH.log.push({t:inc.t,txt});feedMsg(esc(txt));
+ $('#modal').innerHTML=`<div class="dialog"><div class="kicker">${inc.t}</div><h2>${ok?'Handled':'That did not go great'}</h2><p>${esc(txt)}</p><button class="primary" style="width:100%" data-act="resume">Back to the show</button></div>`;
+}
+function endShow(){
+ clearInterval(SH.timer);
+ const g=SH.g,s=liveScores(),o=s.overall;
+ const stars=o>=86?5:o>=74?4:o>=60?3:o>=46?2:1;
+ const k=costs(SH.over);const spend=k.total+SH.extra;
+ const notes=[],used=new Set(Object.values(S.assign).filter(Boolean));
+ const roleOf=id=>Object.keys(S.assign).find(x=>S.assign[x]===id).split('-')[0];
+ const chatty=assignedCrew().some(c=>c.trait==='chatty');
+ assignedCrew().forEach(c=>{
+  c.energy=clamp(c.energy-(c.trait==='coffee'?10:15)-g.diff*2-(g.hours+SH.over>10?8:0)-(g.days>1?10:0),0,100);
+  c.mood=clamp(c.mood+(stars-3)*5+(chatty?4:0),0,100);c.shows++;
+  const r=roleOf(c.id);
+  if(!c.temp&&c.skills[r]<10&&Math.random()<(c.trait==='green'?.55:.3)){c.skills[r]++;if(r===c.role){const nw=rateFor(r,c.skills[r])+(c.trait==='pro'?50:0);if(nw>c.wage){c.wage=nw;notes.push(`${esc(first(c.name))} leveled up in ${ROLES[r]} (now ${c.skills[r]}) and raised their rate to ${money(nw)}.`)}else notes.push(`${esc(first(c.name))} got better at ${ROLES[r]} (now ${c.skills[r]}).`)}else notes.push(`${esc(first(c.name))} got better at ${ROLES[r]} (now ${c.skills[r]}).`)}
+  if(c.energy<30&&!c.temp)notes.push(`${esc(first(c.name))} is running low on energy.`);
+ });
+ S.crew.filter(c=>!used.has(c.id)).forEach(c=>c.energy=clamp(c.energy+20,0,100));
+ const crewShown=assignedCrew().filter(c=>!c.temp).map(c=>c.id);
+ S.crew=S.crew.filter(c=>!c.temp);
+ const rd=Math.round((stars-2)*g.diff*1.5+(stars>=3?1:0));
+ S.rep=Math.max(0,S.rep+rd);S.cash-=spend;S.shows++;
+ S.ar.push({client:g.client+', '+g.n,amt:g.fee,due:S.week+NET_WEEKS});
+ if(stars===5)S.repeat=g.n;
+ S.history.push({week:S.week,n:g.n,stars,net:g.fee-spend});
+ S.last={g,stars,s,k,extra:SH.extra,spend,over:SH.over,rd,log:SH.log,notes,quote:pick(REVIEWS[stars]),caught:SH.caught,missed:SH.missed,score:g.type==='sports'?SH.w.score:null,crewShown};
+ SH=null;$('#modal').hidden=true;S.screen='result';save();render();
+}
+function renderResult(){
+ const r=S.last,k=r.k;
+ $('#app').innerHTML=header()+`<div class="grid2" style="margin-top:16px"><div class="card"><div class="kicker">${esc(r.g.client)} review</div><div class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(5-r.stars)}</div><div class="quote">"${r.quote}"</div><p class="muted">${esc(r.g.n)} · reputation ${r.rd>=0?'+':''}${r.rd}${r.stars===5?' · they want to book you again':''}</p>${r.score?`<p><b>Final: Home ${r.score[0]}, Away ${r.score[1]}</b></p>`:''}<p class="muted small">Big moments caught live: ${r.caught||0} · missed: ${r.missed||0}</p><div class="crewrow">${(r.crewShown||[]).map(id=>byId(id)).filter(Boolean).map(c=>`<div title="${esc(c.name)}">${avatar(c,40)}</div>`).join('')}</div>
+ <div class="meters">${bar('Picture',r.s.pic,1)}${bar('Audio',r.s.audio,1)}${bar('Client',r.s.client,1)}</div>
+ ${r.log.length?`<h3 style="margin-top:14px">What happened</h3><ul class="log">${r.log.map(l=>`<li><b>${l.t}.</b> ${esc(l.txt)}</li>`).join('')}</ul>`:'<p class="muted">A clean show. Nothing broke.</p>'}</div>
+ <div class="card"><h3>Paid tonight</h3><div class="row"><span>Crew day rates</span><b>${money(k.base)}</b></div>${k.ot?`<div class="row"><span>Overtime (${k.otH} hrs at time and a half)</span><b>${money(k.ot)}</b></div>`:''}${k.rent?`<div class="row"><span>Camera rentals</span><b>${money(k.rent)}</b></div>`:''}${k.kit?`<div class="row"><span>Graphics kit fee</span><b>${money(k.kit)}</b></div>`:''}${k.craft?`<div class="row"><span>Crew meals</span><b>${money(k.craft)}</b></div>`:''}${r.extra?`<div class="row"><span>Repairs</span><b>${money(r.extra)}</b></div>`:''}
+ <div class="row" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>Total out</span><b>${money(r.spend)}</b></div>
+ <h3 style="margin-top:14px">Invoice</h3><div class="row"><span>${esc(r.g.client)}</span><b>${money(r.g.fee)}</b></div><div class="row"><span>Pays</span><b>Week of ${fmtDate(weekDate(S.week+NET_WEEKS))}</b></div><div class="row"><span>Show margin</span><b>${money(r.g.fee-r.spend)}</b></div>
+ ${r.notes.length?`<h3 style="margin-top:14px">Crew</h3><ul class="log">${r.notes.map(n=>`<li>${n}</li>`).join('')}</ul>`:''}
+ <button class="primary" style="width:100%;margin-top:14px" data-act="cont">Back to the shop</button></div></div>`;
+}
+function endWeek(extra){
+ const m0=monthOf(S.week);const msgs=[extra||''];
+ S.crew.forEach(c=>{c.energy=clamp(c.energy+25,0,100);if(c.energy<25)c.mood=clamp(c.mood-8,0,100)});
+ const left=[];S.crew=S.crew.filter(c=>{if(c.mood<15&&Math.random()<.5){left.push(first(c.name));return false}return true});
+ S.week++;
+ if(monthOf(S.week)!==m0&&S.ins){S.cash-=INS_MONTH;msgs.push(`Insurance billed: ${money(INS_MONTH)}.`)}
+ const due=S.ar.filter(x=>x.due<=S.week);S.ar=S.ar.filter(x=>x.due>S.week);
+ due.forEach(x=>{S.cash+=x.amt;msgs.push(`Payment received from ${esc(x.client)}: ${money(x.amt)}.`)});
+ if(left.length)msgs.push(`${left.join(' and ')} stopped taking your calls.`);
+ if(S.crew.length<3)msgs.push('Your call list is thin. Check the Hire tab.');
+ if(S.cash<0)msgs.push('Cash is below zero. Gear purchases are on hold until invoices come in.');
+ rollWeek();
+ S.msg=`Week of ${fmtDate(weekDate(S.week))}. `+msgs.filter(Boolean).join(' ');
+ S.screen='office';S.tab='book';
+}
+
+const ACT={
+ install(){if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;render()})}return 'skip'},
+ start(){newGame($('#coname').value.trim())},
+ tab(v){S.tab=v;resetArmed=false},
+ book(v){
+  S.pending=S.offers.find(o=>o.id==v);S.craft=false;
+  const pool=S.crew.filter(c=>!c.temp);
+  if(pool.length>2&&Math.random()<.18){const c=pick(pool);c.away=S.week;c.match=r25(c.wage*.3)}
+  autoAssign();S.screen='assign'},
+ match(v){const c=byId(+v);c.matched=S.week;autoAssign()},
+ rest(){S.crew.forEach(c=>{c.energy=clamp(c.energy+50,0,100);c.mood=clamp(c.mood+6,0,100)});endWeek('The crew took the week off.')},
+ bonus(v){const c=byId(+v);S.cash-=150;c.mood=clamp(c.mood+15,0,100);S.msg=`${esc(first(c.name))} appreciated that.`},
+ fire(v){const c=byId(+v);S.crew=S.crew.filter(x=>x!==c);S.msg=`${esc(first(c.name))} is off your call list. New people show up in Hire.`},
+ hire(v){const c=S.pool.find(x=>x.id==v);S.crew.push(c);S.pool=S.pool.filter(x=>x!==c);S.msg=`${esc(first(c.name))} is on your call list.`},
+ buy(v){const g=GEAR.find(x=>x.k===v);S.cash-=g.cost;S.gear[v]++;S.msg=`Bought: ${g.n}.`},
+ ins(){S.ins=!S.ins;S.msg=S.ins?'Policy active. You can book shows that need a certificate of insurance.':'Policy canceled. Venue and corporate shows are off the table until you start it again.'},
+ freelance(v){const r=v.split('-')[0];const c=makeCrew(r,rnd(3,5));c.temp=true;S.crew.push(c);S.assign[v]=c.id},
+ craft(){S.craft=!S.craft},
+ cancel(){S.crew=S.crew.filter(c=>!c.temp);S.screen='office'},
+ go(){
+  const g=S.pending;
+  if(g.playoff&&Math.random()<.25){S.crew=S.crew.filter(c=>!c.temp);endWeek(`${pick(['Victory+','NFHS Network'])} picked up ${esc(g.n)}, so your booking is off. You released the crew before call time.`);save();render();return 'skip'}
+  save();startShow();return 'skip'},
+ choose(v){choose(+v);return 'skip'},
+ resume(){$('#modal').hidden=true;SH.paused=false;return 'skip'},
+ cont(){endWeek()},
+ reset(){if(!resetArmed){resetArmed=true;return}resetArmed=false;S=null;try{localStorage.removeItem('showday-v2')}catch(e){}}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;if(b.tagName==='INPUT'&&b.type==='checkbox'){ACT[b.dataset.act]();save();render();return}const r=ACT[b.dataset.act](b.dataset.v);if(b.dataset.act!=='reset')resetArmed=false;if(r==='skip')return;if(S)save();render()});
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-take]');if(b)take(+b.dataset.take)});
+document.addEventListener('change',e=>{const s=e.target.closest('select[data-slot]');if(!s)return;const id=s.value?+s.value:null;Object.keys(S.assign).forEach(k=>{if(id&&S.assign[k]===id)S.assign[k]=null});S.assign[s.dataset.slot]=id;save();render()});
+document.addEventListener('keydown',e=>{if(SH&&/^[1-4]$/.test(e.key))take(+e.key-1);if(e.key==='Enter'&&!S&&document.activeElement&&document.activeElement.id==='coname')ACT.start()});
+let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(S&&S.screen==='office')render()});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+load();render();
+</script>
+</body>
+</html>
