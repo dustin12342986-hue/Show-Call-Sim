@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151619">
+<meta name="description" content="Show Day: Crew Call. A live production RPG. Load the truck, run cable, and get the show on air.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Crew Call">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Show Day: Crew Call</title>
+<style>
+:root{--bg:#f3f1ec;--panel:#fff;--ink:#222120;--muted:#6d6961;--line:#dcd7cd;--accent:#c4862a;--soft:#ece7dd;--good:#5a8466;--mid:#a88a4a;--low:#8d8a84}
+@media (prefers-color-scheme:dark){:root{--bg:#151619;--panel:#1e1f23;--ink:#ecebe7;--muted:#9b978f;--line:#303137;--accent:#d9a04a;--soft:#25262b;--good:#82ad8b;--mid:#c9a865;--low:#6f6c67}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button{font:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer;touch-action:manipulation}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);border-color:var(--accent);color:#1a1307;font-weight:600}
+input{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
+.muted{color:var(--muted)}.small{font-size:14px}
+#wrap{max-width:1100px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
+#hud{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+#hud .who{display:flex;gap:10px;align-items:center}
+#hud .who b{font-size:18px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 10px;font-size:15px;white-space:nowrap}
+.xpbar{width:120px;height:7px;background:var(--soft);border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px}
+.xpbar i{display:block;height:100%;background:var(--accent)}
+.en{display:inline-block;width:70px;height:7px;background:var(--soft);border-radius:4px;overflow:hidden;vertical-align:middle;margin-left:6px}
+.en i{display:block;height:100%;background:var(--good)}
+#stage{position:relative;width:100%;max-width:calc((100vh - 190px) * 1.6667);min-width:280px;margin:0 auto;aspect-ratio:320/192;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#000}
+#cv{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#tasks{position:absolute;left:8px;top:8px;background:rgba(18,19,24,.82);color:#ecebe7;border-radius:10px;padding:8px 12px;font-size:14px;max-width:46%;pointer-events:none}
+#tasks b{display:block;font-size:13px;color:#d9a04a;letter-spacing:.6px;text-transform:uppercase;margin-bottom:2px}
+#tasks .d{opacity:.5;text-decoration:line-through}
+#prompt{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(18,19,24,.85);color:#ecebe7;border-radius:10px;padding:6px 12px;font-size:15px;pointer-events:none;white-space:nowrap}
+#prompt:empty{display:none}
+#toast{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none;max-width:48%}
+#toast div{background:rgba(18,19,24,.88);color:#ecebe7;border-left:3px solid #d9a04a;border-radius:8px;padding:6px 10px;font-size:14px}
+#banner{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-weight:800;font-size:clamp(26px,6vw,56px);color:#ecebe7;letter-spacing:3px;text-shadow:0 3px 18px rgba(0,0,0,.7);opacity:0;transition:opacity .4s}
+#banner.on{opacity:1}
+#dialog{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(24,25,30,.95);color:#ecebe7;border:1px solid #3a3b42;border-radius:12px;padding:12px 16px}
+#dialog .nm{color:#d9a04a;font-weight:700;font-size:15px;margin-bottom:2px}
+#dialog .tx{font-size:17px;min-height:46px}
+#dialog .ch{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+#dialog .ch button{text-align:left;background:#2b2c33;color:#ecebe7;border-color:#3a3b42;font-size:15px;padding:7px 12px}
+#dialog .ch button.sel{border-color:#d9a04a}
+#dialog .ch button span{display:block;font-size:13px;opacity:.65}
+#dialog .more{position:absolute;right:14px;bottom:8px;font-size:13px;opacity:.6}
+#overlay{position:absolute;inset:0;background:rgba(14,15,18,.92);color:#ecebe7;overflow:auto;padding:14px 18px}
+#overlay h2{margin:0 0 8px;font-size:22px}
+#overlay .row{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #2c2d33}
+#overlay .row span{opacity:.7}
+#overlay button{background:#2b2c33;color:#ecebe7;border-color:#3a3b42}
+#overlay button.primary{background:#d9a04a;color:#1a1307;border-color:#d9a04a}
+#overlay .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:8px}
+#overlay .card{background:#1e1f24;border:1px solid #33343b;border-radius:12px;padding:12px}
+#overlay .card h3{margin:0 0 6px;font-size:17px}
+#mgc{width:100%;max-width:640px;display:block;margin:6px auto;image-rendering:pixelated;border-radius:10px;border:2px solid #3a3b42;aspect-ratio:320/180}
+.mgbar{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:640px;margin:0 auto;flex-wrap:wrap}
+#pad{display:none;justify-content:space-between;align-items:center;margin-top:10px;user-select:none;-webkit-user-select:none}
+#pad.on{display:flex}
+.dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px}
+.dpad button,.abtn button{padding:0;font-size:22px;font-weight:700;border-radius:14px;touch-action:none}
+.dpad .u{grid-column:2;grid-row:1}.dpad .l{grid-column:1;grid-row:2}.dpad .r{grid-column:3;grid-row:2}.dpad .d{grid-column:2;grid-row:3}
+.abtn{display:grid;grid-template-columns:repeat(2,70px);gap:10px;align-items:center}
+.abtn button{height:70px;border-radius:50%}
+.abtn .a{background:var(--accent);color:#1a1307;border-color:var(--accent)}
+.abtn .rad{grid-column:1/3;height:40px;border-radius:12px;font-size:15px}
+#keys{text-align:center;margin-top:8px}
+#title{max-width:760px;margin:0 auto;padding:30px 16px}
+#title h1{font-size:44px;margin:0;letter-spacing:-.5px}
+.modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:16px 0}
+.mode{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;text-align:left}
+.mode.on{border-color:var(--accent)}
+.mode h3{margin:0 0 4px}
+.sw{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.sw button{width:38px;height:38px;border-radius:50%;padding:0}
+.sw button.on{outline:3px solid var(--accent);outline-offset:2px}
+.sw.txt button{width:auto;border-radius:10px;padding:6px 12px}
+.creator{display:grid;grid-template-columns:1fr 140px;gap:16px;align-items:start}
+#prev{width:120px;height:120px;image-rendering:pixelated;background:var(--soft);border-radius:14px}
+.lbl{font-size:14px;color:var(--muted);margin-top:8px}
+.statrow{display:grid;grid-template-columns:90px 1fr 34px auto;gap:8px;align-items:center;padding:4px 0}
+.pips{letter-spacing:2px;color:#d9a04a}
+@media (max-width:720px){#tasks{font-size:12px;padding:6px 9px;max-width:60%}#toast{top:auto;bottom:40px;right:6px;max-width:70%}#toast div{font-size:12px}#prompt{font-size:13px}#dialog .tx{font-size:15px}#hud .chip{font-size:13px;padding:3px 8px}#keys{display:none}}
+</style>
+</head>
+<body>
+<div id="title"></div>
+<div id="wrap" hidden>
+ <div id="hud"></div>
+ <div id="stage">
+  <canvas id="cv" width="320" height="192"></canvas>
+  <div id="tasks"></div><div id="toast"></div><div id="prompt"></div><div id="banner"></div>
+  <div id="dialog" hidden></div>
+  <div id="overlay" hidden></div>
+ </div>
+ <div id="pad">
+  <div class="dpad"><button class="u" data-k="up">▲</button><button class="l" data-k="left">◀</button><button class="r" data-k="right">▶</button><button class="d" data-k="down">▼</button></div>
+  <div class="abtn"><button class="b" data-k="b">B</button><button class="a" data-k="a">A</button><button class="rad" data-k="r">Radio</button></div>
+ </div>
+ <div id="keys" class="small muted">Move: arrows or WASD · Act: E or Space · Back: Q or Esc · Radio crew: R · <a href="#" id="padtoggle">touch controls</a></div>
+</div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a,pick=a=>a[Math.floor(Math.random()*a.length)],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const money=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const TS=16,ACC='#d9a04a';let VW=320,VH=192;
+
+/* ================= DATA ================= */
+const STATN={AUD:'Audio',CAM:'Camera',VID:'Video',LGT:'Lighting',TEC:'Tech',HUS:'Hustle',PPL:'People'};
+const STATD={AUD:'Ring-outs, mixing, mic problems',CAM:'Framing and camera fixes',VID:'Switching and graphics',LGT:'Focus and followspot',TEC:'Power, cable and network fixes',HUS:'Walk speed and energy',PPL:'Clients, crew and talking your way out'};
+const ROLE={
+ UTIL:{n:'Utility',job:null,st:null},
+ CAM:{n:'Camera Op',job:'frame',st:'cam0'},
+ A1:{n:'A1 Audio',job:'mix',st:'foh'},
+ LD:{n:'Lighting',job:'spot',st:'spot'},
+ DIR:{n:'Director',job:'cut',st:'ctrl'},
+ EIC:{n:'Engineer in Charge',job:null,st:null},
+ OWNER:{n:'Owner',job:null,st:null}
+};
+/* day rates: CAM and A1 sit inside posted ranges ($275-$750 camera, $550+ A1). UTIL, LD, DIR, EIC are game estimates. */
+const RATE={UTIL:275,CAM:400,A1:600,LD:450,DIR:650,EIC:800};
+const LADDER=[{r:'UTIL',xp:0},{r:'CAM',xp:250},{r:'A1',xp:700},{r:'DIR',xp:1400},{r:'EIC',xp:2400},{r:'OWNER',xp:3600}];
+const CLASSES={
+ CAM:{n:'Camera Op',d:'Frame the action. Your shots are what people see.',stats:{AUD:1,CAM:5,VID:2,LGT:1,TEC:2,HUS:3,PPL:1}},
+ A1:{n:'A1 Audio',d:'Ring out the room, mix the show, save every mic.',stats:{AUD:5,CAM:1,VID:1,LGT:1,TEC:3,HUS:2,PPL:2}},
+ LD:{n:'Lighting',d:'Focus the rig and run the followspot. Stage shows.',stats:{AUD:1,CAM:2,VID:1,LGT:5,TEC:3,HUS:2,PPL:1}},
+ DIR:{n:'Director',d:'Sit in the truck and call every shot.',stats:{AUD:1,CAM:2,VID:5,LGT:1,TEC:1,HUS:1,PPL:4}}
+};
+const BASE_STATS={AUD:1,CAM:1,VID:1,LGT:1,TEC:2,HUS:3,PPL:2};
+const OWNER_STATS={AUD:2,CAM:2,VID:2,LGT:1,TEC:3,HUS:2,PPL:4};
+const SKINS=['#f1d3b3','#e3b58f','#c98f62','#9a6644','#6b4429'];
+const HAIRS=['#2b2220','#5a3a24','#a0703c','#d8c49a','#7b7b7b','#3b2a40'];
+const STYLES=['Short','Long','Cap','Buzzed'];
+const FIRST=['Mara','Jules','Dee','Hector','Priya','Cole','Tasha','Ren','Mike','Luz','Omar','Kit','Sam','Bea','Theo','Nico','Ivy','Rafa','Gus','June','Dante','Wren'];
+const LAST=['Reyes','Okafor','Lind','Barrow','Nakamura','Holt','Pryce','Duarte','Kowal','Sutton','Ames','Ortiz','Byrne'];
+const GIGS=[
+ {n:'Friday Night Football',client:'School district',type:'sports',fee:[1500,2000],cams:2,diff:1,rep:0},
+ {n:'Sunday Service Stream',client:'Community church',type:'service',fee:[1800,2400],cams:2,diff:1,rep:0},
+ {n:'Wedding Livestream',client:'The couple',type:'event',fee:[1500,2500],cams:2,diff:1,rep:0},
+ {n:'Basketball Doubleheader',client:'Athletics department',type:'sports',fee:[1800,2400],cams:3,diff:2,rep:5},
+ {n:'Corporate Town Hall',client:'Regional bank',type:'corp',fee:[4500,7000],cams:3,diff:2,rep:10},
+ {n:'Playoff Game',client:'Local media outlet',type:'sports',fee:[2000,2500],cams:3,diff:3,rep:15},
+ {n:'Concert Livestream',client:'Promoter',type:'event',fee:[6000,10000],cams:4,diff:3,rep:25},
+ {n:'Conference General Session',client:'Industry association',type:'corp',fee:[15000,22000],cams:4,diff:4,rep:45}
+];
+const ITEMS={tape:{n:'Gaff tape',max:3},batt:{n:'AA batteries',max:4},xlr:{n:'Spare XLR',max:2},sdi:{n:'Spare SDI cable',max:2},sleeve:{n:'Rain sleeve',max:2}};
+/* problems: at = station kind, stat = main skill for radio fixes */
+const PROBLEMS=[
+ {id:'mic',t:'Mic dropout',at:'stage',stat:'AUD',diff:3,sev:.35,d:"The talker's wireless is crackling and cutting out.",opts:[
+  {l:'Swap the batteries',stat:'AUD',diff:1,item:'batt',ok:'Fresh batteries. Clean audio again.',fail:'Wrong pack. Took a minute.',q:[4,-4]},
+  {l:'Check the antenna and gain',stat:'AUD',diff:4,ok:'Bumped antenna. Fixed.',fail:'Still crackly. Rough minute.',q:[3,-6]},
+  {l:'Push through it',ok:'You let it ride. It sounded rough.',q:[-6]}]},
+ {id:'rf',t:'RF interference',at:'foh',stat:'AUD',diff:4,sev:.3,d:'Something in the building is stepping on your wireless frequency.',opts:[
+  {l:'Rescan and move the frequency',stat:'AUD',diff:4,ok:'Clean frequency found. Everyone moved.',fail:'Took a while to find clear spectrum.',q:[4,-5]},
+  {l:'Patch in a wired mic',item:'xlr',stat:'TEC',diff:2,ok:'Wired mic is solid.',fail:'Bad cable. Lost a minute.',q:[2,-4]},
+  {l:'Ride it out',ok:'Hits and dropouts for a while.',q:[-7]}]},
+ {id:'fb',t:'Feedback',at:'foh',stat:'AUD',diff:3,sev:.4,d:'A wedge starts ringing as the room goes quiet.',opts:[
+  {l:'Notch the frequency',stat:'AUD',diff:3,ok:'Found it and pulled it out.',fail:'Took a few tries. Everyone heard it.',q:[4,-6]},
+  {l:'Pull the fader down',ok:'Gone, and so was the audio for a bit.',q:[-4]}]},
+ {id:'power',t:'Power blip',at:'power',stat:'TEC',diff:4,sev:.5,d:'The distro trips. Half the truck just went dark.',opts:[
+  {l:'Reset the breaker and rebalance the load',stat:'TEC',diff:4,ok:'Load balanced. Back up fast.',fail:'Tripped again. Second try worked.',q:[3,-8]},
+  {l:'Flip it and hope',stat:'TEC',diff:6,ok:'Lucky. It held.',fail:'Tripped again. Black on air.',q:[1,-12]}]},
+ {id:'cable',t:'Camera cable damaged',at:'cam',stat:'TEC',diff:3,sev:.45,d:'A cart rolled over the SDI run. Picture is sparkling.',opts:[
+  {l:'Run a spare cable',item:'sdi',stat:'TEC',diff:1,ok:'New run patched in.',fail:'Patched, but slow.',q:[4,-3]},
+  {l:'Reseat the connectors and tape it down',item:'tape',stat:'TEC',diff:3,ok:'Reseated and taped. Holding.',fail:'Still sparkling.',q:[3,-6]},
+  {l:'Lose that camera for now',ok:'Down one camera.',q:[-8]}]},
+ {id:'comms',t:'Comms down',at:'ctrl',stat:'TEC',diff:3,sev:.35,d:'The party line just went quiet. Nobody can hear calls.',opts:[
+  {l:'Trace the line',stat:'TEC',diff:3,ok:'Kicked connector. Fixed.',fail:'Took a while. Shots were late.',q:[3,-6]},
+  {l:'Run it on hand signals',stat:'PPL',diff:3,ok:'Crew read you perfectly.',fail:'Missed a couple of cues.',q:[0,-6]}]},
+ {id:'net',t:'Stream buffering',at:'ctrl',stat:'TEC',diff:4,sev:.4,d:'Venue upload speed fell off a cliff. Viewers see a spinner.',opts:[
+  {l:'Restart the encoder on a lower bitrate',stat:'TEC',diff:3,ok:'Stream back, a bit softer.',fail:'Took three tries.',q:[2,-7]},
+  {l:'Find venue IT for a hardline',stat:'PPL',diff:4,ok:'IT gave you a live port.',fail:'Nobody could find IT.',q:[4,-8]}]},
+ {id:'lt',t:'Client wants a graphic',at:'client',stat:'VID',diff:3,sev:.2,d:'"Can we get the sponsor name up? Right now?"',opts:[
+  {l:'Build the lower third',stat:'VID',diff:3,ok:'On screen in ninety seconds.',fail:'Typo. The client noticed.',q:[4,-5]},
+  {l:'Promise it after the break',stat:'PPL',diff:2,ok:'The client is fine with that.',fail:'The client is not thrilled.',q:[1,-4]}]},
+ {id:'break',t:'Camera op needs a break',at:'cam',stat:'CAM',diff:2,sev:.3,d:'Your op needs the restroom. Now.',opts:[
+  {l:'Cover the camera yourself',stat:'CAM',diff:2,ok:'Clean cover. Nobody noticed.',fail:'Framing wandered a bit.',q:[3,-3]},
+  {l:'Lock it off on a wide',ok:'Locked off for a while.',q:[-3]}]},
+ {id:'rain',t:'Rain rolls in',at:'cam',stat:'HUS',diff:2,sev:.35,sports:true,d:'A sudden downpour. This camera is getting soaked.',opts:[
+  {l:'Get a rain sleeve on it',item:'sleeve',stat:'HUS',diff:1,ok:'Covered in time.',fail:'Covered, lens fogged a bit.',q:[3,-3]},
+  {l:'Towel it off and keep rolling',stat:'HUS',diff:4,ok:'It survived.',fail:'Camera went down for a while.',q:[1,-8]}]},
+ {id:'lamp',t:'Light goes out',at:'stage',stat:'LGT',diff:3,sev:.3,stage:true,d:'A front light just died. The talker is half in shadow.',opts:[
+  {l:'Re-focus a neighbor fixture',stat:'LGT',diff:3,ok:'Covered the gap. Looks good.',fail:'Still a shadow on one side.',q:[3,-4]},
+  {l:'Leave it',ok:'Half lit for the rest of the segment.',q:[-5]}]},
+ {id:'coach',t:'Unhappy client',at:'client',stat:'PPL',diff:3,sev:.2,d:'"The sound in the room is way too loud back here."',opts:[
+  {l:'Listen, then walk it to FOH',stat:'PPL',diff:3,ok:'Turned it down a touch. Client is happy.',fail:'They are still annoyed.',q:[3,-4]},
+  {l:'Explain the stream mix is separate',stat:'PPL',diff:5,ok:'They get it now.',fail:'That made it worse.',q:[2,-6]}]}
+];
+const MOMENTS={sports:['Touchdown','Interception','Long run','Field goal'],service:['Standing ovation','Big moment'],event:['Big chorus','Crowd goes wild'],corp:['Big announcement','Standing ovation']};
+
+/* ================= MAPS ================= */
+const SOLID=new Set(['#','S','T','D','C','=','r','b']);
+function grid(w,h,ch){return Array.from({length:h},()=>Array(w).fill(ch))}
+function rect(g,x0,y0,x1,y1,ch){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)g[y][x]=ch}
+function border(g){const h=g.length,w=g[0].length;rect(g,0,0,w-1,0,'#');rect(g,0,h-1,w-1,h-1,'#');rect(g,0,0,0,h-1,'#');rect(g,w-1,0,w-1,h-1,'#')}
+function buildShop(){
+ const g=grid(26,16,'.');border(g);
+ [[1,4],[6,9],[11,14]].forEach(([a,b])=>{rect(g,a,1,b,1,'S');rect(g,a,4,b,4,'S')});
+ rect(g,16,1,16,3,'#');rect(g,16,4,25,4,'#');g[4][19]='.';rect(g,19,2,21,2,'D');rect(g,6,7,14,9,'T');g[12][3]='C';g[4][22]='b';
+ return {id:'shop',name:'The Shop',g,w:26,h:16,spawn:[18,11],truck:[6,7,14,9],
+  st:{desk:[20,3],cage:[3,13],ramp:[15,8],cab:[5,8],board:[22,5]},
+  slots:[[2,2],[3,2],[7,2],[8,2],[12,2],[13,2],[2,5],[3,5],[7,5],[8,5],[12,5],[13,5]]};
+}
+function buildStadium(){
+ const W=40,H=26,g=grid(W,H,'.');border(g);
+ rect(g,1,1,38,2,'=');rect(g,28,1,32,2,'#');rect(g,3,4,36,17,',');rect(g,1,19,38,20,'=');rect(g,8,19,9,20,'.');rect(g,24,19,25,20,'.');
+ rect(g,1,21,38,24,'k');rect(g,2,22,9,23,'T');g[22][34]='C';g[3][20]='P';g[11][2]='P';g[11][37]='P';g[18][20]='P';
+ return {id:'stadium',sports:true,name:'the stadium',g,w:W,h:H,spawn:[4,24],truck:[2,22,9,23],
+  st:{ramp:[10,22],cab:[1,23],ctrl:[6,21],power:[13,21],craft:[34,21],foh:[30,3],stage:[12,18],client:[26,18],cam0:[20,3],cam1:[2,11],cam2:[37,11],cam3:[20,18]}};
+}
+function buildTheater(){
+ const W=34,H=24,g=grid(W,H,'a');border(g);
+ rect(g,4,1,29,3,'W');rect(g,1,1,3,1,'#');rect(g,30,1,32,1,'#');rect(g,3,5,14,14,'r');rect(g,17,5,30,14,'r');
+ rect(g,15,16,17,16,'D');rect(g,1,18,32,18,'#');rect(g,7,18,8,18,'a');rect(g,25,18,26,18,'a');
+ rect(g,1,19,32,22,'k');rect(g,2,20,9,21,'T');g[20][30]='C';
+ return {id:'theater',sports:false,name:'the performing arts center',g,w:W,h:H,spawn:[4,22],truck:[2,20,9,21],
+  st:{ramp:[10,20],cab:[1,21],ctrl:[6,19],power:[13,19],craft:[30,19],foh:[16,17],stage:[16,4],client:[27,4],cam0:[12,15],cam1:[2,8],cam2:[31,8],cam3:[3,2],spot:[22,15]}};
+}
+const STLABEL={desk:'Office computer',cage:'Gear cage',ramp:'Truck ramp',cab:'Truck cab',board:'Crew board',ctrl:'Truck side door (control)',power:'Power distro',craft:'Craft services',foh:'Front of house',stage:'Stage box',client:'Client',cam0:'Camera 1',cam1:'Camera 2',cam2:'Camera 3',cam3:'Camera 4',spot:'Followspot'};
+const CASEDEF={cable:{n:'Cable trunk',c:'#5b7fa8',dest:'power',need:1},audio:{n:'Audio rack',c:'#7f9a7a',dest:'foh',need:2},switch:{n:'Switcher rack',c:'#a6a0c4',dest:'ctrl',need:3},comms:{n:'Comms case',c:'#b07a6a',dest:'ctrl',need:4},light:{n:'Lighting case',c:'#c9a865',dest:'spot',need:5},cam:{n:'Camera case',c:'#8d8a84',need:6}};
+
+/* ================= STATE ================= */
+let G=null;   // saved profile
+let W=null;   // world runtime
+let OV=null;  // overlay controller
+let DLG=null; // dialog
+const K={up:0,down:0,left:0,right:0,a:0,b:0,r:0},KP={};
+function save(){try{localStorage.setItem('crewcall-v1',JSON.stringify(G))}catch(e){}}
+function load(){try{const r=localStorage.getItem('crewcall-v1');if(r)G=JSON.parse(r)}catch(e){G=null}}
+
+function lvlNeed(l){return Math.round(80*Math.pow(l,1.4))}
+function role(){return G.role}
+function rateNow(){if(G.mode==='owner'||G.role==='OWNER')return 0;const top={UTIL:400,CAM:750,A1:850,LD:650,DIR:900,EIC:1000}[G.role];return Math.min(top,RATE[G.role]+(G.mode==='class'?(G.level-1)*15:0))}
+function stat(k){let v=G.stats[k];if(W&&W.p&&W.p.energy<25)v-=1;return v}
+function newCrewNPC(r,lv){const sk={AUD:rnd(1,3),CAM:rnd(1,3),VID:rnd(1,3),LGT:rnd(1,3),TEC:rnd(2,4),HUS:rnd(2,4),PPL:rnd(1,4)};const m={UTIL:'TEC',CAM:'CAM',A1:'AUD',LD:'LGT',DIR:'VID',EIC:'TEC'}[r];sk[m]=clamp(lv+rnd(0,2),1,9);
+ const f=pick(FIRST);return {name:f+' '+pick(LAST),role:r,sk,look:{skin:pick(SKINS),hair:pick(HAIRS),style:rnd(0,3),shirt:'#1d1e22'},rate:RATE[r]||275}}
+
+/* ================= INPUT ================= */
+const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyE:'a',Space:'a',Enter:'a',KeyQ:'b',Escape:'b',Backspace:'b',KeyR:'r'};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=KEYMAP[e.code];if(k){e.preventDefault();if(!K[k])KP[k]=1;K[k]=1}if(OV&&OV.key)OV.key(e.key)});
+addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k)K[k]=0});
+function bindPad(){document.querySelectorAll('#pad [data-k]').forEach(b=>{const k=b.dataset.k;const on=e=>{e.preventDefault();if(!K[k])KP[k]=1;K[k]=1;b.setPointerCapture&&b.setPointerCapture(e.pointerId)};const off=e=>{e.preventDefault();K[k]=0};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)})}
+function just(k){if(KP[k]){KP[k]=0;return true}return false}
+
+/* ================= TITLE / CHARACTER CREATOR ================= */
+let NEW={mode:'career',cls:'CAM',name:'',company:'',skin:SKINS[1],hair:HAIRS[0],style:0};
+function renderTitle(){
+ const has=!!G;
+ $('#title').hidden=false;$('#wrap').hidden=true;
+ $('#title').innerHTML=`<div class="small muted" style="letter-spacing:1px;text-transform:uppercase">ADV Media Academy</div><h1>Show Day: Crew Call</h1><p class="muted">A live production RPG. Load the truck, run cable, ring out the room, and get the show on air. Problems will happen. Fix them.</p>
+ ${has?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button class="primary" data-t="cont">Continue as ${esc(G.name)} · ${ROLE[G.role].n}, level ${G.level}</button><button data-t="fresh">New game</button></div>`:''}
+ <div id="creator" ${has?'hidden':''}>
+ <h3 style="margin:18px 0 0">How do you want to play?</h3>
+ <div class="modes">
+  <button class="mode ${NEW.mode==='career'?'on':''}" data-t="mode" data-v="career"><h3>Career</h3><div class="small muted">Start as Utility. Climb to Camera Op, A1, Director, Engineer in Charge, then open your own company.</div></button>
+  <button class="mode ${NEW.mode==='class'?'on':''}" data-t="mode" data-v="class"><h3>Pick a class</h3><div class="small muted">Choose your specialty and level it up with its own job, skills and gigs.</div></button>
+  <button class="mode ${NEW.mode==='owner'?'on':''}" data-t="mode" data-v="owner"><h3>Company owner</h3><div class="small muted">Book the shows, hire the crew, pay the bills. Walk the venue and radio your people.</div></button>
+ </div>
+ ${NEW.mode==='class'?`<div class="lbl">Your class</div><div class="sw txt">${Object.entries(CLASSES).map(([k,c])=>`<button class="${NEW.cls===k?'on':''}" data-t="cls" data-v="${k}">${c.n}</button>`).join('')}</div><p class="small muted" style="margin-top:-4px">${CLASSES[NEW.cls].d}</p>`:''}
+ <div class="creator"><div>
+  <div class="lbl">Your name</div><input id="nm" maxlength="20" placeholder="Name" value="${esc(NEW.name)}">
+  ${NEW.mode==='owner'?`<div class="lbl">Company name</div><input id="co" maxlength="30" placeholder="Night Shift Productions" value="${esc(NEW.company)}">`:''}
+  <div class="lbl">Skin</div><div class="sw">${SKINS.map(c=>`<button style="background:${c}" class="${NEW.skin===c?'on':''}" data-t="skin" data-v="${c}" aria-label="skin"></button>`).join('')}</div>
+  <div class="lbl">Hair color</div><div class="sw">${HAIRS.map(c=>`<button style="background:${c}" class="${NEW.hair===c?'on':''}" data-t="hair" data-v="${c}" aria-label="hair"></button>`).join('')}</div>
+  <div class="lbl">Hair style</div><div class="sw txt">${STYLES.map((s,i)=>`<button class="${NEW.style===i?'on':''}" data-t="style" data-v="${i}">${s}</button>`).join('')}</div>
+ </div><div><canvas id="prev" width="24" height="24"></canvas><div class="small muted" style="text-align:center">Production blacks</div></div></div>
+ <button class="primary" style="width:100%;margin-top:16px" data-t="start">Clock in</button>
+ </div>`;
+ const pc=$('#prev').getContext('2d');pc.clearRect(0,0,24,24);drawChar(pc,12,21,{skin:NEW.skin,hair:NEW.hair,style:NEW.style,shirt:'#1d1e22'},'down',0,{lanyard:1,headset:1});
+}
+$('#title').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t,v=b.dataset.v;
+ const nm=$('#nm');if(nm)NEW.name=nm.value;const co=$('#co');if(co)NEW.company=co.value;
+ if(t==='cont'){startGame();return}
+ if(t==='fresh'){$('#creator').hidden=false;b.parentNode.remove();return}
+ if(t==='mode')NEW.mode=v;if(t==='cls')NEW.cls=v;if(t==='skin')NEW.skin=v;if(t==='hair')NEW.hair=v;if(t==='style')NEW.style=+v;
+ if(t==='start'){createProfile();startGame();return}
+ const wasHas=!!G;G=null;renderTitle();if(wasHas)load();
+});
+function createProfile(){
+ const m=NEW.mode;
+ G={v:1,name:(NEW.name||'Rookie').trim(),mode:m,look:{skin:NEW.skin,hair:NEW.hair,style:NEW.style,shirt:'#1d1e22'},
+  role:m==='career'?'UTIL':m==='class'?NEW.cls:'OWNER',
+  stats:{...(m==='class'?CLASSES[NEW.cls].stats:m==='owner'?OWNER_STATS:BASE_STATS)},
+  level:1,xp:0,totalXp:0,pts:0,money:0,week:1,shows:0,history:[],gig:null};
+ if(m==='owner'){G.company=(NEW.company||'Night Shift Productions').trim();G.cash=6000;G.rep=0;G.ar=[];G.roster=[newCrewNPC('CAM',3),newCrewNPC('CAM',3),newCrewNPC('A1',3),newCrewNPC('UTIL',3),newCrewNPC('DIR',3)]}
+ else{G.boss={name:'Rosa Vega',look:{skin:SKINS[2],hair:HAIRS[0],style:1,shirt:'#1d1e22'}};G.company='Lone Star Live'}
+ save();
+}
+
+/* ================= WORLD SETUP ================= */
+function startGame(){
+ $('#title').hidden=true;$('#wrap').hidden=false;
+ if(matchMedia('(pointer:coarse)').matches||innerWidth<820)$('#pad').classList.add('on');
+ sizeView();enterShop(true);
+ if(!loopOn){loopOn=true;requestAnimationFrame(loop)}
+}
+function mkPlayer(m){const [x,y]=m.spawn;return {x:x*TS+8,y:y*TS+12,dir:'down',fr:0,ft:0,moving:false,carry:null,energy:100,cable:null}}
+function enterShop(first){
+ const m=buildShop();
+ W={map:m,phase:'shop',p:mkPlayer(m),npcs:[],cases:[],truck:[],clock:540,ticks:0,toasts:[],cables:[],problems:[],q:70,camx:0,camy:0,f:0,tasks:[],coffee:0,bg:null,banner:null};
+ W.bg=paintMap(m);
+ // shop NPCs
+ if(G.mode==='owner'){G.roster.slice(0,3).forEach((c,i)=>addNPC(c,[17+i*2,7]))}
+ else{addNPC({name:G.boss.name,role:'EIC',look:G.boss.look,sk:{AUD:5,CAM:5,VID:6,LGT:4,TEC:6,HUS:4,PPL:6}},[20,1+2],{boss:1,fixed:1})}
+ addNPC({name:'Cage manager',role:'UTIL',look:{skin:SKINS[3],hair:HAIRS[4],style:3,shirt:'#3d4a63'},sk:{}},[4,13],{cage:1,fixed:1});
+ if(G.gig&&G.gig.loading)spawnShopCases();
+ setTasksShop();
+ if(first){const msg=G.mode==='owner'?`${G.company}. The office computer has this week's bookings.`:G.shows===0?`First day at ${G.company}. Talk to ${G.boss.name.split(' ')[0]} in the office.`:`Back at the shop. Talk to ${G.boss.name.split(' ')[0]} for your next call.`;toast(msg)}
+ hud();
+}
+function addNPC(c,[tx,ty],extra={}){const n={...c,...extra,x:tx*TS+8,y:ty*TS+12,dir:'down',fr:0,ft:0,path:[],task:null,carry:null,moving:false,wait:0,home:[tx,ty]};W.npcs.push(n);return n}
+function gigCases(g){const L=[{k:'cable'},{k:'audio'},{k:'switch'},{k:'comms'}];if(g.venue==='theater')L.push({k:'light'});for(let i=0;i<g.cams;i++)L.push({k:'cam',cam:i});return L.map((c,i)=>{const d=CASEDEF[c.k];return {id:i,k:c.k,n:c.k==='cam'?'Camera '+(c.cam+1)+' case':d.n,c:d.c,dest:c.k==='cam'?'cam'+c.cam:d.dest,need:c.k==='cam'?d.need+c.cam:d.need,state:'shelf',x:0,y:0}})}
+function spawnShopCases(){W.cases=gigCases(G.gig);const sl=W.map.slots.slice().sort(()=>Math.random()-.5);W.cases.forEach((c,i)=>{const [x,y]=sl[i%sl.length];c.x=x*TS+8;c.y=y*TS+10});W.truck=[];G.gig.loadOrder=[]}
+function setTasksShop(){
+ const T=[];const g=G.gig;
+ if(!g)T.push({t:G.mode==='owner'?'Book a show at the office computer':'Get your call sheet from '+G.boss.name.split(' ')[0],st:G.mode==='owner'?'desk':'boss'});
+ else{T.push({t:'Restock at the gear cage',st:'cage',done:W.restocked});
+  const left=W.cases.filter(c=>c.state!=='truck').length;T.push({t:`Load the truck (${W.cases.length-left}/${W.cases.length})`,st:left?null:'ramp',done:!left,hint:'Last needed goes in first'});
+  T.push({t:'Drive to '+(g.venue==='stadium'?'the stadium':'the venue'),st:'cab',done:false,locked:left>0})}
+ W.tasks=T;
+}
+function enterVenue(){
+ const g=G.gig,m=g.venue==='stadium'?buildStadium():buildTheater();
+ const truck=W.truck.slice(),cases=W.cases;
+ W={map:m,phase:'loadin',p:mkPlayer(m),npcs:[],cases,truck,clock:14*60,ticks:0,toasts:[],cables:[],problems:[],q:70,camx:0,camy:0,f:0,tasks:[],coffee:0,bg:paintMap(m),banner:null,done:{},log:[],xpLog:[],inOrder:0,pos:0,jobPerf:.5,inJob:false,moments:0,caught:0,showT:0};
+ cases.forEach(c=>{c.state='truck'});
+ // crew NPCs
+ const crew=G.mode==='owner'?ownerCrew(g):careerCrew(g);
+ crew.forEach((c,i)=>addNPC(c,[m.spawn[0]+1+i,m.spawn[1]]));
+ W.crew=crew;
+ // client NPC
+ addNPC({name:g.type==='sports'?'Coach Hill':'Dana (client)',role:'client',look:{skin:pick(SKINS),hair:pick(HAIRS),style:rnd(0,3),shirt:g.type==='sports'?'#5b7fa8':'#3d4a63'},sk:{}},m.st.client,{client:1,fixed:1});
+ W.p.energy=G.energyCarry||100;
+ setTasksVenue();banner('LOAD-IN');toast(`Call time 2:00 PM at ${m.name}. Doors at 6:30.`);
+ hud();
+}
+function careerCrew(g){
+ const need=[];if(G.role!=='EIC')need.push('EIC');need.push('UTIL','A1','DIR');for(let i=0;i<g.cams;i++)need.push('CAM');if(g.venue==='theater')need.push('LD');
+ const mine=need.indexOf(G.role);if(mine>=0)need.splice(mine,1);
+ return need.slice(0,6).map(r=>{if(r==='EIC'&&G.boss)return {name:G.boss.name,role:'EIC',look:G.boss.look,sk:{AUD:5,CAM:5,VID:6,LGT:4,TEC:6,HUS:4,PPL:6},boss:1};return newCrewNPC(r,3)});
+}
+function ownerCrew(g){return (W.ownerCall||G.gig.crew).map(c=>({...c}))}
+
+/* ================= TILE PAINTING ================= */
+function hash(x,y){let h=(x*374761393+y*668265263)^0x5bd1e995;h=(h^(h>>13))*1274126177;return ((h^(h>>16))>>>0)/4294967295}
+function paintMap(m){
+ const cv=document.createElement('canvas');cv.width=m.w*TS;cv.height=m.h*TS;const c=cv.getContext('2d');
+ for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++)paintTile(c,m.g[y][x],x,y,m);
+ const [tx0,ty0,tx1,ty1]=m.truck;const X=tx0*TS,Y=ty0*TS,Wd=(tx1-tx0+1)*TS,Hd=(ty1-ty0+1)*TS;
+ c.fillStyle='#d9d6ce';c.fillRect(X+1,Y+2,Wd-2,Hd-4);c.fillStyle='#bdb9b0';c.fillRect(X+1,Y+Hd-6,Wd-2,4);c.fillStyle=ACC;c.fillRect(X+1,Y+Hd/2-2,Wd-2,3);
+ c.fillStyle='#3a3b42';c.fillRect(X+Wd-3,Y+4,2,Hd-8);
+ c.fillStyle='#e6e3db';c.fillRect(X-12,Y+Hd/2-9,12,18);c.fillStyle='#6f8fb5';c.fillRect(X-11,Y+Hd/2-7,4,14);
+ c.fillStyle='#1b1c20';[X+6,X+Wd-14,X-9].forEach(wx=>{c.fillRect(wx,Y,8,3);c.fillRect(wx,Y+Hd-3,8,3)});
+ return cv;
+}
+function paintTile(c,ch,x,y,m){
+ const X=x*TS,Y=y*TS,h=hash(x,y);
+ const fill=(col)=>{c.fillStyle=col;c.fillRect(X,Y,TS,TS)};
+ switch(ch){
+  case '.':fill(m.id==='shop'?'#5c5e64':'#5a5c62');c.fillStyle='rgba(255,255,255,.04)';if(h>.5)c.fillRect(X+(h*13|0),Y+(h*7|0),2,1);c.fillStyle='rgba(0,0,0,.08)';c.fillRect(X,Y+15,16,1);break;
+  case 'a':fill('#3a3441');c.fillStyle='#423b4a';if((x+y)%2)c.fillRect(X+6,Y+6,4,4);break;
+  case 'k':fill('#34353a');if(h>.85){c.fillStyle='rgba(255,255,255,.05)';c.fillRect(X+3,Y+9,5,1)}if(m.sports&&y===24&&x%4===0){c.fillStyle='#b9a35a';c.fillRect(X,Y,2,16)}break;
+  case ',':{const ez=x<=4||x>=35;fill(ez?'#3a5f39':(Math.floor(x/2)%2?'#467343':'#3f6a3d'));if(!ez&&(x-5)%3===0){c.fillStyle='rgba(255,255,255,.55)';c.fillRect(X,Y,1,16)}if((y===4||y===17)){c.fillStyle='rgba(255,255,255,.6)';c.fillRect(X,y===4?Y:Y+15,16,1)}if(x===20&&y===10){c.fillStyle='rgba(255,255,255,.35)';c.fillRect(X+2,Y+2,12,12)}break}
+  case '=':fill('#5f636b');c.fillStyle='#4b4f57';c.fillRect(X,Y+5,16,2);c.fillRect(X,Y+12,16,2);break;
+  case '#':fill('#25262b');c.fillStyle='#2f3036';c.fillRect(X,Y,16,3);break;
+  case 'S':fill('#3e4048');c.fillStyle='#585b64';c.fillRect(X,Y+2,16,2);c.fillRect(X,Y+10,16,2);c.fillStyle=['#9c7b52','#8a6d48','#a88a5e'][(h*3)|0];c.fillRect(X+2,Y+4,5,6);c.fillRect(X+9,Y+5,5,5);c.fillRect(X+3,Y+12,9,3);break;
+  case 'T':fill('#d9d6ce');break;
+  case 'D':fill('#6e5236');c.fillStyle='#57412a';c.fillRect(X,Y+12,16,4);if(x%2===0){c.fillStyle='#1b1c20';c.fillRect(X+3,Y+1,10,7);c.fillStyle='#5b7fa8';c.fillRect(X+4,Y+2,8,5)}break;
+  case 'C':fill('#8a8f99');c.fillStyle='#e9e5dc';c.fillRect(X+2,Y+3,3,4);c.fillRect(X+7,Y+3,3,4);c.fillStyle='#6b4a32';c.fillRect(X+11,Y+2,4,8);break;
+  case 'P':fill('#6f747e');c.fillStyle='#5f646d';for(let i=0;i<16;i+=4){c.fillRect(X+i,Y,1,16);c.fillRect(X,Y+i,16,1)}break;
+  case 'W':fill('#5e4632');c.fillStyle='#53402d';c.fillRect(X,Y+(x%2?5:11),16,1);c.fillStyle='rgba(255,255,255,.05)';c.fillRect(X,Y,16,1);break;
+  case 'r':fill('#3a3441');c.fillStyle='#4b3f55';c.fillRect(X+1,Y+3,6,9);c.fillRect(X+9,Y+3,6,9);c.fillStyle='#41374a';c.fillRect(X+1,Y+3,6,3);c.fillRect(X+9,Y+3,6,3);break;
+  case 'b':fill('#25262b');c.fillStyle='#8a6a45';c.fillRect(X+1,Y+2,14,11);c.fillStyle='#e9e5dc';c.fillRect(X+3,Y+4,4,4);c.fillRect(X+9,Y+5,4,5);c.fillStyle=ACC;c.fillRect(X+4,Y+9,4,3);break;
+  default:fill('#555');
+ }
+}
+
+/* ================= CHARACTERS ================= */
+function drawChar(c,x,y,lk,dir,fr,o={}){
+ x=Math.round(x);y=Math.round(y);
+ c.fillStyle='rgba(0,0,0,.28)';c.fillRect(x-4,y-1,8,2);
+ const st=o.moving?(fr%2):0;
+ c.fillStyle='#202126';c.fillRect(x-3,y-5,2,5-st);c.fillRect(x+1,y-5,2,4+st);
+ c.fillStyle='#111';c.fillRect(x-3,y-1+0,2,1);c.fillRect(x+1,y-1,2,1);
+ c.fillStyle=lk.shirt;c.fillRect(x-4,y-11,8,7);
+ const sw=o.moving?(fr%2?1:-1):0;
+ c.fillRect(x-5,y-10+(dir==='left'||dir==='right'?0:sw),1,5);c.fillRect(x+4,y-10-(dir==='left'||dir==='right'?0:sw),1,5);
+ c.fillStyle=lk.skin;c.fillRect(x-5,y-5+(sw>0?1:0),1,1);c.fillRect(x+4,y-5-(sw>0?1:0),1,1);
+ if(o.lanyard){c.fillStyle=ACC;c.fillRect(x-1,y-11,1,4);c.fillRect(x,y-8,1,2);c.fillStyle='#e9e5dc';c.fillRect(x-1,y-7,2,2)}
+ c.fillStyle=lk.skin;c.fillRect(x-3,y-16,6,5);
+ c.fillStyle=lk.hair;const s=lk.style;
+ if(s===0){c.fillRect(x-3,y-17,6,2);if(dir==='up')c.fillRect(x-3,y-16,6,4);else if(dir==='left')c.fillRect(x+1,y-16,2,3);else if(dir==='right')c.fillRect(x-3,y-16,2,3)}
+ else if(s===1){c.fillRect(x-3,y-17,6,2);c.fillRect(x-4,y-16,1,6);c.fillRect(x+3,y-16,1,6);if(dir==='up')c.fillRect(x-3,y-16,6,6)}
+ else if(s===2){c.fillStyle=o.capColor||'#3b3f4a';c.fillRect(x-3,y-18,6,3);c.fillRect(dir==='left'?x-5:dir==='right'?x+1:x-3,y-16,dir==='up'?0:4,1)}
+ else{c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x-3,y-17,6,1);if(dir==='up'){c.fillStyle=lk.hair;c.globalAlpha=.4;c.fillRect(x-3,y-16,6,3);c.globalAlpha=1}}
+ c.fillStyle='#1a1a1a';
+ if(dir==='down'){c.fillRect(x-2,y-14,1,1);c.fillRect(x+1,y-14,1,1)}else if(dir==='left')c.fillRect(x-3,y-14,1,1);else if(dir==='right')c.fillRect(x+2,y-14,1,1);
+ if(o.headset){c.fillStyle='#111';if(dir!=='right')c.fillRect(x-4,y-15,1,3);if(dir!=='left')c.fillRect(x+3,y-15,1,3);c.fillRect(x-3,y-18,6,1);if(dir==='down'){c.fillRect(x-4,y-12,2,1)}}
+ if(o.work&&(fr%2)){c.fillStyle=ACC;c.fillRect(x+5,y-12,2,2)}
+}
+function drawCase(c,x,y,cs,small){x=Math.round(x);y=Math.round(y);const w=small?7:9,h=small?6:7;c.fillStyle='rgba(0,0,0,.3)';c.fillRect(x-w/2,y,w,1);c.fillStyle='#1b1c20';c.fillRect(x-w/2-1,y-h-1,w+2,h+1);c.fillStyle=cs.c;c.fillRect(x-w/2,y-h,w,h-1);c.fillStyle='#d9d6ce';c.fillRect(x-w/2,y-h+2,w,1);c.fillStyle='#111';c.fillRect(x-w/2,y-1,1,1);c.fillRect(x+w/2-1,y-1,1,1)}
+
+/* ================= DIALOG / TOAST / BANNER ================= */
+function say(lines,done){DLG={lines:lines.slice(),i:0,shown:0,done,sel:0};fixSel();drawDialog()}
+function fixSel(){const L=DLG&&DLG.lines[DLG.i];if(L&&L.ch){DLG.sel=Math.max(0,L.ch.findIndex(c=>!c.dis))}}
+function drawDialog(){
+ const d=$('#dialog');if(!DLG){d.hidden=true;return}
+ const L=DLG.lines[DLG.i];d.hidden=false;
+ const txt=L.text.slice(0,Math.floor(DLG.shown));
+ d.innerHTML=`<div class="nm">${esc(L.who||'')}</div><div class="tx">${esc(txt)}</div>${L.ch&&DLG.shown>=L.text.length?`<div class="ch">${L.ch.map((c,i)=>`<button data-c="${i}" class="${i===DLG.sel?'sel':''}" ${c.dis?'disabled':''}>${esc(c.t)}${c.sub?`<span>${esc(c.sub)}</span>`:''}</button>`).join('')}</div>`:`<div class="more">${DLG.shown>=L.text.length?'A to continue':''}</div>`}`;
+}
+$('#dialog').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b&&!b.disabled){chooseDlg(+b.dataset.c);return}if(!e.target.closest('button'))advanceDlg()});
+function advanceDlg(){if(!DLG)return;const L=DLG.lines[DLG.i];if(DLG.shown<L.text.length){DLG.shown=L.text.length;drawDialog();return}if(L.ch)return;DLG.i++;DLG.shown=0;DLG.sel=0;fixSel();if(DLG.i>=DLG.lines.length){const f=DLG.done;DLG=null;drawDialog();f&&f()}else drawDialog()}
+function chooseDlg(i){const L=DLG.lines[DLG.i],c=L.ch[i];if(!c||c.dis)return;DLG=null;drawDialog();c.fn&&c.fn()}
+function dlgUpdate(){if(!DLG)return;const L=DLG.lines[DLG.i];if(DLG.shown<L.text.length){DLG.shown=Math.min(L.text.length,DLG.shown+1.6);drawDialog()}
+ if(L.ch&&DLG.shown>=L.text.length){if(just('up')){do{DLG.sel=(DLG.sel+L.ch.length-1)%L.ch.length}while(L.ch[DLG.sel].dis);drawDialog()}if(just('down')){do{DLG.sel=(DLG.sel+1)%L.ch.length}while(L.ch[DLG.sel].dis);drawDialog()}if(just('a')){if(!L.ch[DLG.sel].dis)chooseDlg(DLG.sel)}}
+ else if(just('a'))advanceDlg();just('b')}
+function toast(t){const el=document.createElement('div');el.innerHTML=t;$('#toast').prepend(el);while($('#toast').children.length>3)$('#toast').lastChild.remove();setTimeout(()=>el.remove(),4200)}
+function banner(t){const b=$('#banner');b.textContent=t;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('on'),1600)}
+function xp(n,why){G.xp+=n;G.totalXp+=n;if(W&&W.xpLog)W.xpLog.push([why,n]);hud()}
+
+/* ================= HUD / TASKS ================= */
+function fmtClock(m){m=Math.floor(m);let h=Math.floor(m/60)%24;const mm=m%60,ap=h>=12?'PM':'AM';h=h%12||12;return `${h}:${String(mm).padStart(2,'0')} ${ap}`}
+let hudSig='';
+function hud(force){
+ if(!G||!W)return;const need=lvlNeed(G.level);
+ const sig=[G.name,G.role,G.level,G.xp,W.phase,G.week,Math.floor(W.clock),Math.round(W.p.energy/5),Math.round(W.q),G.cash,G.rep,G.money,G.company].join('|');if(sig===hudSig&&!force){return}hudSig=sig;
+ const right=G.mode==='owner'?`<span class="chip">Cash ${money(G.cash)}</span><span class="chip">Rep ${G.rep}</span>`:`<span class="chip">Earned ${money(G.money)}</span>`;
+ $('#hud').innerHTML=`<div class="who"><canvas id="hudav" width="20" height="22" style="width:30px;height:33px;image-rendering:pixelated"></canvas><div><b>${esc(G.name)}</b> <span class="muted small">${ROLE[G.role].n}${G.mode==='owner'?' · '+esc(G.company):''}</span><div class="small muted">Level ${G.level}<span class="xpbar"><i style="width:${clamp(G.xp/need*100,0,100)}%"></i></span></div></div></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="chip">${W.phase==='shop'?'Week '+G.week:fmtClock(W.clock)}</span><span class="chip">Energy<span class="en"><i style="width:${W.p.energy}%;background:${W.p.energy<25?'var(--low)':W.p.energy<50?'var(--mid)':'var(--good)'}"></i></span></span>${W.phase==='show'?`<span class="chip">Show ${Math.round(W.q)}</span>`:''}${right}<button class="small" id="menuBtn" style="padding:4px 10px">Menu</button></div>`;
+ const a=$('#hudav').getContext('2d');a.clearRect(0,0,20,22);drawChar(a,10,20,G.look,'down',0,{lanyard:1,headset:1});
+ $('#menuBtn').onclick=openMenu;
+ renderTasks();
+}
+function renderTasks(){
+ const T=W.tasks||[];const title={shop:'At the shop',loadin:'Load-in',setup:'Setup · doors 6:30 PM',show:'Show',strike:'Strike'}[W.phase]||'';
+ $('#tasks').innerHTML=T.length?`<b>${title}</b>${T.map(t=>`<div class="${t.done?'d':''}">${t.done?'✓':'·'} ${esc(t.t)}${t.hint&&!t.done?`<div style="opacity:.6;font-size:12px;margin-left:10px">${esc(t.hint)}</div>`:''}</div>`).join('')}`:'';
+ $('#tasks').style.display=T.length?'':'none';
+}
+
+/* ================= VENUE TASKS ================= */
+function setTasksVenue(){
+ const T=[],r=G.role,ph=W.phase;
+ if(ph==='loadin'){const placed=W.cases.filter(c=>c.state==='placed').length;T.push({t:`Unload the truck (${placed}/${W.cases.length})`,done:placed===W.cases.length,st:W.truck.length?'ramp':null,hint:'Take a case off the ramp, roll it to its spot'})}
+ if(ph==='setup'){
+  myTasks().forEach(t=>T.push({...t,done:!!W.done[t.id]}));
+  T.push({t:'Comms check: talk to the crew',done:!!W.done.comms,st:null,id:'comms'});
+  if(T.every(t=>t.done))T.push({t:'Tell '+bossName()+' you are set',st:'boss',done:false});
+ }
+ if(ph==='show'){const j=ROLE[r].job;if(j)T.push({t:'Run your position: '+STLABEL[ROLE[r].st==='cam0'?'cam0':ROLE[r].st],st:ROLE[r].st,done:W.inJob});T.push({t:'Fix problems or radio crew (R)',done:false});
+  W.problems.filter(p=>!p.solved).forEach(p=>T.push({t:p.def.t+' at '+STLABEL[p.st],st:p.st,done:false}))}
+ if(ph==='strike'){const left=W.cases.filter(c=>c.state!=='truck').length;T.push({t:`Strike and load the truck (${W.cases.length-left}/${W.cases.length})`,done:!left});T.push({t:'Drive back to the shop',st:'cab',done:false,locked:left>0})}
+ W.tasks=T;renderTasks();
+}
+function bossName(){const b=W.npcs.find(n=>n.boss);return b?b.name.split(' ')[0]:'the crew'}
+function myTasks(){
+ const r=G.role,g=G.gig,cams=[...Array(g.cams).keys()],L=[];
+ if(r==='UTIL'){cams.forEach(i=>L.push({id:'cable'+i,t:'Run cable to Camera '+(i+1),st:'cam'+i,kind:'cable',cam:i}));L.push({id:'tiein',t:'Tie in power at the distro',st:'power',kind:'mg',mg:'Tie in power',stat:'TEC'})}
+ if(r==='CAM'){L.push({id:'cable0',t:'Run cable to Camera 1',st:'cam0',kind:'cable',cam:0});L.push({id:'wb',t:'White balance Camera 1',st:'cam0',kind:'mg',mg:'White balance',stat:'CAM'})}
+ if(r==='A1'){L.push({id:'line',t:'Line check at the stage box',st:'stage',kind:'mg',mg:'Line check',stat:'AUD'});L.push({id:'ring',t:'Ring out the room at FOH',st:'foh',kind:'mg',mg:'Ring out',stat:'AUD'})}
+ if(r==='LD'){L.push({id:'focus',t:'Focus the front lights',st:'stage',kind:'mg',mg:'Focus lights',stat:'LGT'});L.push({id:'spotchk',t:'Check the followspot',st:'spot',kind:'mg',mg:'Spot check',stat:'LGT'})}
+ if(r==='DIR'){L.push({id:'build',t:'Build the show in the switcher',st:'ctrl',kind:'mg',mg:'Build show',stat:'VID'});L.push({id:'gfx',t:'Load graphics',st:'ctrl',kind:'mg',mg:'Graphics check',stat:'VID'})}
+ if(r==='EIC'||r==='OWNER'){['power','foh','ctrl'].concat(cams.map(i=>'cam'+i)).forEach(s=>L.push({id:'walk_'+s,t:'Sign off '+STLABEL[s],st:s,kind:'sign'}))}
+ return L;
+}
+
+/* ================= PATHFINDING ================= */
+function walkable(m,x,y){return x>=0&&y>=0&&x<m.w&&y<m.h&&!SOLID.has(m.g[y][x])}
+function findPath(m,sx,sy,tx,ty){
+ if(!walkable(m,tx,ty)){const n=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[tx+a,ty+b]).find(([a,b])=>walkable(m,a,b));if(!n)return [];[tx,ty]=n}
+ const key=(x,y)=>y*m.w+x,prev=new Map([[key(sx,sy),-1]]),q=[[sx,sy]];
+ while(q.length){const [x,y]=q.shift();if(x===tx&&y===ty)break;for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+a,ny=y+b,k=key(nx,ny);if(!prev.has(k)&&walkable(m,nx,ny)){prev.set(k,key(x,y));q.push([nx,ny])}}}
+ if(!prev.has(key(tx,ty)))return [];const out=[];let k=key(tx,ty);while(k!==-1&&k!==key(sx,sy)){out.unshift([k%m.w,Math.floor(k/m.w)]);k=prev.get(k)}return out;
+}
+function npcGo(n,st){const m=W.map,[tx,ty]=Array.isArray(st)?st:m.st[st];n.arrivedOnce=false;n.path=findPath(m,Math.floor(n.x/TS),Math.floor((n.y-4)/TS),tx,ty);if(n.path.length)n.arrivedOnce=true}
+
+/* ================= UPDATE ================= */
+let loopOn=false,last=0;
+function loop(t){
+ const dt=Math.min(50,t-last||16);last=t;
+ if(W){
+  if(DLG||OV)$('#prompt').textContent='';
+  if(OV&&OV.update)OV.update(dt);
+  const paused=!!DLG||(OV&&!OV.live);
+  if(DLG)dlgUpdate();
+  else if(!OV){update(dt)}
+  else if(OV.live){worldTick(dt);if(just('b')&&OV.exit)OV.exit();if(just('r'))radioMenu()}
+  if(!paused||OV&&OV.live){}
+  render();
+ }
+ for(const k in KP)if(!K[k])KP[k]=0;
+ requestAnimationFrame(loop);
+}
+function update(dt){
+ const p=W.p,m=W.map;
+ let dx=(K.right?1:0)-(K.left?1:0),dy=(K.down?1:0)-(K.up?1:0);
+ const sp=(1.05+stat('HUS')*.05)*(p.energy<25?.7:1)*(p.carry?.85:1)*dt/16;
+ if(dx&&dy){dx*=.707;dy*=.707}
+ p.moving=!!(dx||dy);
+ if(p.moving){if(Math.abs(dx)>Math.abs(dy))p.dir=dx>0?'right':'left';else p.dir=dy>0?'down':'up';
+  const nx=p.x+dx*sp,ny=p.y+dy*sp;if(!hit(nx,p.y))p.x=nx;if(!hit(p.x,ny))p.y=ny;
+  p.ft+=dt;if(p.ft>140){p.ft=0;p.fr++}
+  if(W.phase!=='shop')p.energy=Math.max(0,p.energy-(p.carry?.012:.004)*dt/16);
+  if(p.cable){const L=p.cable.pts,lp=L[L.length-1];if(Math.hypot(lp[0]-p.x,lp[1]-p.y)>6)L.push([p.x,p.y])}
+ }
+ worldTick(dt);
+ prompt();
+ if(just('a'))interact();
+ if(just('r'))radioMenu();
+ just('b');
+}
+function hit(x,y){const m=W.map;for(const [ox,oy] of [[-3,-3],[3,-3],[-3,0],[3,0]]){const tx=Math.floor((x+ox)/TS),ty=Math.floor((y+oy)/TS);if(!walkable(m,tx,ty))return true}return false}
+function worldTick(dt){
+ W.f++;
+ W.npcs.forEach(n=>npcUpdate(n,dt));
+ if(W.phase!=='shop'){
+  const rate={loadin:.5,setup:.5,show:.6,strike:.6}[W.phase]||0;
+  W.ticks+=dt;while(W.ticks>=1000){W.ticks-=1000;second(rate)}
+ }
+ if(W.f%30===0)hud();
+}
+function second(rate){
+ W.clock+=rate*2;
+ if(W.phase==='setup'||W.phase==='loadin'){if(W.clock>=18*60+30){doorsOpen()}}
+ if(W.phase==='show'){
+  W.showT++;
+  const j=ROLE[G.role].job;
+  let target=74;if(j)target=W.inJob?52+W.jobPerf*48:66;
+  W.q+=(target-W.q)*.06;
+  W.problems.filter(p=>!p.solved).forEach(p=>W.q-=p.def.sev);
+  W.q=clamp(W.q,0,100);
+  if(W.sched.length&&W.showT>=W.sched[0].t){spawnProblem(W.sched.shift())}
+  if(W.momentAt&&W.showT>=W.momentAt){moment();W.momentAt=W.showT+rnd(22,36)}
+  if(W.showT>=W.showLen)endShow();
+ }
+}
+function npcUpdate(n,dt){
+ const m=W.map;
+ if(n.path&&n.path.length){const [tx,ty]=n.path[0],gx=tx*TS+8,gy=ty*TS+12,dx=gx-n.x,dy=gy-n.y,d=Math.hypot(dx,dy),sp=.85*dt/16;
+  if(d<sp+.2){n.x=gx;n.y=gy;n.path.shift()}else{n.x+=dx/d*sp;n.y+=dy/d*sp;n.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up')}
+  n.moving=true;n.ft+=dt;if(n.ft>150){n.ft=0;n.fr++}
+  if(!n.path.length)npcArrive(n);
+  return}
+ n.moving=false;
+ if(n.task&&n.task.k!=='post'&&!n.wait&&!n.arrivedOnce){n.arrivedOnce=true;npcArrive(n);return}
+ if(n.wait>0){n.wait-=dt;n.ft+=dt;if(n.ft>300){n.ft=0;n.fr++}if(n.wait<=0)npcArrive(n,true);return}
+ if(n.fixed||n.client)return;
+ npcThink(n);
+}
+function npcThink(n){
+ const ph=W.phase;
+ if((ph==='loadin')&&!n.carry&&W.truck.length&&!n.task){if(rnd(0,40)===0){n.task={k:'fetch'};npcGo(n,'ramp')}return}
+ if(ph==='strike'&&!n.carry&&!n.task){const c=W.cases.find(c=>c.state==='placed'&&!c.claim);if(c){c.claim=n;n.task={k:'strike',c};npcGo(n,c.dest)}return}
+ if((ph==='setup'||ph==='show')&&!n.task&&!n.posted){n.posted=true;const s=npcPost(n);if(s){n.task={k:'post',s};npcGo(n,s)}}
+}
+function npcPost(n){const m=W.map.st,r=n.role;if(r==='CAM'){const used=W.npcs.filter(x=>x.postSt).map(x=>x.postSt);const mine=G.role==='CAM'?['cam0']:[];for(let i=0;i<G.gig.cams;i++){const s='cam'+i;if(!used.includes(s)&&!mine.includes(s)){n.postSt=s;return s}}return null}
+ const s={A1:'foh',DIR:'ctrl',LD:'spot',UTIL:'power',EIC:'ctrl'}[r];if(s&&m[s]){n.postSt=s;return s}return null}
+function npcArrive(n,afterWait){
+ const t=n.task;if(!t)return;
+ if(t.k==='fetch'){if(!afterWait){if(W.truck.length){n.carry=W.truck.pop();n.carry.state='carried';checkOrder(n.carry,false);n.task={k:'deliver'};npcGo(n,n.carry.dest)}else n.task=null;return}}
+ if(t.k==='deliver'){placeCase(n.carry);n.carry=null;n.task=null;return}
+ if(t.k==='strike'){if(!afterWait){n.carry=t.c;t.c.state='carried';if(t.c.k==='cam')W.cables=W.cables.filter(x=>x.cam!==+t.c.dest.slice(3));n.task={k:'stow'};npcGo(n,'ramp')}return}
+ if(t.k==='stow'){n.carry.state='truck';W.truck.push(n.carry);n.carry=null;n.task=null;checkStrike();return}
+ if(t.k==='post'){n.task=null;return}
+ if(t.k==='fix'){if(!afterWait){n.wait=1800;return}const p=t.p;resolveRadio(n,p);n.task=null;n.posted=false;return}
+}
+
+/* ================= INTERACTION ================= */
+function stPos(id){const s=W.map.st[id];return s?[s[0]*TS+8,s[1]*TS+12]:null}
+function nearStation(){let best=null,bd=20;for(const id in W.map.st){const [x,y]=stPos(id),d=Math.hypot(x-W.p.x,y-W.p.y);if(d<bd){bd=d;best=id}}return best}
+function nearNPC(){let best=null,bd=1e9;W.npcs.forEach(n=>{let d=Math.hypot(n.x-W.p.x,n.y-W.p.y);if(d>18)return;if(W.phase==='setup'&&!n.client&&!n.fixed&&!(W.done&&W.done['c_'+n.name]))d-=20;if(d<bd){bd=d;best=n}});return best}
+function nearShelfCase(){if(W.phase!=='shop')return null;let best=null,bd=16;W.cases.forEach(c=>{if(c.state!=='shelf')return;const d=Math.hypot(c.x-W.p.x,c.y-W.p.y);if(d<bd){bd=d;best=c}});return best}
+function action(){
+ const p=W.p,ph=W.phase,st=nearStation(),npc=nearNPC(),sc=nearShelfCase();
+ const prob=st&&W.problems.find(q=>!q.solved&&q.st===st&&!q.radioed);
+ if(prob)return {l:'Fix: '+prob.def.t,fn:()=>encounter(prob)};
+ if(ph==='shop'){
+  if(sc&&!p.carry)return {l:'Pick up '+sc.n,fn:()=>{p.carry=sc;sc.state='carried'}};
+  if(st==='ramp'&&p.carry)return {l:'Load '+p.carry.n+' into the truck',fn:()=>loadCase()};
+  if(st==='cab'&&G.gig)return {l:'Drive to the gig',fn:()=>drive()};
+  if(st==='cage')return {l:'Restock at the gear cage',fn:restock};
+  if(st==='desk'&&G.mode==='owner')return {l:'Use the office computer',fn:ownerBooking};
+  if(st==='board'&&G.mode==='owner')return {l:'Check the crew board',fn:ownerHire};
+  if(npc&&npc.boss)return {l:'Talk to '+npc.name.split(' ')[0],fn:()=>bossTalk(npc)};
+  if(npc&&npc.cage)return {l:'Talk to the cage manager',fn:restock};
+  if(npc)return {l:'Talk to '+npc.name.split(' ')[0],fn:()=>chat(npc)};
+  return null;
+ }
+ if(ph==='loadin'){
+  if(st==='ramp'&&!p.carry&&W.truck.length)return {l:'Take '+W.truck[W.truck.length-1].n+' off the truck',fn:()=>{p.carry=W.truck.pop();p.carry.state='carried';checkOrder(p.carry,true)}};
+  if(p.carry&&st===p.carry.dest)return {l:'Place '+p.carry.n,fn:()=>{placeCase(p.carry);p.carry=null;xp(5,'Cases placed')}};
+ }
+ if(ph==='setup'){
+  const tk=myTasks().find(t=>!W.done[t.id]&&t.st===st);
+  if(st==='ramp'&&!p.cable&&myTasks().some(t=>t.kind==='cable'&&!W.done[t.id]))return {l:'Grab a cable reel',fn:()=>{p.cable={pts:[[p.x,p.y]]};toast('Walk the cable to the camera. Keep it out of walkways.')}};
+  if(tk&&tk.kind==='cable'&&p.cable)return {l:'Connect cable to '+STLABEL[st],fn:()=>{W.cables.push({pts:p.cable.pts.concat([stPos(st)]),cam:tk.cam});p.cable=null;doneTask(tk.id,10,'Cable runs')}};
+  if(tk&&tk.kind==='mg')return {l:tk.t,fn:()=>mgTiming(tk.mg,tk.stat,res=>{doneTask(tk.id,res==='ok'?15:6,'Setup');toast(res==='ok'?tk.mg+': nailed it.':tk.mg+': good enough.')})};
+  if(tk&&tk.kind==='sign')return {l:'Sign off '+STLABEL[st],fn:()=>{doneTask(tk.id,6,'Walkthrough');toast(STLABEL[st]+' looks good.')}};
+  if(npc&&npc.boss&&setupReady())return {l:'Tell '+npc.name.split(' ')[0]+' you are set',fn:()=>say([{who:npc.name,text:'Nice work. Grab a coffee. Doors at 6:30.',ch:[{t:'Skip ahead to doors',fn:()=>{W.clock=18*60+30;doorsOpen()}},{t:'Keep looking around'}]}])};
+  if(npc&&!W.done['c_'+npc.name]&&!npc.client)return {l:'Comms check with '+npc.name.split(' ')[0],fn:()=>{W.done['c_'+npc.name]=1;say([{who:npc.name,text:pick(['Loud and clear.','Got you five by five.','Hearing you fine. Can you hear me?','Copy. Good on comms.'])}]);if(W.npcs.filter(n=>!n.client&&!n.fixed).every(n=>W.done['c_'+n.name])){doneTask('comms',8,'Comms check')}}};
+ }
+ if(ph==='show'){
+  const j=ROLE[G.role];if(j.job&&st===j.st)return {l:'Take your position',fn:startJob};
+ }
+ if(ph==='strike'){
+  const c=st&&W.cases.find(c=>c.state==='placed'&&c.dest===st&&!c.claim);
+  if(c&&!p.carry)return {l:'Pack up '+c.n,fn:()=>{p.carry=c;c.state='carried';c.claim=W.p;if(c.k==='cam')W.cables=W.cables.filter(x=>x.cam!==+c.dest.slice(3))}};
+  if(st==='ramp'&&p.carry)return {l:'Load '+p.carry.n,fn:()=>{p.carry.state='truck';W.truck.push(p.carry);p.carry=null;xp(4,'Strike');checkStrike()}};
+  if(st==='cab'&&W.cases.every(c=>c.state==='truck'))return {l:'Drive back to the shop',fn:driveBack};
+ }
+ if(st==='craft'&&ph!=='shop')return {l:'Grab a coffee',fn:()=>{if(W.coffee>=3){toast('Craft services is out of coffee.');return}W.coffee++;W.p.energy=Math.min(100,W.p.energy+35);toast('Coffee. Energy up.')}};
+ if(npc)return {l:'Talk to '+npc.name.split(' ')[0],fn:()=>chat(npc)};
+ return null;
+}
+function prompt(){if(DLG||OV){$('#prompt').textContent='';return}const a=action();$('#prompt').textContent=a?'A · '+a.l:''}
+function interact(){const a=action();if(a)a.fn()}
+function chat(n){
+ const lines={client:['Thanks for being here. This one matters to us.','Is everything going okay?'],EIC:['Stay off the field during play.','Tape down anything people can trip on.'],UTIL:['Over-under. Every cable, every time.','I always pack an extra roll of gaff.'],CAM:['Watch the ball, not the players.','Lean back from the eyepiece, see the whole field.'],A1:['Ring out the room before the talent shows up.','Batteries are cheap. Bad audio is not.'],DIR:['Ready two, take two.','Call it early, cut it clean.'],LD:['Focus on the face, not the podium.']};
+ say([{who:n.name,text:pick(lines[n.client?'client':n.role]||['Hey.'])}]);
+}
+function loadCase(){const p=W.p;p.carry.state='truck';W.truck.push(p.carry);G.gig.loadOrder.push(p.carry.need);p.carry=null;setTasksShop();renderTasks();if(W.cases.every(c=>c.state==='truck')){const o=G.gig.loadOrder,good=o.every((v,i)=>i===0||v<=o[i-1]);G.gig.packedWell=good;toast(good?'Truck packed in the right order. What comes off first went on last.':'Truck is loaded. Check the order next time: the first thing you need should go in last.')}}
+function checkOrder(c,mine){const left=W.cases.filter(x=>x.state==='truck').map(x=>x.need).concat([c.need]);if(c.need<=Math.min(...left)){W.inOrder++;if(mine)xp(3,'Unloaded in order')}}
+function placeCase(c){c.state='placed';const [x,y]=stPos(c.dest);const n=W.cases.filter(o=>o.state==='placed'&&o.dest===c.dest).length;c.x=x+6+(n-1)*5;c.y=y+2;setTasksVenue();if(W.cases.every(o=>o.state==='placed'))startSetup()}
+function doneTask(id,n,why){W.done[id]=1;xp(n,why);setTasksVenue();hud()}
+function setupReady(){return myTasks().every(t=>W.done[t.id])&&W.done.comms}
+function checkStrike(){setTasksVenue();if(W.cases.every(c=>c.state==='truck')){toast('Truck is packed. Head to the cab.')}}
+
+/* ================= PHASES ================= */
+function bossTalk(n){
+ if(G.gig){say([{who:n.name,text:G.gig.loading?'Cases are on the shelves. Load the truck, then we roll. Remember: whatever we need first at the venue goes in the truck last.':'Go get it loaded.'}]);return}
+ const offers=crewOffers();
+ say([{who:n.name,text:G.shows===0?`Welcome to ${G.company}. You are on as ${ROLE[G.role].n}. Here are this week's calls. Pick one.`:'Got a few calls this week. Which one do you want?',ch:offers.map(o=>({t:`${o.n} · ${o.venue==='stadium'?'stadium':'theater'}`,sub:`${o.client} · ${o.cams} cameras · difficulty ${o.diff} · your rate ${money(rateNow())}/day`,fn:()=>acceptGig(o)})).concat([{t:'Not yet'}])}]);
+}
+function crewOffers(){let pool=GIGS.filter(g=>g.diff<=1+Math.floor(G.level/2));if(G.role==='LD')pool=pool.filter(g=>g.type!=='sports');pool=pool.sort(()=>Math.random()-.5).slice(0,3);return pool.map(g=>({...g,venue:g.type==='sports'?'stadium':'theater'}))}
+function acceptGig(o){G.gig={...o,loading:true};spawnShopCases();setTasksShop();save();renderTasks();say([{who:W.npcs.find(n=>n.boss)?.name||G.company,text:`${o.n} it is. Restock at the gear cage, load the truck, and meet me at the cab.`}])}
+function restock(){Object.keys(ITEMS).forEach(k=>{});G.inv={};Object.entries(ITEMS).forEach(([k,v])=>G.inv[k]=v.max);W.restocked=true;if(G.gig)setTasksShop();renderTasks();say([{who:'Cage manager',text:'Gaff, batteries, spare XLR, spare SDI and rain sleeves. Bring back what you do not use.'}])}
+function drive(){
+ if(!W.cases.length||W.cases.some(c=>c.state!=='truck')){toast('Load every case first.');return}
+ if(!G.inv){G.inv={};Object.entries(ITEMS).forEach(([k,v])=>G.inv[k]=v.max)}
+ G.gig.loading=false;
+ fade(()=>{const prev=W;W.truck=prev.truck;enterVenue()},'On the road');
+}
+function fade(fn,text){OV={live:false};$('#overlay').hidden=false;$('#overlay').innerHTML=`<div style="display:flex;height:100%;align-items:center;justify-content:center;font-size:24px;opacity:.85">${text||''}</div>`;setTimeout(()=>{closeOV();fn()},900)}
+function startSetup(){W.phase='setup';banner('SETUP');toast('Everything is placed. Now set up your position.');W.npcs.forEach(n=>{n.posted=false;n.task=null});
+ // NPC-handled cable runs appear after a short delay
+ setTimeout(()=>{if(!W||W.phase==='shop')return;for(let i=0;i<G.gig.cams;i++){if(!myTasks().some(t=>t.id==='cable'+i)){const a=stPos('ramp'),b=stPos('cam'+i);W.cables.push({pts:[a,[a[0],b[1]],b],cam:i})}}},9000);
+ setTasksVenue();
+}
+function doorsOpen(){
+ if(W.phase==='show')return;
+ const missed=myTasks().filter(t=>!W.done[t.id]).length;
+ W.phase='show';W.clock=19*60;W.q=70-missed*6;W.showT=0;W.showLen=150;
+ if(missed)toast(`${missed} setup task${missed>1?'s':''} not done at doors. The show starts a little behind.`);
+ const pool=PROBLEMS.filter(p=>(!p.sports||G.gig.venue==='stadium')&&(!p.stage||G.gig.venue==='theater')).sort(()=>Math.random()-.5);
+ const n=clamp(G.gig.diff+2,2,6);const times=[...Array(n)].map(()=>rnd(10,W.showLen-15)).sort((a,b)=>a-b);for(let i=1;i<n;i++)if(times[i]-times[i-1]<12)times[i]=times[i-1]+12;
+ W.sched=times.filter(t=>t<W.showLen-6).map((t,i)=>({t,def:pool[i%pool.length]}));
+ W.momentAt=rnd(18,30);
+ if(W.p.cable)W.p.cable=null;
+ banner('WE ARE LIVE');setTasksVenue();
+ W.npcs.forEach(n=>{if(!n.posted&&!n.fixed&&!n.client){n.posted=true;const s=npcPost(n);if(s)npcGo(n,s)}});
+ if(ROLE[G.role].job)toast('Get to your position: '+STLABEL[ROLE[G.role].st]+'.');
+}
+function spawnProblem(s){
+ const def=s.def;let st=def.at;
+ if(st==='cam')st='cam'+rnd(0,G.gig.cams-1);
+ const p={def,st,solved:false,id:Math.random()};W.problems.push(p);if(def.id==='rain')W.raining=true;
+ toast(`<b>${def.t}</b> at ${STLABEL[st]}. Go fix it, or radio crew (R).`);setTasksVenue();
+}
+function moment(){
+ const g=G.gig;const name=pick(MOMENTS[g.type]||MOMENTS.event);W.jump=90;W.moments++;
+ const j=ROLE[G.role].job;
+ if(j&&W.inJob&&W.jobPerf>.6){W.caught++;xp(8,'Big moments caught');toast(`<b>${name}.</b> You got it.`)}
+ else if(j){toast(`<b>${name}.</b> ${W.inJob?'Your shot was off.':'You were away from your position.'}`)}
+ else toast(`<b>${name}.</b> The crowd goes wild.`);
+ if(g.type==='sports'){W.score=W.score||[0,0];W.score[rnd(0,1)]+=name==='Field goal'?3:name==='Touchdown'?7:0}
+}
+function endShow(){
+ if(OV&&OV.live)closeOV();
+ W.phase='strike';W.inJob=false;W.problems.forEach(p=>{if(!p.solved){p.solved=true}});
+ banner("THAT'S A WRAP");W.stars=W.q>=86?5:W.q>=74?4:W.q>=60?3:W.q>=46?2:1;
+ W.npcs.forEach(n=>{n.task=null;n.posted=false;n.path=[]});
+ toast('Strike. Pack every case back into the truck.');setTasksVenue();
+}
+function driveBack(){fade(payday,'Driving back')}
+function payday(){
+ const g=G.gig,stars=W.stars||3,hrs=(W.clock-14*60)/60,ot=Math.max(0,hrs-10);
+ xp(stars*20,'Show rating');
+ if(g.packedWell)xp(15,'Packed the truck right');
+ let body='',pay=0;
+ if(G.mode==='owner'){
+  const crew=W.crew,base=crew.reduce((a,c)=>a+c.rate,0),otc=Math.round(crew.reduce((a,c)=>a+c.rate/10*1.5*ot,0));
+  G.cash-=base+otc;G.ar.push({amt:g.feeAmt,due:G.week+4,client:g.client});
+  const rd=Math.round((stars-2)*g.diff*1.5+(stars>=3?1:0));G.rep=Math.max(0,G.rep+rd);
+  body=`<div class="row"><span>Crew day rates (${crew.length})</span><b>${money(-base)}</b></div>${otc?`<div class="row"><span>Overtime (${ot.toFixed(1)} hrs at time and a half)</span><b>${money(-otc)}</b></div>`:''}<div class="row"><span>Invoice to ${esc(g.client)}, paid in 4 weeks</span><b>${money(g.feeAmt)}</b></div><div class="row"><span>Show margin</span><b>${money(g.feeAmt-base-otc)}</b></div><div class="row"><span>Reputation</span><b>${rd>=0?'+':''}${rd}</b></div>`;
+ }else{
+  const r=rateNow();const otp=Math.round(r/10*1.5*ot);pay=r+otp;G.money+=pay;
+  body=`<div class="row"><span>Day rate, ${ROLE[G.role].n}</span><b>${money(r)}</b></div>${otp?`<div class="row"><span>Overtime (${ot.toFixed(1)} hrs at time and a half)</span><b>${money(otp)}</b></div>`:''}`;
+ }
+ const xl={};W.xpLog.forEach(([w,n])=>xl[w]=(xl[w]||0)+n);
+ G.shows++;G.history.push({n:g.n,stars,week:G.week});G.energyCarry=null;
+ const quote={5:'Flawless. They want us back.',4:'Really solid show.',3:'It got done. Some rough spots.',2:'We heard about a few misses.',1:'That one was a struggle.'}[stars];
+ OV={live:false};$('#overlay').hidden=false;
+ $('#overlay').innerHTML=`<h2>Payday · ${esc(g.n)}</h2><div style="font-size:34px;color:#d9a04a;letter-spacing:3px">${'★'.repeat(stars)}${'☆'.repeat(5-stars)}</div><p style="font-style:italic;margin:4px 0 10px">"${quote}"</p>
+ <div class="cards"><div class="card"><h3>Money</h3>${body}</div><div class="card"><h3>Experience</h3>${Object.entries(xl).map(([k,v])=>`<div class="row"><span>${esc(k)}</span><b>+${v}</b></div>`).join('')}<div class="row"><span>Big moments caught</span><b>${W.caught} of ${W.moments}</b></div></div>
+ <div class="card"><h3>What happened</h3>${(W.log||[]).length?W.log.map(l=>`<div class="small" style="margin:4px 0">${l}</div>`).join(''):'<div class="small" style="opacity:.7">No problems logged.</div>'}</div></div>
+ <button class="primary" style="width:100%;margin-top:12px" id="pdok">Continue</button>`;
+ $('#pdok').onclick=()=>{closeOV();afterPayday()};
+}
+function afterPayday(){
+ G.gig=null;G.week++;
+ if(G.mode==='owner'){const due=G.ar.filter(a=>a.due<=G.week);G.ar=G.ar.filter(a=>a.due>G.week);due.forEach(a=>{G.cash+=a.amt;toast(`Payment from ${esc(a.client)}: ${money(a.amt)}`)})}
+ const steps=[];
+ while(G.xp>=lvlNeed(G.level)){G.xp-=lvlNeed(G.level);G.level++;G.pts+=2;steps.push('level')}
+ if(G.mode==='career'){const idx=LADDER.findIndex(l=>l.r===G.role),nx=LADDER[idx+1];if(nx&&G.totalXp>=nx.xp)steps.push('promo')}
+ save();enterShop(false);
+ const run=()=>{const s=steps.shift();if(!s){save();hud();return}if(s==='level')levelUp(run);else promotion(run)};run();
+}
+function levelUp(next){
+ OV={live:false};$('#overlay').hidden=false;
+ const draw=()=>{$('#overlay').innerHTML=`<h2>Level ${G.level}</h2><p>You have <b>${G.pts}</b> skill point${G.pts===1?'':'s'} to spend.</p>${Object.keys(STATN).map(k=>`<div class="statrow"><b>${STATN[k]}</b><span class="small" style="opacity:.7">${STATD[k]}</span><span class="pips">${G.stats[k]}</span><button data-s="${k}" ${G.pts&&G.stats[k]<10?'':'disabled'}>+</button></div>`).join('')}<button class="primary" style="width:100%;margin-top:12px" id="lvok" ${G.pts?'disabled':''}>Done</button>`;
+  $('#overlay').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{G.stats[b.dataset.s]++;G.pts--;draw()});$('#lvok').onclick=()=>{closeOV();save();next()}};
+ draw();
+}
+function promotion(next){
+ const idx=LADDER.findIndex(l=>l.r===G.role),nx=LADDER[idx+1].r;
+ const boss=G.boss?G.boss.name:'Rosa';
+ const lines=nx==='OWNER'?[{who:boss,text:`You have run more shows than half the people I know. Time you opened your own shop.`},{who:boss,text:`I will send you my overflow work. Time to put your own name on a truck.`}]:[{who:boss,text:`I have watched your last few shows. You are ready.`},{who:boss,text:`Starting next call you are on as ${ROLE[nx].n}. Day rate goes to ${money(RATE[nx])}.`}];
+ say(lines,()=>{G.role=nx;
+  const bump={CAM:'CAM',A1:'AUD',DIR:'VID',EIC:'TEC'}[nx];if(bump)G.stats[bump]+=2;
+  if(nx==='OWNER'){G.mode='owner';G.company=G.name.split(' ')[0]+' Productions';G.cash=Math.max(3000,Math.round(G.money*.5));G.rep=10;G.ar=[];G.roster=[newCrewNPC('CAM',4),newCrewNPC('CAM',3),newCrewNPC('A1',4),newCrewNPC('UTIL',3),newCrewNPC('DIR',4)];toast(`You opened ${esc(G.company)}. Half your savings went in as starting cash.`)}
+  banner(ROLE[nx].n.toUpperCase());save();enterShop(false);next()});
+}
+
+/* ================= OWNER ================= */
+function ownerBooking(){
+ if(G.gig){toast('You already booked this week. Load the truck.');return}
+ if(!W.offers)W.offers=GIGS.filter(g=>g.rep<=G.rep+10).sort(()=>Math.random()-.5).slice(0,3).map(g=>({...g,venue:g.type==='sports'?'stadium':'theater',feeAmt:Math.round(rnd(g.fee[0],g.fee[1])/50)*50}));
+ OV={live:false};$('#overlay').hidden=false;
+ const owed=G.ar.reduce((a,x)=>a+x.amt,0);
+ $('#overlay').innerHTML=`<h2>${esc(G.company)} · bookings</h2><div class="row"><span>Cash</span><b>${money(G.cash)}</b></div><div class="row"><span>Owed to you (invoices, paid 4 weeks after each show)</span><b>${money(owed)}</b></div>
+ <div class="cards">${W.offers.map((o,i)=>{const crew=crewFor(o),cost=crew.reduce((a,c)=>a+c.rate,0),lk=o.rep>G.rep;return `<div class="card" style="${lk?'opacity:.5':''}"><div class="small" style="opacity:.7">${esc(o.client)}</div><h3>${esc(o.n)}</h3><div class="row"><span>Fee</span><b>${money(o.feeAmt)}</b></div><div class="row"><span>Crew cost</span><b>${money(cost)}</b></div><div class="row"><span>Cameras</span><b>${o.cams}</b></div><div class="row"><span>Difficulty</span><b>${o.diff}</b></div>${lk?`<p class="small">Needs ${o.rep} reputation</p>`:`<button class="primary" style="width:100%;margin-top:8px" data-o="${i}">Book it</button>`}</div>`}).join('')}</div>
+ <button style="width:100%;margin-top:12px" id="ovx">Close</button>`;
+ $('#overlay').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const o=W.offers[+b.dataset.o];o.crew=crewFor(o);G.gig={...o,loading:true};W.offers=null;closeOV();spawnShopCases();setTasksShop();save();toast(`Booked: ${esc(o.n)}. Crew is on the call. Restock and load the truck.`)});
+ $('#ovx').onclick=closeOV;
+}
+function crewFor(o){
+ const need=['A1'];for(let i=0;i<o.cams;i++)need.push('CAM');if(o.diff>=2)need.push('DIR');if(o.cams>=3)need.push('UTIL');if(o.venue==='theater'&&o.diff>=2)need.push('LD');
+ const pool=G.roster.slice(),out=[];
+ need.forEach(r=>{let i=pool.findIndex(c=>c.role===r);let c;if(i>=0){c=pool.splice(i,1)[0]}else{c={...newCrewNPC(r,3),freelance:1};c.rate=Math.round(c.rate*1.25/25)*25}out.push(c)});return out;
+}
+function ownerHire(){
+ if(!W.pool)W.pool=[0,1,2].map(()=>newCrewNPC(pick(['CAM','CAM','A1','UTIL','DIR','LD']),rnd(3,6)));
+ OV={live:false};$('#overlay').hidden=false;
+ const card=(c,act,i)=>`<div class="card"><div class="small" style="opacity:.7">${ROLE[c.role].n}</div><h3>${esc(c.name)}</h3>${Object.keys(STATN).map(k=>`<span class="small" style="margin-right:8px">${k} ${c.sk[k]}</span>`).join('')}<div class="row"><span>Day rate</span><b>${money(c.rate)}</b></div><button style="width:100%;margin-top:8px" data-${act}="${i}">${act==='h'?'Add to call list':'Remove'}</button></div>`;
+ $('#overlay').innerHTML=`<h2>Crew board</h2><p class="small" style="opacity:.7">Freelancers. You pay their day rate only when they work. Roles you have nobody for get a freelancer at 25% more.</p><h3>Looking for work</h3><div class="cards">${W.pool.map((c,i)=>card(c,'h',i)).join('')||'<p>Nobody new this week.</p>'}</div><h3 style="margin-top:14px">Your call list</h3><div class="cards">${G.roster.map((c,i)=>card(c,'x',i)).join('')}</div><button style="width:100%;margin-top:12px" id="ovx">Close</button>`;
+ $('#overlay').querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{G.roster.push(W.pool.splice(+b.dataset.h,1)[0]);save();ownerHire()});
+ $('#overlay').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{G.roster.splice(+b.dataset.x,1);save();ownerHire()});
+ $('#ovx').onclick=closeOV;
+}
+
+/* ================= ENCOUNTERS / RADIO ================= */
+function chance(statv,diff,item){return clamp(.35+(statv-diff)*.1+(item?.1:0)-(W.p.energy<25?.15:0),.08,.95)}
+function encounter(p){
+ const d=p.def;
+ say([{who:d.t,text:d.d,ch:d.opts.map(o=>{const have=!o.item||(G.inv&&G.inv[o.item]>0);const ch=o.stat?chance(stat(o.stat),o.diff,o.item):1;return {t:o.l,dis:!have,sub:!have?'Needs '+ITEMS[o.item].n:o.stat?`${STATN[o.stat]} ${stat(o.stat)} · about ${Math.round(ch*100)}%${o.item?' · uses '+ITEMS[o.item].n:''}`:'Always works, costs some show quality',fn:()=>{
+  if(o.item)G.inv[o.item]--;
+  const ok=!o.stat||Math.random()<ch;const dq=ok?o.q[0]:(o.q[1]??o.q[0]);
+  W.q=clamp(W.q+dq,0,100);p.solved=true;xp(ok?20:6,'Problems handled');
+  W.log.push(`<b>${d.t}.</b> ${ok?o.ok:o.fail||o.ok}`);
+  setTasksVenue();say([{who:ok?'Handled':'Not great',text:ok?o.ok:(o.fail||o.ok)}]);
+ }}})}]);
+}
+function radioMenu(){
+ if(W.phase!=='show'){toast('Radio is for the show. Nothing to call right now.');return}
+ const open=W.problems.filter(p=>!p.solved&&!p.radioed);
+ if(!open.length){toast('Nothing to radio about. Comms are quiet.');return}
+ const crew=W.npcs.filter(n=>!n.client&&!n.fixed&&!n.task);
+ const wasLive=OV&&OV.live;const resume=OV;if(wasLive){OV=null;$('#overlay').hidden=true}
+ say([{who:'Radio',text:'Who do you send?',ch:open.flatMap(p=>crew.slice().sort((a,b)=>(b.sk[p.def.stat]||0)-(a.sk[p.def.stat]||0)).slice(0,2).map(n=>({t:`${n.name.split(' ')[0]} → ${p.def.t}`,sub:`${ROLE[n.role]?.n||n.role} · ${STATN[p.def.stat]} ${n.sk[p.def.stat]||1} · about ${Math.round(chance(n.sk[p.def.stat]||1,p.def.diff)*100)}%`,fn:()=>{p.radioed=n;n.task={k:'fix',p};n.posted=false;npcGo(n,p.st);toast(`${n.name.split(' ')[0]} is on it.`);setTasksVenue();if(wasLive)startJob()}}))).concat([{t:'Never mind',fn:()=>{if(wasLive)startJob()}}])}]);
+}
+function resolveRadio(n,p){if(p.solved)return;const ok=Math.random()<chance(n.sk[p.def.stat]||1,p.def.diff);p.solved=true;const o=p.def.opts[0];W.q=clamp(W.q+(ok?o.q[0]:(o.q[1]??-4)),0,100);W.log.push(`<b>${p.def.t}.</b> ${n.name.split(' ')[0]} ${ok?'handled it.':'struggled with it.'}`);toast(`${n.name.split(' ')[0]}: ${ok?p.def.t+' handled.':'that took longer than it should have.'}`);xp(ok?6:2,'Problems handled');setTasksVenue()}
+
+/* ================= MINIGAMES ================= */
+function openMG(html){$('#overlay').hidden=false;$('#overlay').innerHTML=html;return $('#mgc').getContext('2d')}
+function closeOV(){OV=null;$('#overlay').hidden=true;$('#overlay').innerHTML=''}
+function mgTiming(title,st,done){
+ const s=stat(st),band=.07+s*.018;let pos=0,dir=1,tries=3,best=null,tgt=.2+Math.random()*.6,flash=0,msg='Press A when the needle is in the band.';
+ const c=openMG(`<h2>${esc(title)}</h2><canvas id="mgc" width="320" height="180"></canvas><div class="mgbar"><span id="mgm">${msg}</span><span>${STATN[st]} ${s} · tries <b id="mgt">3</b></span><button class="primary" id="mga">A</button></div>`);
+ const hitIt=()=>{if(tries<=0)return;tries--;const d=Math.abs(pos-tgt);const r=d<band/2?'ok':d<band?'close':'miss';flash=20;if(r==='ok'||(r==='close'&&best!=='ok'))best=r;$('#mgm').textContent=r==='ok'?'Locked in.':r==='close'?'Close.':'Missed.';$('#mgt').textContent=tries;if(r==='ok'||tries===0)setTimeout(()=>{closeOV();done(best==='ok'?'ok':'part')},500);else tgt=.2+Math.random()*.6};
+ $('#mga').onclick=hitIt;
+ OV={live:false,key:k=>{},update(dt){if(just('a'))hitIt();if(just('b')){closeOV();return}pos+=dir*.012*dt/16*(1.2-s*.04);if(pos>1){pos=1;dir=-1}if(pos<0){pos=0;dir=1}
+  c.fillStyle='#111216';c.fillRect(0,0,320,180);
+  if(/balance|Spot/i.test(title)){const g=c.createLinearGradient(30,0,290,0);g.addColorStop(0,'#5b7fa8');g.addColorStop(.5,'#e9e5dc');g.addColorStop(1,'#c9a865');c.fillStyle=g;c.fillRect(30,60,260,40)}
+  else if(/Focus/i.test(title)){for(let i=0;i<26;i++){c.fillStyle=`rgba(233,229,220,${.15+Math.abs(i/26-.5)*-1+.5})`;c.fillRect(30+i*10,60,9,40)}}
+  else{for(let i=0;i<52;i++){const h=10+Math.abs(Math.sin(i*1.7+W.f*.05))*30*(Math.abs(i/52-tgt)<.05?1.6:.6);c.fillStyle='#3a5a40';c.fillRect(30+i*5,100-h,4,h)}}
+  c.fillStyle='rgba(217,160,74,.35)';c.fillRect(30+(tgt-band/2)*260,56,band*260,48);c.strokeStyle='#d9a04a';c.strokeRect(30+(tgt-band/2)*260,56,band*260,48);
+  c.fillStyle=flash>0&&flash%4<2?'#d9a04a':'#ecebe7';c.fillRect(30+pos*260-1,48,3,64);if(flash>0)flash--;
+  c.fillStyle='#9b978f';c.font='10px system-ui';c.fillText(/Ring|Line/.test(title)?'Frequency sweep':/Power/.test(title)?'Load balance':'Adjust',30,130)}};
+}
+function startJob(){
+ const j=ROLE[G.role].job;W.inJob=true;setTasksVenue();
+ const sports=G.gig.venue==='stadium';
+ const head=t=>`<h2>${t}</h2><canvas id="mgc" width="320" height="180"></canvas><div class="mgbar"><span id="mgm" class="small"></span><span><button id="mgr">Radio (R)</button> <button id="mgx">Leave position (B)</button></span></div>`;
+ let c,st={perf:.5};
+ const common=()=>{$('#mgx').onclick=()=>OV.exit();$('#mgr').onclick=()=>radioMenu()};
+ const exit=()=>{W.inJob=false;closeOV();setTasksVenue()};
+ const label=()=>{const open=W.problems.filter(p=>!p.solved&&!p.radioed);$('#mgm').innerHTML=open.length?`<b style="color:#d9a04a">${open.length} problem${open.length>1?'s':''} open</b> · ${esc(open[0].def.t)} at ${STLABEL[open[0].st]}`:`Show ${Math.round(W.q)} · ${fmtClock(W.clock)}`};
+ if(j==='frame'||j==='spot'){
+  c=openMG(head(j==='frame'?'Camera 1 · keep the action framed':'Followspot · keep the talent lit'));common();
+  Object.assign(st,{sx:160,sy:100,tx:160,ty:100,fx:160,fy:100,rt:0});
+  OV={live:true,exit,update(dt){const sk=stat(j==='frame'?'CAM':'LGT'),sp=(1.6+sk*.15)*dt/16;
+   st.rt-=dt;if(st.rt<=0){st.rt=rnd(900,2000)-G.gig.diff*120;st.tx=rnd(50,270);st.ty=sports?rnd(80,150):rnd(95,125)}
+   const msp=(.5+G.gig.diff*.18)*dt/16;st.sx+=clamp(st.tx-st.sx,-msp*2,msp*2);st.sy+=clamp(st.ty-st.sy,-msp,msp);
+   st.fx+=((K.right?1:0)-(K.left?1:0))*sp;st.fy+=((K.down?1:0)-(K.up?1:0))*sp;st.fx=clamp(st.fx,30,290);st.fy=clamp(st.fy,30,160);
+   const inside=Math.abs(st.sx-st.fx)<26&&Math.abs(st.sy-12-st.fy)<20;st.perf+=((inside?1:0)-st.perf)*.02;W.jobPerf=st.perf;
+   if(j==='frame'){if(sports){c.fillStyle='#41653e';c.fillRect(0,0,320,180);c.fillStyle='#24262c';c.fillRect(0,0,320,40);for(let i=0;i<60;i++){c.fillStyle=['#c9a26b','#8a9bb0','#b07a6a','#7f9a7a'][i%4];c.fillRect((i*37)%320,8+(i%3)*10-(W.jump>0?Math.abs(Math.sin(W.f/5+i))*3:0),3,3)}c.fillStyle='rgba(255,255,255,.5)';for(let x=20;x<320;x+=50)c.fillRect(x,40,1,140)}
+    else{c.fillStyle='#14151a';c.fillRect(0,0,320,180);c.fillStyle='#5e4632';c.fillRect(0,120,320,60);c.fillStyle=`hsl(${W.f%360},25%,22%)`;c.fillRect(60,20,200,70)}
+    for(let i=0;i<(sports?6:0);i++){const ox=st.sx+Math.sin(W.f/30+i*2)*40+(i-3)*12,oy=st.sy+Math.cos(W.f/25+i)*10;bigChar(c,ox,oy,i%2?'#5b7fa8':'#d39a3a',2)}
+    bigChar(c,st.sx,st.sy,sports?'#d39a3a':'#3d4a63',3,true);
+    c.strokeStyle=inside?'#d9a04a':'#ecebe7';c.lineWidth=2;const fx=st.fx,fy=st.fy;[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>{c.beginPath();c.moveTo(fx+a*40,fy+b*30-b*8);c.lineTo(fx+a*40,fy+b*30);c.lineTo(fx+a*40-a*10,fy+b*30);c.stroke()});
+    c.fillStyle=st.perf>.6?'#d9a04a':'#555';c.fillRect(8,8,30,12);c.fillStyle='#111';c.font='bold 9px system-ui';c.fillText(st.perf>.6?'ON AIR':'CAM 1',10,17);
+   }else{c.fillStyle='#08090b';c.fillRect(0,0,320,180);c.fillStyle='#2a2018';c.fillRect(0,120,320,60);const g=c.createRadialGradient(st.fx,st.fy+10,4,st.fx,st.fy+10,40);g.addColorStop(0,'rgba(255,240,210,.85)');g.addColorStop(1,'rgba(255,240,210,0)');c.fillStyle=g;c.fillRect(0,0,320,180);bigChar(c,st.sx,st.sy,'#3d4a63',3,true);c.globalCompositeOperation='destination-over';c.globalCompositeOperation='source-over';if(!inside){c.fillStyle='rgba(0,0,0,.55)';c.fillRect(st.sx-14,st.sy-50,28,52)}}
+   if(W.raining)rainOn(c,320,180);
+   label()}};
+ }
+ if(j==='mix'){
+  c=openMG(head('FOH · keep the mix in the sweet spot'));common();
+  st.ch=[{n:'Talker',v:.7},{n:'Music',v:.6},{n:'Crowd',v:.5},{n:'Stream',v:.65}];st.sel=0;
+  OV={live:true,exit,update(dt){const sk=stat('AUD');
+   if(just('left'))st.sel=(st.sel+3)%4;if(just('right'))st.sel=(st.sel+1)%4;
+   st.ch[st.sel].v+=((K.up?1:0)-(K.down?1:0))*.008*dt/16;
+   st.ch.forEach(ch=>{ch.v+=(Math.random()-.5)*.012*(1.4-sk*.08)*(1+G.gig.diff*.2);if(W.jump>0&&ch.n==='Crowd')ch.v+=.004;ch.v=clamp(ch.v,0,1)});
+   const ok=st.ch.filter(ch=>ch.v>.55&&ch.v<.8).length/4;st.perf+=(ok-st.perf)*.03;W.jobPerf=st.perf;
+   c.fillStyle='#16171b';c.fillRect(0,0,320,180);
+   st.ch.forEach((ch,i)=>{const x=30+i*72;c.fillStyle=i===st.sel?'#2f3038':'#202126';c.fillRect(x-10,10,56,160);c.fillStyle='rgba(130,173,139,.25)';c.fillRect(x+6,150-.8*130,10,.25*130);
+    for(let k=0;k<20;k++){const on=k/20<ch.v+Math.sin(W.f/4+i)*.03;c.fillStyle=on?(k>15?'#d9a04a':'#82ad8b'):'#2b2c33';c.fillRect(x+6,150-k*6.5,10,5)}
+    c.fillStyle='#ecebe7';c.font='10px system-ui';c.fillText(ch.n,x-4,168);c.fillStyle='#c4c0b8';c.fillRect(x+24,150-ch.v*130,14,6)});
+   $('#mgm').innerHTML='';label();$('#mgm').innerHTML+=' · ◀ ▶ pick channel, ▲ ▼ move fader'}};
+  $('#mgc').onpointerdown=e=>{const r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*320,y=(e.clientY-r.top)/r.height*180;const i=clamp(Math.floor((x-20)/72),0,3);st.sel=i;st.ch[i].v=clamp((150-y)/130,0,1)};
+ }
+ if(j==='cut'){
+  c=openMG(head('Director · take the camera on the action'));common();
+  Object.assign(st,{live:0,act:1,nx:0});
+  const take=i=>{if(i<G.gig.cams)st.live=i};
+  OV={live:true,exit,key:k=>{if(/^[1-4]$/.test(k))take(+k-1)},update(dt){
+   st.nx-=dt;if(st.nx<=0){let a;do{a=rnd(0,G.gig.cams-1)}while(a===st.act&&G.gig.cams>1);st.act=a;st.nx=rnd(1800,3400)-G.gig.diff*200}
+   if(just('left'))take((st.live+G.gig.cams-1)%G.gig.cams);if(just('right'))take((st.live+1)%G.gig.cams);
+   st.perf+=((st.live===st.act?1:0)-st.perf)*.03;W.jobPerf=st.perf;
+   c.fillStyle='#101114';c.fillRect(0,0,320,180);
+   for(let i=0;i<G.gig.cams;i++){const x=8+(i%2)*156,y=8+Math.floor(i/2)*84;c.fillStyle=G.gig.venue==='stadium'?'#3f6a3d':'#1d1a22';c.fillRect(x,y,148,76);
+    if(i===st.act){bigChar(c,x+74+Math.sin(W.f/20)*20,y+62,'#d39a3a',2);c.fillStyle='#82ad8b';c.font='bold 10px system-ui';c.fillText('ON THE ACTION',x+6,y+72)}else{c.fillStyle='rgba(255,255,255,.15)';c.fillRect(x+60,y+30,30,20)}
+    c.strokeStyle=i===st.live?'#d9a04a':'#3a3b42';c.lineWidth=i===st.live?4:1;c.strokeRect(x,y,148,76);c.fillStyle='#ecebe7';c.font='bold 11px system-ui';c.fillText('CAM '+(i+1)+(i===st.live?'  PGM':''),x+6,y+14)}
+   label();$('#mgm').innerHTML+=' · press 1 to '+G.gig.cams+' or tap a camera'}};
+  $('#mgc').onpointerdown=e=>{const r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*320,y=(e.clientY-r.top)/r.height*180;take((x>160?1:0)+(y>90?2:0))};
+ }
+}
+function bigChar(c,x,y,col,s,lead){c.fillStyle='rgba(0,0,0,.3)';c.fillRect(x-5*s,y,10*s,2*s);c.fillStyle='#e8e4dc';c.fillRect(x-3*s,y-6*s,2*s,6*s);c.fillRect(x+s,y-6*s,2*s,6*s);c.fillStyle=col;c.fillRect(x-4*s,y-13*s,8*s,8*s);c.fillStyle=lead?'#e3b58f':col;c.fillRect(x-3*s,y-18*s,6*s,5*s);if(lead){c.fillStyle='#2b2220';c.fillRect(x-3*s,y-19*s,6*s,2*s)}}
+function rainOn(c,w,h){c.strokeStyle='rgba(200,210,230,.35)';c.beginPath();for(let k=0;k<50;k++){const x=(k*97+W.f*5)%w,y=(k*53+W.f*13)%h;c.moveTo(x,y);c.lineTo(x-3,y+9)}c.stroke()}
+
+/* ================= MENU ================= */
+function openMenu(){
+ if(OV&&OV.live)return;
+ OV={live:false};$('#overlay').hidden=false;
+ $('#overlay').innerHTML=`<h2>${esc(G.name)} · ${ROLE[G.role].n}</h2><div class="cards"><div class="card"><h3>Skills</h3>${Object.keys(STATN).map(k=>`<div class="row"><span>${STATN[k]}</span><b class="pips">${G.stats[k]}</b></div>`).join('')}<div class="row"><span>Level</span><b>${G.level}</b></div><div class="row"><span>XP to next level</span><b>${lvlNeed(G.level)-G.xp}</b></div>${G.mode==='career'?(()=>{const i=LADDER.findIndex(l=>l.r===G.role),n=LADDER[i+1];return n?`<div class="row"><span>Next promotion: ${ROLE[n.r].n}</span><b>${Math.max(0,n.xp-G.totalXp)} XP</b></div>`:''})():''}</div>
+ <div class="card"><h3>Kit</h3>${G.inv?Object.entries(ITEMS).map(([k,v])=>`<div class="row"><span>${v.n}</span><b>${G.inv[k]||0}</b></div>`).join(''):'<p class="small" style="opacity:.7">Restock at the gear cage.</p>'}</div>
+ <div class="card"><h3>Shows</h3>${G.history.slice(-6).reverse().map(h=>`<div class="row"><span>${esc(h.n)}</span><b style="color:#d9a04a">${'★'.repeat(h.stars)}</b></div>`).join('')||'<p class="small" style="opacity:.7">None yet.</p>'}</div>
+ <div class="card"><h3>About the numbers</h3><p class="small" style="opacity:.8">Camera op and A1 day rates sit inside real posted ranges: camera ops from $275 to $750 for a 10-hour day, A1s from $550. Overtime is time and a half past 10 hours. Utility, lighting, director and EIC rates, show odds and skill effects are game estimates.</p></div></div>
+ <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button class="primary" id="ovx">Back to work</button><button id="ovt">Title screen</button>${installEvt?'<button id="ovi">Install app</button>':''}</div>`;
+ $('#ovx').onclick=closeOV;$('#ovt').onclick=()=>{closeOV();save();W=null;renderTitle()};if(installEvt)$('#ovi').onclick=()=>{installEvt.prompt();installEvt=null};
+}
+
+/* ================= RENDER ================= */
+const cv=$('#cv'),cx=cv.getContext('2d');cx.imageSmoothingEnabled=false;
+const night=document.createElement('canvas');const nx=night.getContext('2d');
+function sizeView(){const portrait=innerWidth<720&&innerHeight>innerWidth*1.2;VW=portrait?224:320;VH=portrait?272:192;cv.width=VW;cv.height=VH;night.width=VW;night.height=VH;cx.imageSmoothingEnabled=false;$('#stage').style.aspectRatio=VW+'/'+VH;$('#stage').style.maxWidth=portrait?'100%':''}
+addEventListener('resize',()=>{if(W)sizeView()});
+function render(){
+ const m=W.map,p=W.p;
+ W.camx=clamp(Math.round(p.x-VW/2),0,Math.max(0,m.w*TS-VW));W.camy=clamp(Math.round(p.y-VH/2),0,Math.max(0,m.h*TS-VH));
+ const ox=W.camx,oy=W.camy,c=cx;
+ c.fillStyle='#111';c.fillRect(0,0,VW,VH);
+ c.drawImage(W.bg,ox,oy,VW,VH,0,0,VW,VH);
+ const live=W.phase==='show'||W.phase==='strike';
+ if(W.jump>0)W.jump--;
+ // crowd
+ if(live||(W.phase==='setup'&&W.clock>18*60)){
+  const ch=m.sports?'=':'r';
+  for(let y=Math.floor(oy/TS);y<=Math.floor((oy+VH)/TS);y++)for(let x=Math.floor(ox/TS);x<=Math.floor((ox+VW)/TS);x++){if(!m.g[y]||m.g[y][x]!==ch)continue;const h=hash(x,y);if(W.phase==='strike'&&h>.25)continue;for(let k=0;k<2;k++){const px=x*TS+3+k*8-ox,py=y*TS+4+(k%2)*5-oy-(W.jump>0?Math.abs(Math.sin(W.f/5+x+k))*2:Math.sin(W.f/20+x)*.5);c.fillStyle=['#c9a26b','#8a9bb0','#b07a6a','#7f9a7a','#a6a0c4','#d0c8b8'][(x*3+y+k)%6];c.fillRect(px,py,3,3);c.fillStyle=['#e3b58f','#c98f62','#9a6644','#f1d3b3'][(x+y+k)%4];c.fillRect(px,py-3,3,3)}}
+ }
+ // cables
+ c.lineWidth=1;W.cables.forEach(cb=>{c.strokeStyle='#111';c.beginPath();cb.pts.forEach(([x,y],i)=>i?c.lineTo(x-ox,y-oy+1):c.moveTo(x-ox,y-oy+1));c.stroke()});
+ if(p.cable){c.strokeStyle=ACC;c.beginPath();p.cable.pts.forEach(([x,y],i)=>i?c.lineTo(x-ox,y-oy+1):c.moveTo(x-ox,y-oy+1));c.lineTo(p.x-ox,p.y-oy+1);c.stroke()}
+ // field players / performer
+ if(W.phase==='show'){
+  if(m.sports){W.fp=W.fp||[...Array(10)].map((_,i)=>({x:20*TS,y:10*TS,t:i%2,ox:rnd(-60,60),oy:rnd(-40,40)}));W.ball=W.ball||{x:20*TS,y:10*TS,tx:20*TS,ty:10*TS};if(W.f%140===0){W.ball.tx=rnd(5,34)*TS;W.ball.ty=rnd(6,15)*TS}W.ball.x+=(W.ball.tx-W.ball.x)*.02;W.ball.y+=(W.ball.ty-W.ball.y)*.02;
+   W.fp.forEach(f=>{f.x+=(W.ball.x+f.ox-f.x)*.03;f.y+=(clamp(W.ball.y+f.oy,5*TS,17*TS)-f.y)*.03;drawChar(c,f.x-ox,f.y-oy,{skin:'#c98f62',hair:'#222',style:3,shirt:f.t?'#5b7fa8':'#d39a3a'},'down',Math.floor(W.f/10),{moving:true,capColor:f.t?'#5b7fa8':'#d39a3a'})});c.fillStyle='#7a4a2a';c.fillRect(W.ball.x-ox,W.ball.y-oy-2,3,2)}
+  else{const px=16*TS+Math.sin(W.f/120)*80,py=2*TS+8;c.fillStyle='rgba(255,240,200,.18)';c.beginPath();c.ellipse(px-ox,py-oy,18,8,0,0,7);c.fill();drawChar(c,px-ox,py-oy,{skin:'#e3b58f',hair:'#2b2220',style:1,shirt:G.gig.type==='corp'?'#3d4a63':'#9c6b42'},'down',Math.floor(W.f/14),{moving:G.gig.type!=='corp'})}
+ }
+ // cases on ground
+ W.cases.forEach(cs=>{if(cs.state==='shelf'||cs.state==='placed')drawCase(c,cs.x-ox,cs.y-oy,cs)});
+ // entities sorted
+ const ents=W.npcs.map(n=>({y:n.y,f:()=>{drawChar(c,n.x-ox,n.y-oy,n.look,n.dir,n.fr,{moving:n.moving,headset:!n.client&&!n.cage,work:n.wait>0||(live&&n.postSt&&!n.moving)});if(n.carry)drawCase(c,n.x-ox+(n.dir==='left'?-7:7),n.y-oy,n.carry,1)}}));
+ ents.push({y:p.y,f:()=>{drawChar(c,p.x-ox,p.y-oy,G.look,p.dir,p.fr,{moving:p.moving,lanyard:1,headset:W.phase!=='shop'});if(p.carry)drawCase(c,p.x-ox+(p.dir==='left'?-7:7),p.y-oy,p.carry,1)}});
+ ents.sort((a,b)=>a.y-b.y).forEach(e=>e.f());
+ // night lighting
+ if(live&&m.sports){nx.globalCompositeOperation='source-over';nx.clearRect(0,0,VW,VH);nx.fillStyle='rgba(8,10,28,.5)';nx.fillRect(0,0,VW,VH);nx.globalCompositeOperation='destination-out';const g=nx.createRadialGradient(20*TS-ox,10.5*TS-oy,30,20*TS-ox,10.5*TS-oy,300);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');nx.fillStyle=g;nx.fillRect(0,0,VW,VH);[[p.x,p.y,40],[stPos('ctrl')[0],stPos('ctrl')[1],50]].forEach(([x,y,r])=>{const gg=nx.createRadialGradient(x-ox,y-oy,4,x-ox,y-oy,r);gg.addColorStop(0,'rgba(0,0,0,.9)');gg.addColorStop(1,'rgba(0,0,0,0)');nx.fillStyle=gg;nx.fillRect(0,0,VW,VH)});c.drawImage(night,0,0)}
+ if(live&&!m.sports){nx.globalCompositeOperation='source-over';nx.clearRect(0,0,VW,VH);nx.fillStyle='rgba(6,6,14,.55)';nx.fillRect(0,0,VW,VH);nx.globalCompositeOperation='destination-out';const g=nx.createRadialGradient(16*TS-ox,2*TS-oy,10,16*TS-ox,2*TS-oy,200);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');nx.fillStyle=g;nx.fillRect(0,0,VW,VH);const gg=nx.createRadialGradient(p.x-ox,p.y-oy,4,p.x-ox,p.y-oy,45);gg.addColorStop(0,'rgba(0,0,0,.9)');gg.addColorStop(1,'rgba(0,0,0,0)');nx.fillStyle=gg;nx.fillRect(0,0,VW,VH);c.drawImage(night,0,0)}
+ if(W.raining)rainOn(c,VW,VH);
+ // markers
+ const marks=new Set();(W.tasks||[]).forEach(t=>{if(!t.done&&!t.locked&&t.st)marks.add(t.st)});
+ if(W.phase==='shop'&&G.gig&&!W.restocked)marks.add('cage');
+ if(W.phase==='loadin'&&p.carry)marks.add(p.carry.dest);
+ if(W.phase==='strike'&&p.carry)marks.add('ramp');
+ if(W.phase==='setup'&&p.cable)myTasks().filter(t=>t.kind==='cable'&&!W.done[t.id]).forEach(t=>marks.add(t.st));
+ const bob=Math.sin(W.f/8)*2;
+ marks.forEach(id=>{let x,y;if(id==='boss'){const b=W.npcs.find(n=>n.boss);if(!b)return;x=b.x;y=b.y-22}else{const s=stPos(id);if(!s)return;[x,y]=s;y-=20}c.fillStyle=ACC;c.beginPath();c.moveTo(x-ox-4,y-oy+bob);c.lineTo(x-ox+4,y-oy+bob);c.lineTo(x-ox,y-oy+5+bob);c.fill()});
+ W.problems.filter(q=>!q.solved).forEach(q=>{const [x,y]=stPos(q.st);const r=6+Math.abs(Math.sin(W.f/10))*4;c.strokeStyle=ACC;c.beginPath();c.arc(x-ox,y-oy-6,r,0,7);c.stroke();c.fillStyle='#f4efe4';c.fillRect(x-ox-5,y-oy-30,10,12);c.fillStyle='#1a1307';c.font='bold 10px system-ui';c.textAlign='center';c.fillText(q.radioed?'…':'!',x-ox,y-oy-21);c.textAlign='left'});
+ if(W.phase==='show'&&m.sports&&W.score){c.fillStyle='rgba(18,19,24,.85)';c.fillRect(VW-92,VH-16,88,13);c.fillStyle='#ecebe7';c.font='bold 9px system-ui';c.fillText(`HOME ${W.score[0]}  AWAY ${W.score[1]}`,VW-88,VH-6)}
+}
+
+/* ================= BOOT ================= */
+let installEvt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
+$('#padtoggle').onclick=e=>{e.preventDefault();$('#pad').classList.toggle('on')};
+bindPad();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+load();renderTitle();
+</script>
+</body>
+</html>
