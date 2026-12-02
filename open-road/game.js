@@ -478,7 +478,7 @@ function updateSky(){
  const showOn=W.phase==='show'||W.phase==='strike'||(W.phase==='setup'&&W.clock>18*60);
  const atSt=W.ven==='stadium'&&showOn,atTh=W.ven==='theater'&&showOn;
  STADIUM_LIGHTS.forEach(l=>l.intensity=atSt&&night>.3?2.6:0);if(STADIUM_PANEL.m)STADIUM_PANEL.m.emissiveIntensity=atSt&&night>.3?3:0;
- THEATER_LIGHTS.forEach((l,i)=>l.intensity=W.ven==='theater'&&['loadin','setup','show','strike'].includes(W.phase)?(i===0?(atTh?6:3):(atTh?.8:1.4)):0);
+ THEATER_LIGHTS.forEach((l,i)=>l.intensity=W.ven==='theater'&&['loadin','setup','show','strike','train'].includes(W.phase)?(i===0?(atTh?6:3):(atTh?.8:1.4)):0);
  if(night>.4&&W.f%15===0){const px=W.p.inTruck?TRUCK.x:W.p.x,pz=W.p.inTruck?TRUCK.z:W.p.z;LAMPPOS.map(l=>[l,(l[0]-px)**2+(l[1]-pz)**2]).sort((a,b)=>a[1]-b[1]).slice(0,STREET.length).forEach(([l],i)=>{STREET[i].position.set(l[0],6.4,l[1])})}
  STREET.forEach(l=>l.intensity=night>.4?14:0);
  return night;
@@ -528,11 +528,12 @@ function setTasks(){
  if(ph==='show'){const j=ROLE[G.role].job;if(j)T.push({t:'Run your position: '+STLABEL[ROLE[G.role].st],st:ROLE[G.role].st,done:W.inJob});T.push({t:'Fix problems or radio crew (R)'});W.problems.filter(p=>!p.solved).forEach(p=>T.push({t:p.def.t+' at '+STLABEL[p.st],st:p.st}))}
  if(ph==='strike'){const left=W.cases.filter(c=>c.state!=='truck').length;T.push({t:`Strike and load the truck (${W.cases.length-left}/${W.cases.length})`,done:!left,st:W.p.carry?'ramp':null})}
  if(ph==='return')T.push({t:'Drive back to the shop and park at the dock',zone:VEN.shop.dock});
+ if(ph==='train')trainTasks(T);
  W.tasks=T;renderTasks();
 }
 const setTasksVenue=()=>setTasks();
 function bossFirst(){return G.boss?G.boss.name.split(' ')[0]:'the crew'}
-function renderTasks(){const T=W.tasks||[];const title={free:'Morning at the shop',prep:'Prep at the shop',drive:'On the road',loadin:'Load-in',setup:'Setup · doors 6:30 PM',show:'Show',strike:'Strike',return:'Heading home'}[W.phase]||'';
+function renderTasks(){const T=W.tasks||[];const title={free:'Morning at the shop',prep:'Prep at the shop',drive:'On the road',loadin:'Load-in',setup:'Setup · doors 6:30 PM',show:'Show',strike:'Strike',return:'Heading home',train:'Academy training stage'}[W.phase]||'';
  $('#obj').innerHTML=T.length?`<b>${title}</b>${T.map(t=>`<div class="${t.done?'d':''}">${t.done?'✓':'·'} ${esc(t.t)}${t.hint&&!t.done?`<div style="opacity:.6;font-size:12px;margin-left:10px">${esc(t.hint)}</div>`:''}</div>`).join('')}`:''}
 function myTasks(){
  const r=G.role,g=G.gig,cams=[...Array(g.cams).keys()],L=[];
@@ -605,6 +606,8 @@ $('#phone').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');i
  if(radioPhoneClick(a,v))return;
  if(['home','msg','contacts','jobs','gps','me','crew','money','settings','radio','credits','academy'].includes(a)){phoneView=a;renderPhone();return}
  if(a==='course'){startCourse(v);return}
+ if(a==='train'){startTraining(v);return}
+ if(a==='trainexit'){togglePhone(false);trainLeave();return}
  if(a==='answer'){W.ringing=false;phoneView='home';togglePhone(false);bossCall();return}
  if(a==='decline'){W.ringing=false;W.ringAt=W.secs+40;phoneView='home';renderPhone();setTasks();return}
  if(a==='callboss'){togglePhone(false);bossCall();return}
@@ -701,6 +704,7 @@ function action(){
   if(ph==='drive'&&inZone(VEN[g.venue].dock,TRUCK.x,TRUCK.z)&&Math.abs(TRUCK.v)<1.5)return {l:'Park here and start load-in',fn:startLoadin};
   if(ph==='return'&&inZone(VEN.shop.dock,TRUCK.x,TRUCK.z)&&Math.abs(TRUCK.v)<1.5)return {l:'Park and clock out',fn:clockOut};
   if(Math.abs(TRUCK.v)<2)return {l:'Get out',fn:exitTruck};return null}
+ if(ph==='train')return trainAction();
  const st=nearStation(),npc=nearNPC();
  const prob=st&&W.problems.find(q=>!q.solved&&q.st===st&&!q.radioed);
  if(prob)return {l:'Fix: '+prob.def.t,fn:()=>encounter(prob)};
@@ -805,8 +809,8 @@ function payday(){
 function afterPayday(){
  G.gig=null;G.week++;W.cases.forEach(c=>{scene.remove(c.mesh)});W.cases=[];
  const steps=[];while(G.xp>=lvlNeed(G.level)){G.xp-=lvlNeed(G.level);G.level++;G.pts+=2;steps.push('level')}
- if(G.mode==='career'){const i=LADDER.findIndex(l=>l.r===G.role),nx=LADDER[i+1];if(nx&&G.totalXp>=nx.xp)steps.push('promo')}
- const msgs=[];if(G.mode==='owner'){const due=G.ar.filter(a=>a.due<=G.week);G.ar=G.ar.filter(a=>a.due>G.week);due.forEach(a=>{G.cash+=a.amt;msgs.push(`Payment from ${esc(a.client)}: ${money(a.amt)}`)})}
+ const msgs=[];
+ if(G.mode==='career'){const i=LADDER.findIndex(l=>l.r===G.role),nx=LADDER[i+1];if(nx&&G.totalXp>=nx.xp){const miss=certsMissing(nx.r);if(miss.length)msgs.push(`${esc(G.boss.name)}: You have the hours for ${ROLE[nx.r].n}. Get certified first in Academy: ${miss.map(certName).join(', ')}.`);else steps.push('promo')}}if(G.mode==='owner'){const due=G.ar.filter(a=>a.due<=G.week);G.ar=G.ar.filter(a=>a.due>G.week);due.forEach(a=>{G.cash+=a.amt;msgs.push(`Payment from ${esc(a.client)}: ${money(a.amt)}`)})}
  save();fadeTo('Next morning',()=>{newDay(false);msgs.forEach(toast);const run=()=>{const s=steps.shift();if(!s){save();hud(true);return}if(s==='level')levelUp(run);else promotion(run)};run()});
 }
 function fadeTo(text,fn){OV={live:false};$('#overlay').hidden=false;$('#overlay').innerHTML=`<div style="display:flex;height:100%;align-items:center;justify-content:center;font-size:26px;opacity:.85">${text}</div>`;setTimeout(()=>{closeOV();fn()},1100)}
@@ -950,11 +954,11 @@ function renderTitle(){
  <div id="creator" ${has?'hidden':''}>
  <h3 style="margin:18px 0 0">How do you want to play?</h3>
  <div class="modes">
-  <button class="mode ${NEW.mode==='career'?'on':''}" data-t="mode" data-v="career"><h3>Career</h3><div class="small muted">Start as Utility. Climb to Camera Op, A1, Director, Engineer in Charge, then open your own company.</div></button>
+  <button class="mode ${NEW.mode==='career'?'on':''}" data-t="mode" data-v="career"><h3>Career</h3><div class="small muted">Start as a stagehand. Pass ADV Media Academy courses and put in the hours to move up to Camera Op, A1, Director, Engineer in Charge, then open your own company.</div></button>
   <button class="mode ${NEW.mode==='class'?'on':''}" data-t="mode" data-v="class"><h3>Pick a class</h3><div class="small muted">Choose your specialty and level it up with its own job, skills and gigs.</div></button>
   <button class="mode ${NEW.mode==='owner'?'on':''}" data-t="mode" data-v="owner"><h3>Company owner</h3><div class="small muted">Book shows and hire crew from your phone. Drive the truck. Pay the bills.</div></button>
  </div>
- ${NEW.mode==='class'?`<div class="lbl">Your class</div><div class="sw txt">${Object.entries(CLASSES).map(([k,c])=>`<button class="${NEW.cls===k?'on':''}" data-t="cls" data-v="${k}">${c.n}</button>`).join('')}</div><p class="small muted" style="margin-top:-4px">${CLASSES[NEW.cls].d}</p>`:''}
+ ${NEW.mode==='class'?`<div class="lbl">Your class</div><div class="sw txt">${Object.entries(CLASSES).map(([k,c])=>`<button class="${NEW.cls===k?'on':''}" data-t="cls" data-v="${k}">${c.n}</button>`).join('')}</div><p class="small muted" style="margin-top:-4px">${CLASSES[NEW.cls].d} You start as a stagehand until you pass this class's Academy courses.</p>`:''}
  <div class="creator"><div>
   <div class="lbl">Your name</div><input id="nm" maxlength="20" placeholder="Name" value="${esc(NEW.name)}">
   ${NEW.mode==='owner'?`<div class="lbl">Company name</div><input id="co" maxlength="30" placeholder="Night Shift Productions" value="${esc(NEW.company)}">`:''}
@@ -972,7 +976,7 @@ $('#title').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if
  if(t==='start'){audioInit();createProfile();startGame();return}
  const had=G;G=null;renderTitle();G=had});
 function createProfile(){const m=NEW.mode;
- G={v:1,name:(NEW.name||'Rookie').trim(),mode:m,look:{skin:NEW.skin,hair:NEW.hair,style:NEW.style,shirt:'#1d1e22',char:NEW.char},role:m==='career'?'UTIL':m==='class'?NEW.cls:'OWNER',stats:{...(m==='class'?CLASSES[NEW.cls].stats:m==='owner'?OWNER_STATS:BASE_STATS)},level:1,xp:0,totalXp:0,pts:0,money:0,week:1,shows:0,history:[],gig:null};
+ G={v:1,name:(NEW.name||'Rookie').trim(),mode:m,look:{skin:NEW.skin,hair:NEW.hair,style:NEW.style,shirt:'#1d1e22',char:NEW.char},role:m==='owner'?'OWNER':'UTIL',goal:m==='class'?NEW.cls:null,stats:{...(m==='class'?CLASSES[NEW.cls].stats:m==='owner'?OWNER_STATS:BASE_STATS)},level:1,xp:0,totalXp:0,pts:0,money:0,week:1,shows:0,history:[],gig:null};
  if(m==='owner'){G.company=(NEW.company||'Night Shift Productions').trim();G.cash=6000;G.rep=0;G.ar=[];G.roster=[newCrewNPC('CAM',3),newCrewNPC('CAM',3),newCrewNPC('A1',3),newCrewNPC('UTIL',3),newCrewNPC('DIR',3)]}
  else{G.boss={name:'Rosa Vega',look:{skin:SKINS[2],hair:HAIRS[0],style:1,shirt:'#1d1e22'}};G.company='Lone Star Live'}
  if(PLAYER){scene.remove(PLAYER.g);PLAYER=null}save()}
@@ -1001,6 +1005,9 @@ const BASE_ST=[
  {kind:'gen',id:'nite',style:'synth',name:'Night Drive 94.7',tag:'Synthwave for the long haul',dj:'Rex Halo'},
  {kind:'gen',id:'dock',style:'house',name:'Loading Dock 101.9',tag:'House and disco',dj:'DJ Ground Lift'},
  {kind:'gen',id:'grn',style:'amb',name:'The Green Room 106.3',tag:'Ambient and chill',dj:'Wren'},
+ {kind:'talk',id:'crew',name:'The Crew Call 1190',tag:'Production talk and listener calls',hosts:['Big Lou','Marisol','Caller']},
+ {kind:'talk',id:'side',name:'Sideline 1440',tag:'High school sports talk',hosts:['Coach Dee','Tank','Caller']},
+ {kind:'talk',id:'news',name:'City News 740',tag:'News, traffic and weather',hosts:['Dana Reyes','Field reporter']},
  SOMA('bootliquor','Boot Liquor','Americana and country'),
  SOMA('groovesalad','Groove Salad','Ambient downtempo'),
  SOMA('fluid','Fluid','Instrumental hip hop'),
@@ -1161,7 +1168,7 @@ function djBreak(){
  jingle(RS.next);
  const line=djLine(S,st);
  let spoke=false;
- if(window.speechSynthesis&&RS.level>.25&&!muted){try{const u=new SpeechSynthesisUtterance(line);u.rate=1.05;u.pitch=st.style==='synth'?.8:st.style==='amb'?1.1:1;u.volume=Math.min(1,RS.level*1.1);u.onend=()=>setTimeout(next,600);u.onerror=()=>setTimeout(next,600);speechSynthesis.cancel();setTimeout(()=>speechSynthesis.speak(u),900);spoke=true;setTimeout(next,22000)}catch(e){}}
+ if(window.speechSynthesis&&RS.level>.25&&!muted&&!acTalking&&!$('#acc')){spoke=true;let fired=false;const nx=()=>{if(fired)return;fired=true;setTimeout(next,600)};setTimeout(()=>speakLine(line,{voice:hostVoice(st.id,0),volume:Math.min(1,RS.level*1.1),pitch:st.style==='synth'?.92:1},nx),900);setTimeout(nx,22000)}
  if(!spoke)setTimeout(next,3500);
  radioBanner(true,'🎙 '+st.dj+': '+line);
 }
@@ -1192,8 +1199,8 @@ function somaMeta(st){
  fetch('https://somafm.com/songs/'+st.soma+'.json').then(r=>r.json()).then(j=>{const s=j&&j.songs&&j.songs[0];if(s&&RS.st===st){RS.meta=s.title+' · '+s.artist;radioBanner()}}).catch(()=>{RS.metaTry.blocked=1});
 }
 
-function radioStart(st){radioStop();RS.st=st;if(!st)return;if(st.kind==='gen'){if(!radioBus())return;genStart(st)}else streamStart(st)}
-function radioStop(){if(!RS.st)return;if(RS.st.kind==='gen')genStop();else streamStop();RS.st=null}
+function radioStart(st){radioStop();RS.st=st;if(!st)return;if(st.kind==='talk'){talkStart(st);return}if(st.kind==='gen'){if(!radioBus())return;genStart(st)}else streamStart(st)}
+function radioStop(){if(!RS.st)return;if(RS.st.kind==='talk')talkStop();else if(RS.st.kind==='gen')genStop();else streamStop();RS.st=null}
 
 /* how loud the radio should be right now: full in the cab or on earbuds, fading with distance from the truck otherwise */
 function radioLevel(){
@@ -1213,7 +1220,8 @@ function radioFrame(){
  const want=L>.005?st:null,wid=want?want.id:null,cid=RS.st?RS.st.id:null;
  if(wid!==cid){if(want&&RS.st)tuneStatic();radioStart(want)}
  if(!RS.st)return;
- if(RS.st.kind==='gen'&&RB){genPump();RB.out.gain.setTargetAtTime(L,AC.currentTime,.15);if(out!==radioWasOut){RB.lp.frequency.setTargetAtTime(out?1400:20000,AC.currentTime,.2);radioWasOut=out}}
+ if(RS.st.kind==='talk'){TK.vol=L}
+ else if(RS.st.kind==='gen'&&RB){genPump();RB.out.gain.setTargetAtTime(L,AC.currentTime,.15);if(out!==radioWasOut){RB.lp.frequency.setTargetAtTime(out?1400:20000,AC.currentTime,.2);radioWasOut=out}}
  else if(RS.a){if(RS.volRO){if(L<.15&&!RS.a.paused)RS.a.pause();else if(L>=.15&&RS.a.paused&&RS.live!=='down')RS.a.play().catch(()=>{})}else RS.a.volume=clamp(L,0,1)}
 }
 function radioSet(i,quiet){const n=stations().length;RADIO.i=i<-1?n-1:i>=n?-1:i;radioSave();if(!quiet)radioBanner(true);if(RADIO.i<0){radioStop();radioChip()}if(W&&!W.p.inTruck&&!RADIO.ear&&RADIO.i>=0&&!quiet)toast('Radio plays in the truck. Turn on earbuds in the Radio app to hear it anywhere.')}
@@ -1249,8 +1257,8 @@ async function radioFind(params){
 }
 function radioPhone(back){
  const L=stations(),cur=RADIO.i;
- const row=(s,i)=>`<div class="it ${i===cur?'on':''}" style="${i===cur?'border-color:var(--accent)':''}"><b>${esc(s.name)}${s.kind==='live'?' <span class="small" style="color:#e07a6a">● LIVE</span>':''}</b><span class="small muted">${esc(s.tag)}${s.kind==='gen'?' · made in game':s.src?' · '+s.src:''}</span><button data-ph="rst:${i}">${i===cur?'Playing':'Tune in'}</button>${s.saved?`<button data-ph="rdel:${i}">Remove</button>`:''}</div>`;
- const chips=[['Country','tag=country'],['Hip hop','tag=hip hop'],['Rock','tag=rock'],['Jazz','tag=jazz'],['Top 40','tag=top 40'],['Lo-fi','tag=lofi'],['Texas','state=Texas'],['News','tag=news']];
+ const row=(s,i)=>`<div class="it ${i===cur?'on':''}" style="${i===cur?'border-color:var(--accent)':''}"><b>${esc(s.name)}${s.kind==='live'?' <span class="small" style="color:#e07a6a">● LIVE</span>':''}</b><span class="small muted">${esc(s.tag)}${s.kind==='gen'||s.kind==='talk'?' · made in game':s.src?' · '+s.src:''}</span><button data-ph="rst:${i}">${i===cur?'Playing':'Tune in'}</button>${s.saved?`<button data-ph="rdel:${i}">Remove</button>`:''}</div>`;
+ const chips=[['Country','tag=country'],['Hip hop','tag=hip hop'],['Rock','tag=rock'],['Jazz','tag=jazz'],['Top 40','tag=top 40'],['Lo-fi','tag=lofi'],['Texas','state=Texas'],['News','tag=news'],['Talk','tag=talk'],['Sports talk','tag=sports talk'],['Public radio','tag=public radio'],['Comedy','tag=comedy']];
  let s=back+`<h3>Radio</h3>
  <div class="it"><b>${curStation()?esc(curStation().name):'Radio off'}</b><span class="small muted">${RS.st&&RS.st.kind==='gen'&&RS.song?esc(RS.song.title+' · '+RS.song.artist):RS.meta?esc(RS.meta):''}</span>
  <div style="display:flex;gap:6px;margin-top:6px"><button data-ph="rprev" style="flex:1">◀</button><button data-ph="roff" style="flex:1">${cur<0?'Off':'Turn off'}</button><button data-ph="rnext" style="flex:1">▶</button></div>
@@ -1262,7 +1270,7 @@ function radioPhone(back){
  <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${chips.map(([n,q])=>`<button data-ph="rq:${q}" style="padding:5px 9px;font-size:13px">${n}</button>`).join('')}</div>`;
  if(RQ.busy)s+='<p class="small muted">Searching…</p>';
  else if(RQ.res){s+=RQ.err?`<p class="small muted">${RQ.err}</p>`:RQ.res.length?RQ.res.map((r,i)=>`<div class="it"><b>${esc(r.n)}</b><span class="small muted">${esc(r.t)}</span><button data-ph="rplay:${i}">Play</button>${RADIO.saved.some(x=>x.u===r.u)?'':`<button data-ph="radd:${i}">Save to my stations</button>`}</div>`).join(''):'<p class="small muted">No stations found.</p>'}
- s+=`<p class="small muted">Live stations stream from the internet and need a connection. SomaFM is listener supported: somafm.com/support. The four made in game stations work offline.</p>`;
+ s+=`<p class="small muted">Live stations stream from the internet and need a connection. SomaFM is listener supported: somafm.com/support. The made in game music and talk stations work offline. Search Talk, Sports talk or Public radio to find real talk stations.</p>`;
  return s;
 }
 function radioPhoneClick(a,v){
@@ -2586,15 +2594,16 @@ function finishCourse(co,sc){
  rec.best=Math.max(rec.best||0,sc);if(pass)rec.done=1;G.academy[co.id]=rec;
  let reward='';
  if(pass&&first){xp(co.xp,'Academy: '+co.n);if(G.stats[co.stat]<10){G.stats[co.stat]++;reward=` · ${STATN[co.stat]} +1`}reward=`+${co.xp} XP`+reward}
- save();
+ save();if(pass)setTimeout(certCheck,400);
  const c=acOpen(acShell(co.n,pass?'Certified':'Keep practicing'));
  const pct=Math.round(sc*100);
  $('#accap').innerHTML=pass?`<b style="color:#82ad8b">Course complete.</b> You scored ${pct}%.${reward?' '+reward+'.':''}`:`You scored ${pct}%. You need 70% to get certified. Watch the lesson again or go straight back to practice.`;
  acSpeak(pass?'Course complete.':'Almost. Try it again.');
- $('#acctl').innerHTML=`<span>${pass?'':`<button id="acagain">Practice again</button> `}<button id="acles">Watch the lesson</button></span><span><button class="primary" id="acdone">Back to the game (A)</button></span>`;
+ if(co.hands){$('#accap').innerHTML+=` Every mistake costs 10%.`;$('#acctl').innerHTML=`<span><button id="acagain">Run it again</button></span><span><button class="primary" id="acdone">Back to the shop (A)</button></span>`;$('#acagain').onclick=()=>{acHush();closeOV();co.retry()}}
+ else{$('#acctl').innerHTML=`<span>${pass?'':`<button id="acagain">Practice again</button> `}<button id="acles">Watch the lesson</button></span><span><button class="primary" id="acdone">Back to the game (A)</button></span>`;
  if($('#acagain'))$('#acagain').onclick=()=>{OV=null;runDrills(co,s=>finishCourse(co,s))};
- $('#acles').onclick=()=>startCourse(co.id);
- const out=()=>{acHush();closeOV();const left=COURSES.filter(x=>!(G.academy[x.id]||{}).done).length;toast(left?`${left} course${left>1?'s':''} left in Academy on your phone.`:'Every Academy course is done.')};$('#acdone').onclick=out;
+ $('#acles').onclick=()=>startCourse(co.id)}
+ const out=co.hands?()=>{acHush();closeOV();trainLeave()}:()=>{acHush();closeOV();const left=COURSES.filter(x=>!(G.academy[x.id]||{}).done).length;toast(left?`${left} course${left>1?'s':''} left in Academy on your phone.`:'Every Academy course is done.')};$('#acdone').onclick=out;
  const t0=performance.now();
  OV={live:false,update(){if(!$('#acc'))return;if(just('a')||just('b')){out();return}const k=Math.min(1,(performance.now()-t0)/1200);AK.bg(c,'#15140f');
   c.strokeStyle=ACC;c.lineWidth=3;c.strokeRect(30,24,AC_W-60,AC_H-48);c.strokeStyle='#d9a04a55';c.lineWidth=1;c.strokeRect(40,34,AC_W-80,AC_H-68);
@@ -2608,9 +2617,236 @@ function academyPhone(back){
  const A=G.academy||{},isDone=x=>(A[x.id]||{}).done,row=co=>{const r=A[co.id]||{};return `<div class="it"><b>${co.ic} ${esc(co.n)}${r.done?' · ✓':''}</b><span class="small muted">${esc(co.blurb)}</span>${r.best!=null?`<span class="small muted">Best ${Math.round(r.best*100)}%</span>`:''}<button data-ph="course:${co.id}">${r.done?'Play again':'Start'}</button></div>`};
  const k=KYC.filter(isDone).length,cr=CREW_COURSES.filter(isDone).length;
  return back+`<h3>Academy</h3><p class="small muted">Each course is a short lesson you watch, then a drill you play. Pass with 70% to get certified.</p>`+
-  `<h3 style="margin-top:10px">Level 1 · Know Your Connections</h3><p class="small muted">By Aracely Valencia · ${k} of ${KYC.length} done</p>`+KYC.map(row).join('')+
+  academyNext()+`<h3 style="margin-top:10px">Level 1 · Know Your Connections</h3><p class="small muted">By Aracely Valencia · ${k} of ${KYC.length} done</p>`+KYC.map(row).join('')+
   `<div class="it" style="opacity:.55"><b>${KYC_NEXT.ic} Level 2 · ${esc(KYC_NEXT.n)}</b><span class="small muted">${esc(KYC_NEXT.blurb)}</span></div>`+
+  `<h3 style="margin-top:10px">Hands-on · Training stage</h3><p class="small muted">Walk the stage at the performing arts center and do the work for real. Every mistake costs 10%. Pass with 70%.</p>`+(W&&W.phase==='train'?`<div class="it"><button data-ph="trainexit">Leave the training stage</button></div>`:'')+TRAIN_JOBS.map(j=>{const r=A['hands-'+j.id]||{};return `<div class="it"><b>${j.ic} ${esc(j.n)}${r.done?' · ✓':''}</b><span class="small muted">${esc(j.blurb)}</span>${r.best!=null?`<span class="small muted">Best ${Math.round(r.best*100)}%</span>`:''}<button data-ph="train:${j.id}">${r.done?'Run it again':'Start'}</button></div>`}).join('')+
   `<h3 style="margin-top:10px">Crew skills</h3><p class="small muted">${cr} of ${CREW_COURSES.length} done</p>`+CREW_COURSES.map(row).join('')+
   `<p class="small muted" style="margin-top:10px">Know Your Connections © Aracely Valencia | ADV Media Limited Company. All rights reserved.</p>`;
 }
 
+
+/* ================= HANDS-ON TRAINING STAGE (ADV Media Academy) =================
+   Walk the stage at the performing arts center and do the work: mic a podium and a drum kit,
+   set the PA and a wedge, hang and focus a leko, build a camera station and run clean XLR. */
+const TP={case:[125,409],sbox:[131,403.4],pod:[154,410],talk:[154,409.2],kick:[144,406.7],snare:[143.1,405.6],hat:[142.2,405.8],toms:[144.9,405.7],oh:[144,403.3],kit:[146.2,403.3],
+ ml:[122,413],mr:[166,413],vox:[134,411.6],wedge:[134,413.2],distro:[127,456],foh:[144,448.8],lk:[119.5,427],cam:[135,447],standA:[126,412.2],standB:[162,412.2]};
+const TPN={case:'the gear case',sbox:'the stage box',pod:'the podium',kit:'the drum kit',ml:'the stage left main',mr:'the stage right main',distro:'the power distro',foh:'front of house',lk:'the leko',cam:'the camera',standA:'mic stand A',standB:'mic stand B',vox:'the vocal mic'};
+const TR_AVOID=[{x0:137,z0:412.7,x1:151,z1:414.4,n:'the downstage lip, where talent walks'},{x0:140.5,z0:415,x1:147.5,z1:447,n:'the center aisle, where the audience walks'}];
+const TRAIN_JOBS=[
+ {id:'podium',n:'Mic a podium',ic:'🎤',stat:'AUD',xp:40,blurb:'Gooseneck, XLR run, patch, phantom power and gain.',
+  intro:'Welcome to the training stage. Today you are micing the podium for a speaker. Start at the gear case on stage left.',
+  steps:[
+  {k:'get',at:'case',l:'Grab a gooseneck mic and an XLR',t:'Grab a mic and an XLR from the gear case'},
+  {k:'ask',at:'pod',l:'Pick the podium mic',t:'Pick the right mic for the podium',q:'Which mic goes on the podium?',o:['A gooseneck condenser on the podium mount','A kick drum mic','A shotgun mic taped to the front','A wireless handheld lying flat'],a:0,why:'A gooseneck condenser mounts right on the podium and bends toward the talker. It needs phantom power to work.'},
+  {k:'ask',at:'pod',l:'Aim the mic',t:'Aim the podium mic',q:'Where do you aim it?',o:['At the talker\'s mouth, about 6 to 12 inches away','Right up against their lips','Down at the podium top','At the ceiling'],a:0,why:'Six to twelve inches, pointed at the mouth. People move around, so a little distance keeps the level steady.',put:'micPod'},
+  {k:'run',from:'pod',to:'sbox',cab:'XLR',t:'Run the XLR from the podium to the stage box along the upstage side'},
+  {k:'ask',at:'sbox',l:'Patch the podium',t:'Patch it at the stage box',q:'The input list says the podium is input 1. Where does it go?',o:['Input 1','Whatever input is open','Output 1, the return','Input 48'],a:0,why:'Follow the input list. The A1 is mixing off that sheet, so input 1 has to be the podium.'},
+  {k:'ask',at:'foh',l:'Line check',t:'Line check at front of house',q:'Line check. You hear nothing from the podium mic. What do you do first?',o:['Turn on 48 volt phantom power on channel 1','Crank the gain all the way up','Swap it for a kick mic','Unplug the stage box'],a:0,why:'Condenser mics need phantom power. Gain comes after the mic is actually live.'},
+  {k:'ask',at:'foh',l:'Set the gain',t:'Set the gain',q:'Set the gain. Where should the talker peak?',o:['Around minus 18 to minus 12 on the meter, with room above','Pinned in the red','Barely moving the meter','Wherever it sounds loud'],a:0,why:'Leave headroom. A talker gets louder when they get excited, and clipping cannot be fixed later.'}]},
+ {id:'drums',n:'Mic a drum kit',ic:'🥁',stat:'AUD',xp:40,blurb:'Kick, snare, hi-hat, toms, overheads and the sub-snake.',
+  intro:'The drummer is on a lunch break. Mic the kit before they get back. Grab the drum mic kit from the gear case.',
+  steps:[
+  {k:'get',at:'case',l:'Grab the drum mic kit',t:'Grab the drum mic kit from the gear case'},
+  {k:'ask',at:'kick',l:'Mic the kick drum',t:'Mic the kick drum',q:'Kick drum. Which mic, and where?',o:['A dynamic kick mic inside the port, aimed at the beater','A small condenser six feet in front','A gooseneck on the hoop','No mic. The overheads will get it'],a:0,why:'A large dynamic kick mic in the port. Closer to the beater gives more attack. Further back gives more boom.',put:'micKick'},
+  {k:'ask',at:'snare',l:'Mic the snare',t:'Mic the snare',q:'Snare drum. Where does the SM57 go?',o:['One to two inches over the rim, angled at the center, back of the mic toward the hi-hat','Under the drum touching the wires','Lying flat on the head','Behind the drummer'],a:0,why:'Over the rim, aimed at the center of the head. Point the back of the mic at the hi-hat to keep the hat out of the snare channel.',put:'micSnare'},
+  {k:'ask',at:'hat',l:'Mic the hi-hat',t:'Mic the hi-hat',q:'Hi-hat. What and where?',o:['A small condenser a few inches above, aimed at the outer edge, away from the snare','A kick mic under it','Aimed straight into the gap where it closes','Skip it'],a:0,why:'Aim at the outer edge. Air rushes out of the gap when the hat closes, and that whoosh is what you want to avoid.',put:'micHat'},
+  {k:'ask',at:'toms',l:'Mic the toms',t:'Mic the rack and floor toms',q:'Rack and floor toms. How do you mic them?',o:['Clip-on mics on the rims, an inch or two up, aimed at the center','One mic in the middle of the room','Tape mics to the heads','Drop a mic inside the floor tom'],a:0,why:'Clip-on mics stay out of the drummer\'s way, and the drummer will not knock over a stand.',put:'micToms'},
+  {k:'ask',at:'oh',l:'Set the overheads',t:'Set the overheads',q:'Overheads. How do you set the pair?',o:['Two condensers above the kit, each the same distance from the snare','One high, one low, any distance','Both pointed at the ceiling','On the floor behind the kit'],a:0,why:'Match the distance from each mic to the snare. That keeps the pair in phase and the snare sits in the middle.',put:'micOH'},
+  {k:'run',from:'kit',to:'sbox',cab:'drum sub-snake',t:'Run the drum sub-snake to the stage box, behind the kit'},
+  {k:'ask',at:'sbox',l:'Patch the drums',t:'Patch the drums',q:'Kick, snare, hat, toms and overheads go into the sub-snake. How do you keep it straight?',o:['Patch in the order on the input list and label both ends','Plug in any order and sort it out at front of house','Put everything on one channel','Ask the drummer'],a:0,why:'The input list is the contract between you and the A1. Labels on both ends save the next person ten minutes.'}]},
+ {id:'speakers',n:'Set the PA and a wedge',ic:'🔊',stat:'AUD',xp:40,blurb:'Mains, power, signal, monitor wedge and ringing out.',
+  intro:'Tonight is a singer with a band. Set the main speakers, power them, and give the singer a monitor wedge.',
+  steps:[
+  {k:'ask',at:'ml',l:'Place the mains',t:'Place the main speakers',q:'Where do the main speakers go?',o:['Downstage at the edges, in front of the mic line','Upstage behind the drums','Facing the stage','On the floor pointed up'],a:0,why:'Mains go in front of the mics. When a mic sits in front of a speaker, you get feedback.',put:'mains'},
+  {k:'ask',at:'ml',l:'Set the height',t:'Set the speaker height',q:'How high do you raise them?',o:['So the horns sit just above the audience\'s heads','As low as they go','As high as the stand goes, always','It does not matter'],a:0,why:'Horns just above head height reach the back rows without blasting the front row.'},
+  {k:'run',from:'distro',to:'ml',cab:'power cable',t:'Run power from the distro to the stage left main along the wall'},
+  {k:'run',from:'sbox',to:'mr',cab:'XLR',t:'Run XLR from the stage box to the stage right main. Stay upstage, not across the downstage lip'},
+  {k:'ask',at:'wedge',l:'Place the wedge',t:'Place the singer\'s monitor wedge',q:'The singer uses a cardioid mic. Where does the wedge go?',o:['Downstage of the mic, aimed back at the singer, behind the mic','Behind the singer, pointed at the crowd','Right next to the mains','Under the drum riser'],a:0,why:'A cardioid mic rejects sound from directly behind it. Put the wedge there so it feeds the singer, not the mic.',put:'wedge'},
+  {k:'ask',at:'foh',l:'Ring out the wedge',t:'Ring out the system at front of house',q:'You bring the wedge up and a tone starts to howl. What do you do?',o:['Find that frequency on the EQ and pull it down a few dB','Turn the whole system up','Push the mic gain','Ignore it. It goes away'],a:0,why:'Notch out the frequency that rings, then bring the level back up. That is ringing out.'}]},
+ {id:'lights',n:'Hang and focus a leko',ic:'💡',stat:'LGT',xp:40,blurb:'Safety cable, power, DMX address, focus, barrel and shutters.',
+  intro:'The podium needs a front light. There is a leko on a stand in the house, stage left. Make it safe, power it, and focus it on the speaker.',
+  steps:[
+  {k:'ask',at:'lk',l:'Check the leko',t:'Safety check the leko',q:'Before you power it, what has to be on every hung fixture?',o:['A safety cable around the yoke and the pipe or stand','Gaff tape on the lens','A gel','Nothing, if the clamp is tight'],a:0,why:'Clamps slip. A safety cable keeps a fixture from falling on someone.',put:'safety'},
+  {k:'run',from:'distro',to:'lk',cab:'power cable',t:'Run power from the distro to the leko along the wall'},
+  {k:'ask',at:'lk',l:'Set the address',t:'Set the DMX address',q:'The light plot says this leko is address 12. What do you set?',o:['12','1','512','Nothing, it does not need one'],a:0,why:'The address tells the fixture which channel from the console to listen to. Wrong address, wrong light.'},
+  {k:'focus',at:'lk',l:'Focus the leko',t:'Focus: aim the beam on the speaker\'s mark at the podium',target:'talk'},
+  {k:'ask',at:'lk',l:'Run the barrel',t:'Set the beam edge',q:'The plot wants a soft edge so faces blend. How do you get there?',o:['Run the barrel to sharp, then back it off a little','Leave it wherever it lands','Put tape over the lens','Point it at the ceiling'],a:0,why:'Find sharp first so you know where you are, then soften it.'},
+  {k:'ask',at:'lk',l:'Cut the spill',t:'Cut the spill off the proscenium',q:'The beam spills onto the proscenium arch. How do you fix it?',o:['Push in the shutters to cut the spill','Add a darker gel','Turn the stand around','Move the podium'],a:0,why:'Shutters cut the edge of the beam. That control is what makes a leko a leko.'}]},
+ {id:'camera',n:'Build a camera station',ic:'🎥',stat:'CAM',xp:40,blurb:'Tripod, level, balance, SDI run and white balance.',
+  intro:'Camera 1 lives in the house tonight, stage left of front of house. Build the station from the ground up.',
+  steps:[
+  {k:'get',at:'case',l:'Grab the tripod, head and camera',t:'Grab the tripod, head and camera from the gear case'},
+  {k:'ask',at:'cam',l:'Set the tripod',t:'Set the tripod',q:'Set the tripod. What comes first?',o:['Spread the legs, set the height, and level the bubble','Mount the camera, then spread the legs','Leave the legs half open','Set it in the aisle for a clear view'],a:0,why:'A level base first. Every pan after that stays level with the horizon.',put:'tripod'},
+  {k:'ask',at:'cam',l:'Balance the head',t:'Mount and balance the camera',q:'Mount the camera on the plate. Balanced means:',o:['It stays put when you let go of the pan bar at any tilt','It tips forward on its own','All the drag locked down tight','All the weight sits in the back'],a:0,why:'A balanced head holds a shot hands free and tilts smooth.',put:'camera'},
+  {k:'run',from:'cam',to:'foh',cab:'SDI',t:'Run SDI from the camera to video village at front of house'},
+  {k:'ask',at:'foh',l:'Check the signal',t:'Check the video signal',q:'Which cable carries the video to the switcher?',o:['SDI on BNC connectors','XLR','A 150 foot HDMI','Speaker cable'],a:0,why:'SDI locks on with a BNC twist and runs long. HDMI is short and pulls loose.'},
+  {k:'ask',at:'cam',l:'White balance',t:'White balance Camera 1',q:'White balance. What do you shoot?',o:['A white card in the show lighting, where the talent will stand','The sky outside','Your hand','Nothing. Auto is fine'],a:0,why:'Balance under the same light the talent stands in, or the skin tones go off.'}]},
+ {id:'xlr',n:'Run clean XLR',ic:'〰️',stat:'TEC',xp:40,blurb:'Which end goes where, clean routes, labels.',
+  intro:'Two vocal mics need lines tonight. Run XLR from the stage box to mic stand A and mic stand B. Keep the lines clean.',
+  steps:[
+  {k:'ask',at:'sbox',l:'Pick the cable end',t:'Know your XLR ends',q:'Which end of the XLR goes to the mic?',o:['The female end goes to the mic, the male end to the stage box','The male end goes to the mic','It does not matter','Use an adapter on both ends'],a:0,why:'Signal comes out of male pins. The mic\'s male output plugs into the cable\'s female end, and the cable\'s male end plugs into the stage box.'},
+  {k:'run',from:'sbox',to:'standA',cab:'XLR',t:'Run XLR from the stage box to mic stand A'},
+  {k:'run',from:'sbox',to:'standB',cab:'XLR',t:'Run XLR to mic stand B. Go upstage, behind the kit'},
+  {k:'ask',at:'standB',l:'Finish the run',t:'Finish the run at the stand',q:'You have extra cable at the stand. What do you do with it?',o:['Leave a small service loop at the base of the stand','Pull it tight and straight','Pile it all at the stage box','Wrap it around the stand pole'],a:0,why:'A service loop lets the stand move without yanking the connector.'},
+  {k:'ask',at:'sbox',l:'Label it',t:'Label your lines',q:'Last step before line check?',o:['Label both ends with the channel number','Duct tape the connectors','Coil the extra in a pile','Nothing'],a:0,why:'Labels on both ends. Anyone can find the right line mid show without tracing it.'}]}
+];
+const TR={grp:null,spot:null,pool:null,col:[],hud:null};
+function trM(c,r=.7,m=0){return mc(c,r,m)}
+function trPos(k){return Array.isArray(k)?k:TP[k]}
+function trBox(g,w,h,d,x,y,z,col,ry=0){const m=new THREE.Mesh(BOXU,trM(col));m.scale.set(w,h,d);m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=m.receiveShadow=true;g.add(m);return m}
+function trCyl(g,r,h,x,y,z,col,rx=0,rz=0,metal=0){const m=new THREE.Mesh(CYL,trM(col,metal?.35:.7,metal));m.scale.set(r,h,r);m.position.set(x,y,z);m.rotation.set(rx,0,rz);m.castShadow=true;g.add(m);return m}
+function trAt(x,z){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);TR.grp.add(g);return g}
+function trMic(x,y,z,ry,tilt){const g=trAt(x,z);const h=new THREE.Group();h.position.y=y;h.rotation.set(tilt||0,ry||0,0);g.add(h);const b=trCyl(h,.022,.16,0,0,0,'#1a1a1d',Math.PI/2);b.position.z=-.05;const s=new THREE.Mesh(SPH,trM('#8d9096',.4,.6));s.scale.setScalar(.032);s.position.z=.04;h.add(s);return g}
+function trStand(x,z,mic){const g=trAt(x,z);trCyl(g,.02,1.5,0,.75,0,'#1d1e22',0,0,.5);[0,2.1,4.2].forEach(a=>{const l=trCyl(g,.012,.5,Math.sin(a)*.2,.1,Math.cos(a)*.2,'#1d1e22');l.rotation.set(Math.cos(a)*1.1,0,-Math.sin(a)*1.1)});if(mic){trMic(x,1.5,z-.05,Math.PI,.2)}return g}
+function trSpeaker(x,z,ry){const g=trAt(x,z);trCyl(g,.03,1.6,0,.8,0,'#1d1e22',0,0,.5);[0,2.1,4.2].forEach(a=>{const l=trCyl(g,.02,.9,Math.sin(a)*.32,.3,Math.cos(a)*.32,'#1d1e22');l.rotation.set(Math.cos(a)*.95,0,-Math.sin(a)*.95)});const b=trBox(g,.55,.88,.45,0,2.05,0,'#18191c',ry);const f=trBox(g,.5,.8,.02,Math.sin(ry)*.235,2.05,Math.cos(ry)*.235,'#2c2e33',ry);const hn=trBox(g,.22,.12,.03,Math.sin(ry)*.25,2.3,Math.cos(ry)*.25,'#0c0c0e',ry);return g}
+function trBuild(){
+ trClear();TR.grp=new THREE.Group();scene.add(TR.grp);
+ const cs=trAt(...TP.case);trBox(cs,1.2,.75,.7,0,.45,0,'#2e3037');trBox(cs,1.22,.06,.72,0,.6,0,ACC);trBox(cs,1.22,.06,.72,0,.3,0,'#8b9099');[[-.5,-.3],[.5,-.3],[-.5,.3],[.5,.3]].forEach(([a,b])=>trCyl(cs,.05,.06,a,.04,b,'#111'));
+ const sb=trAt(...TP.sbox);trBox(sb,.55,.38,.32,0,.19,0,'#202126');trBox(sb,.5,.26,.02,0,.2,.165,'#3a3c43');for(let i=0;i<8;i++)trCyl(sb,.018,.02,-.2+i*.057,.25,.18,'#9aa',Math.PI/2);for(let i=0;i<8;i++)trCyl(sb,.018,.02,-.2+i*.057,.15,.18,'#9aa',Math.PI/2);
+ const pd=trAt(...TP.pod);trBox(pd,.78,1.12,.55,0,.56,0,'#5d3f2b');const tp=trBox(pd,.84,.05,.62,0,1.17,-.02,'#6e4b33');tp.rotation.x=-.22;trBox(pd,.5,.18,.02,0,.85,.28,ACC);
+ const k=trAt(144,405);trBox(k,3.2,.3,2.6,0,.15,0,'#26272c');
+ const shell='#6e2a2a',head='#e8e2d2',brass='#c9a24f';
+ trCyl(k,.3,.46,0,.6,.45,shell,Math.PI/2);trCyl(k,.27,.47,0,.6,.45,head,Math.PI/2).scale.set(.27,.47,.27);trCyl(k,.07,.02,0,.62,.69,'#111',Math.PI/2);
+ trCyl(k,.18,.14,-.75,.95,.6,shell);trCyl(k,.181,.01,-.75,1.03,.6,head);trCyl(k,.015,.9,-.75,.45,.6,'#888',0,0,.6);
+ [[-1.25,1.15,.75],[-1.25,1.17,.75]].forEach(([a,b,c])=>trCyl(k,.18,.008,a,b,c,brass,0,0,.8));trCyl(k,.012,1.05,-1.25,.6,.75,'#888',0,0,.6);
+ trCyl(k,.14,.18,-.25,1.18,.6,shell,.3);trCyl(k,.14,.18,.3,1.18,.6,shell,.3);trCyl(k,.22,.42,.85,.75,.55,shell);trCyl(k,.221,.01,.85,.97,.55,head);
+ [[-1.1,1.7,.15],[1.15,1.7,.2]].forEach(([a,b,c])=>{trCyl(k,.28,.008,a,b,c,brass,.15,0,.8);trCyl(k,.012,1.5,a,.85,c,'#888',0,0,.6)});
+ trCyl(k,.18,.08,0,.62,-.5,'#1b1b1e');trCyl(k,.03,.4,0,.4,-.5,'#888',0,0,.6);
+ trBox(k,.7,.3,.5,1.4,.45,-1,'#202126');
+ const ds=trAt(...TP.distro);trBox(ds,.7,.95,.45,0,.48,0,'#2f3a4a');trBox(ds,.72,.08,.47,0,.8,0,'#d4b052');
+ trStand(...TP.standA,true);trStand(...TP.standB,true);trStand(...TP.vox,true);
+ const lk=trAt(...TP.lk);trCyl(lk,.03,2.3,0,1.15,0,'#1d1e22',0,0,.5);[0,2.1,4.2].forEach(a=>{const l=trCyl(lk,.02,.9,Math.sin(a)*.32,.3,Math.cos(a)*.32,'#1d1e22');l.rotation.set(Math.cos(a)*.95,0,-Math.sin(a)*.95)});
+ const hd=new THREE.Group();hd.position.set(0,2.4,0);lk.add(hd);const bd=new THREE.Group();hd.add(bd);trCyl(bd,.14,.36,0,0,0,'#2a2b30',Math.PI/2);trCyl(bd,.1,.42,0,0,.36,'#2a2b30',Math.PI/2);trCyl(bd,.09,.02,0,0,.58,'#f7f0dd',Math.PI/2);[-.1,.1].forEach(y=>trBox(bd,.3,.02,.04,0,y,.12,'#888'));
+ TR.leko=hd;hd.lookAt(TP.talk[0],1.6,TP.talk[1]);
+ const tape=trAt(...TP.talk);[.6,-.6].forEach(r=>{const t=trBox(tape,.42,.012,.06,0,.006,0,ACC);t.rotation.y=r});
+ const vv=trAt(...TP.foh);trBox(vv,1.6,.05,.7,0,.92,.9,'#2c2d33');
+ TR.col=[[142.4,403.7,145.6,406.3],[153.6,409.7,154.4,410.3],[124.4,408.65,125.6,409.35],[126.65,455.78,127.35,456.22]].map(([a,b,c,d])=>{const o={x0:a,z0:b,x1:c,z1:d};COL.push(o);return o});
+ TR.spot=new THREE.SpotLight(0xfff0d8,0,45,.13,.45,0);TR.spot.position.set(TP.lk[0],groundY(...TP.lk)+2.4,TP.lk[1]);scene.add(TR.spot,TR.spot.target);
+ TR.pool=new THREE.Mesh(new THREE.CircleGeometry(1,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe6b8,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));scene.add(TR.pool);
+}
+function trClear(){if(TR.grp){scene.remove(TR.grp);TR.grp=null}if(TR.spot){scene.remove(TR.spot,TR.spot.target);TR.spot=null}if(TR.pool){scene.remove(TR.pool);TR.pool=null}TR.col.forEach(o=>{const i=COL.indexOf(o);if(i>=0)COL.splice(i,1)});TR.col=[];trHud('')}
+function trPut(key){if(!key||!TR.grp)return;const y=1;
+ if(key==='micPod')trMic(TP.pod[0],1.48,TP.pod[1]-.18,Math.PI,.35);
+ if(key==='micKick')trMic(144,.6,405.8,Math.PI,0);
+ if(key==='micSnare')trMic(143.15,1.1,405.85,Math.PI*.85,.7);
+ if(key==='micHat')trMic(142.6,1.35,405.95,Math.PI*1.2,1.1);
+ if(key==='micToms'){trMic(143.75,1.32,405.85,Math.PI,.7);trMic(144.3,1.32,405.85,Math.PI,.7);trMic(144.85,1.0,405.75,Math.PI,.7)}
+ if(key==='micOH'){[[143,404.5],[145,404.5]].forEach(([x,z])=>{trStand(x,z-.6);trMic(x,2.2,z,0,1.2)})}
+ if(key==='mains'){trSpeaker(...TP.ml,0);trSpeaker(...TP.mr,0)}
+ if(key==='wedge'){const g=trAt(...TP.wedge);const w=trBox(g,.62,.36,.48,0,.2,0,'#18191c');w.rotation.x=.45;const f=trBox(g,.56,.3,.02,0,.24,-.22,'#2c2e33');f.rotation.x=.45}
+ if(key==='safety'&&TR.leko){const s=new THREE.Mesh(new THREE.TorusGeometry(.12,.008,6,20),trM('#9aa0a8',.3,.8));s.rotation.x=Math.PI/2;s.position.y=-.12;TR.leko.parent.add(s);s.position.set(0,2.25,0)}
+ if(key==='tripod'){const g=trAt(...TP.cam);[0,2.1,4.2].forEach(a=>{const l=trCyl(g,.025,1.45,Math.sin(a)*.3,.68,Math.cos(a)*.3,'#1b1c20',0,0,.4);l.rotation.set(Math.cos(a)*.42,0,-Math.sin(a)*.42)});trCyl(g,.09,.12,0,1.38,0,'#2a2b30',0,0,.5);TR.tri=g}
+ if(key==='camera'&&TR.tri){const g=TR.tri;trBox(g,.26,.24,.5,0,1.58,0,'#1d1e22');trCyl(g,.07,.24,0,1.58,-.36,'#141416',Math.PI/2);trBox(g,.06,.04,.55,.22,1.48,.3,'#55585f',.4);trBox(g,.16,.12,.02,0,1.66,.26,'#4a7fb0')}
+}
+function trHud(t){let h=$('#trainhud');if(!h){h=document.createElement('div');h.id='trainhud';h.style.cssText='position:absolute;left:50%;bottom:calc(178px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(14,15,18,.88);border-radius:10px;padding:8px 14px;font-size:15px;pointer-events:none;max-width:90vw;text-align:center;z-index:5';(($('#ui')||document.body)).appendChild(h)}h.innerHTML=t;h.style.display=t?'block':'none'}
+function trSay(text,done){say([{who:'Instructor',text}],done);acSpeak(text)}
+function startTraining(id){
+ const job=TRAIN_JOBS.find(j=>j.id===id);if(!job||!W)return;
+ if(W.p.inTruck){toast('Get out of the truck first.');return}
+ if(W.phase!=='free'&&W.phase!=='train'){toast("Finish today's show first. The training stage is open on your days off.");return}
+ if(W.p.carry){toast('Put down what you are carrying first.');return}
+ togglePhone(false);audioInit();if(!G.academy)G.academy={};
+ const go=()=>{if(W.phase!=='train')W.trainBack={x:W.p.x,z:W.p.z,yaw:W.p.yaw,ven:W.ven};
+  W.phase='train';W.ven='theater';W.p.cable=null;drawLiveCable();W.cables=[];drawCables();trBuild();
+  W.p.x=144;W.p.z=418;W.p.yaw=Math.PI;CAM.yaw=0;CAM.pitch=.42;W.camDist=0;
+  W.train={job,i:0,mist:0,faults:0};setTasks();hud(true);banner('TRAINING STAGE');trSay(job.intro)};
+ if(W.phase==='train')go();else fadeTo('ADV Media Academy · Training stage',go);
+}
+function trainLeave(){if(W.phase!=='train')return;fadeTo('Back to the shop',()=>{trClear();const b=W.trainBack||{x:144,z:146,yaw:0,ven:'shop'};W.p.cable=null;drawLiveCable();W.cables=[];drawCables();W.p.x=b.x;W.p.z=b.z;W.p.yaw=b.yaw;W.ven=b.ven;W.phase='free';W.train=null;setTasks();hud(true)})}
+function trStep(){const T=W.train;return T&&T.job.steps[T.i]}
+function trainTasks(T){const t=W.train;if(!t)return;const s=trStep();T.push({t:`${t.job.ic} ${t.job.n} · step ${Math.min(t.i+1,t.job.steps.length)} of ${t.job.steps.length}`,done:false});
+ if(s){const pos=s.k==='run'?(W.p.cable?trPos(s.to):trPos(s.from)):trPos(s.k==='focus'?s.at:s.at);T.push({t:s.k==='run'&&!W.p.cable?`Start at ${TPN[s.from]}: ${s.t}`:s.t,pos:pos.concat([.8]),hint:s.k==='run'?(W.p.cable?'Walk the route. The cable follows you. Connect at '+TPN[s.to]+'.':'Cables go along walls and upstage, never across walkways.'):''})}
+ T.push({t:'Mistakes so far: '+t.mist,done:false});T.push({t:'Leave any time from Academy on your phone'})}
+function trainAction(){
+ const s=trStep(),p=W.p;if(!s)return null;const near=(k,r=1.9)=>{const q=trPos(k);return Math.hypot(q[0]-p.x,q[1]-p.z)<r};
+ if(s.k==='run'){if(!p.cable)return near(s.from)?{l:`Plug in the ${s.cab} at ${TPN[s.from]} and start the run`,fn:()=>{const f=trPos(s.from);p.cable={pts:[[f[0],f[1]]]};beep(660,.08);setTasks();toast('Walk the route. Keep it along the walls and upstage.')}}:null;
+  return near(s.to)?{l:`Connect the ${s.cab} at ${TPN[s.to]}`,fn:()=>trConnect(s)}:null}
+ if(!near(s.at))return null;
+ return {l:s.l,fn:()=>{if(s.k==='get'){beep(740,.1);toast('Got it.');trNext()}else if(s.k==='ask')trAsk(s);else if(s.k==='focus')trFocus(s)}};
+}
+function trAsk(s){const o=s.o.map((t,i)=>({t,i})).sort(()=>Math.random()-.5);
+ say([{who:'Instructor',text:s.q,ch:o.map(x=>({t:x.t,fn:()=>{if(x.i===s.a){beep(880,.12);trSay('Right. '+s.why,()=>{trPut(s.put);trNext()})}else{W.train.mist++;beep(220,.2);setTasks();trSay('Not quite. '+s.why+' Try it again.')}}}))}]);acSpeak(s.q)}
+function trConnect(s){const p=W.p,to=trPos(s.to),pts=p.cable.pts.concat([[to[0],to[1]]]);
+ const hit=TR_AVOID.find(z=>pts.some(([x,y])=>x>z.x0&&x<z.x1&&y>z.z0&&y<z.z1));
+ W.cables.push({pts});p.cable=null;drawCables();drawLiveCable();beep(hit?330:990,.12);
+ if(hit){W.train.mist++;W.train.faults++;trSay(`Connected, but that ${s.cab} crosses ${hit.n}. That is a trip hazard. On a show, you would re-run it along the edge.`,trNext)}
+ else{toast('Clean run.');trNext()}}
+function trFocus(s){const tgt=trPos(s.target),from=TP.lk,aim=[146,407],FOC={ok:false};
+ const dx=tgt[0]-from[0],dz=tgt[1]-from[1];CAM.yaw=Math.atan2(-dx,-dz);CAM.pitch=.3;
+ TR.spot.intensity=40;TR.pool.material.opacity=.42;
+ const exit=()=>{OV=null;trHud('')};
+ OV={live:false,update(ms){if(window.__TRAIM){aim[0]=window.__TRAIM[0];aim[1]=window.__TRAIM[1];window.__TRAIM=null}const dt=ms/1000,ax=axes(),fx=-Math.sin(CAM.yaw),fz=-Math.cos(CAM.yaw),rx=-fz,rz=fx;
+  aim[0]=clamp(aim[0]+(fx*(-ax.y)+rx*ax.x)*4.5*dt,121,167);aim[1]=clamp(aim[1]+(fz*(-ax.y)+rz*ax.x)*4.5*dt,402.6,413.8);
+  const y=groundY(aim[0],aim[1]);TR.spot.target.position.set(aim[0],y,aim[1]);TR.pool.position.set(aim[0],y+.02,aim[1]);const r=Math.hypot(aim[0]-from[0],aim[1]-from[1])*.13;TR.pool.scale.setScalar(r);
+  if(TR.leko)TR.leko.lookAt(aim[0],y+.6,aim[1]);
+  const d=Math.hypot(aim[0]-tgt[0],aim[1]-tgt[1]);
+  trHud(`Aim the beam at the tape mark behind the podium · ${TOUCH?'stick':'WASD or arrows'} to move · <b>${TOUCH?'A':'E'}</b> to lock · ${d<1.2?'<b style="color:#82ad8b">On the mark</b>':d<2.5?'<b style="color:#d9a04a">Close</b>':'Off the mark'}`);
+  if(just('b')){exit();return}
+  if(just('a')){if(d<1.2){exit();beep(990,.15);trSay('Locked. That beam is on the speaker.',trNext)}else if(d<2.5){W.train.mist++;exit();beep(500,.15);setTasks();trSay('Close, but the speaker will be half in the dark. Nudge it onto the tape next time.',trNext)}else{W.train.mist++;beep(220,.2);setTasks();toast('That beam is lighting the wrong part of the stage. Get it on the tape mark.')}}}};
+}
+function trNext(){const T=W.train;if(!T)return;T.i++;setTasks();if(T.i>=T.job.steps.length){trDone();return}const s=trStep();toast(s.t)}
+function trDone(){const T=W.train,j=T.job,sc=clamp(1-T.mist*.1,0,1);
+ finishCourse({id:'hands-'+j.id,n:'Hands-on: '+j.n,stat:j.stat,xp:j.xp,ic:j.ic,hands:true,retry:()=>startTraining(j.id)},sc)}
+window.__TR={W:()=>W,act:()=>{const a=action();if(a)a.fn();return a&&a.l},dlg:()=>DLG,choose:i=>chooseDlg(i),adv:()=>advanceDlg(),ov:()=>OV};
+
+/* ================= HUMAN-SOUNDING RADIO VOICES + TALK STATIONS ================= */
+function hostVoice(stId,i){if(!acVoices.length)acLoadVoices();const v=acVoices;if(!v.length)return null;let h=0;for(const ch of stId)h=(h*31+ch.charCodeAt(0))|0;const top=v.slice(0,Math.min(v.length,8));return top[(Math.abs(h)+i)%top.length]}
+/* speak a line to the end, one sentence at a time, then call done once */
+function speakLine(text,o,done){let fin=false;const end=()=>{if(fin)return;fin=true;done&&done()};
+ try{if(!window.speechSynthesis){setTimeout(end,1500);return}const v=o.voice,nat=/natural|neural|online|premium|enhanced/i.test(v&&v.name||'');
+  const parts=(text.match(/[^.!?]+[.!?]*["')]*\s*/g)||[text]).map(x=>x.trim()).filter(Boolean);
+  parts.forEach((x,j)=>{const u=new SpeechSynthesisUtterance(x);if(v){u.voice=v;u.lang=v.lang}u.rate=(o.rate||1)*(nat?1:.97);u.pitch=o.pitch||1;u.volume=clamp(o.volume==null?1:o.volume,0,1);if(j===parts.length-1){u.onend=end;u.onerror=end}speechSynthesis.speak(u)});
+  setTimeout(end,text.length*95+5000)}catch(e){setTimeout(end,1500)}}
+const TK={st:null,q:[],seq:0,vol:1};
+function talkStart(st){TK.st=st;TK.q=[];const id=++TK.seq;radioBanner(true);setTimeout(()=>talkPump(id),1200)}
+function talkStop(){TK.seq++;TK.st=null;TK.q=[];try{if(!acTalking)speechSynthesis.cancel()}catch(e){}}
+function talkPump(id){if(id!==TK.seq||!TK.st)return;
+ if(muted||acTalking||$('#acc')||(typeof BC!=='undefined'&&BC.on)||TK.vol<.05){setTimeout(()=>talkPump(id),1200);return}
+ if(!TK.q.length)TK.q=talkSegment(TK.st);
+ const [who,line]=TK.q.shift(),st=TK.st;
+ radioBanner(true,'🎙 '+who+': '+line);
+ speakLine(line,{voice:hostVoice(st.id,Math.max(0,st.hosts.indexOf(who))),volume:Math.min(1,TK.vol*1.15),pitch:who==='Caller'?1.04:1},()=>setTimeout(()=>talkPump(id),TK.q.length?300:1600));
+}
+const TALK_TEAMS=['Northside Hawks','Eastfield Rams','Cedar Creek Bobcats','Lakeview Panthers','Southridge Mustangs','Westbrook Wildcats','Oak Hollow Owls','Pine Valley Stallions'];
+const CREW_TOPICS=[
+ [['Big Lou','Welcome back to The Crew Call. I am Big Lou.'],['Marisol','And I am Marisol. Today\'s question: what is the first thing you do when you walk into a venue?'],['Big Lou','Find the power. Before coffee, before the green room. Where is it, how much is there, and what else is on that circuit.'],['Marisol','And find the building contact. The person with the keys can save your whole day.']],
+ [['Marisol','Let\'s talk tape. Gaff or duct?'],['Big Lou','Gaff. Every time. It tears by hand and comes up clean.'],['Marisol','Duct tape on a cable is a crime. You will be scraping that glue off for a week.'],['Big Lou','If you see duct tape in my truck, it came from somebody else\'s truck.']],
+ [['Big Lou','Quick one for the new folks. Over under. Say it with me.'],['Marisol','Over under. Alternate every loop and the cable throws out straight next time.'],['Big Lou','Wrap it around your elbow and the next person gets a slinky full of knots. Do not be that person.']],
+ [['Marisol','Story time. Lou, worst show you ever worked.'],['Big Lou','Outdoor graduation. Clear sky at load in. Forty minutes before doors, the sky opens up.'],['Marisol','Did you have rain sleeves?'],['Big Lou','We had trash bags and gaff tape. Every camera made it. Now I keep rain sleeves in every case, every show, even in August.']],
+ [['Big Lou','Let\'s talk call time. If your call is two o\'clock, what time do you show up?'],['Marisol','One forty five, parked, coffee in hand, ready to push cases.'],['Big Lou','On time is late. Early is on time. That is the whole lesson.']],
+ [['Marisol','Labels. Label both ends of every cable.'],['Big Lou','Mid show, something drops out, and you can find the right line in five seconds instead of five minutes.'],['Marisol','Five minutes is a lifetime when the director is yelling in your ear.']],
+];
+const CREW_CALLS=[
+ ['My podium mic keeps cutting in and out.','Wiggle the connector at both ends. If it crackles, swap the cable and mark the bad one with tape.','And never put a bad cable back in the case. Tag it, bag it, fix it later.'],
+ ['There is a hum in the PA every time we plug in the laptop.','That is usually a ground loop. Run the laptop through a D I box and use the ground lift on the D I.','Never lift the ground on a power cord. The D I switch is there for a reason.'],
+ ['My wedge keeps feeding back on the singer.','Put the wedge behind the mic, in the dead spot of the pattern. Then find the ringing frequency and pull it down a few dB.','Ring out the wedges before the band shows up. Not during the first song.'],
+ ['The LED wall behind the stage flickers on my camera.','Match your shutter to the wall. Try a different shutter speed until the bands go away.','And tell the video wall tech. They may be able to change the refresh rate.'],
+ ['I just got hired as utility. How do I move up?','Learn every position. Watch the camera ops, ask the A1 questions, and take every Academy course you can.','The crew that knows the whole show gets called back first.'],
+ ['Is it okay to run a cable across a hallway?','Only with a cable ramp. Gaff alone is not a crossing. Better yet, go around along the wall.','A trip hazard is how a good show turns into an incident report.'],
+];
+function talkSegment(st){const T=[];const t=W?fmtClock(W.clock).replace(/^0/,''):'';
+ if(st.id==='crew'){if(Math.random()<.45){const c=pick(CREW_CALLS),n=pick(FIRST);T.push(['Marisol',`Let\'s go to the phones. ${n} is calling from the shop. You are on The Crew Call.`],['Caller','Hey, love the show. '+c[0]],['Big Lou',c[1]],['Marisol',c[2]],['Caller','Thanks, y\'all.'])}else T.push(...pick(CREW_TOPICS));
+  if(Math.random()<.35)T.push(['Big Lou','Quick break. '+pick(ADS)]);T.push(['Marisol',pick(['You are listening to The Crew Call, eleven ninety.','Eleven ninety, The Crew Call. Phones are open.','The Crew Call. Real talk for the people behind the show.'])]);return T}
+ if(st.id==='side'){const [a,b]=[...TALK_TEAMS].sort(()=>Math.random()-.5),x=rnd(14,42),y=rnd(3,x-3);const r=Math.random();
+  if(r<.35)T.push(['Coach Dee',`Sideline fourteen forty. Big one Friday night. The ${a} beat the ${b}, ${x} to ${y}.`],['Tank','The ${a} ran the ball down their throats in the second half. Three straight touchdown drives.'.replace('${a}',a)],['Coach Dee','And credit to the broadcast crew. That replay of the goal line stand was perfect.'],['Tank','Camera on the end zone, tight shot, right on time. That is how you cover a game.']);
+  else if(r<.7){const n=pick(FIRST);T.push(['Tank',`Phones are lit up. ${n}, you are on Sideline.`],['Caller',`The ${a} have no business being ranked. Their defense cannot stop anybody.`],['Coach Dee','I hear you, but they have given up ten points in the last three games. That is a defense.'],['Tank','Respectfully, caller, you are wrong. Next.'])}
+  else T.push(['Coach Dee',`Looking ahead to Friday. The ${a} host the ${b}. Kickoff at seven.`],['Tank','My pick is the ${b}. Their quarterback throws a beautiful deep ball.'.replace('${b}',b)],['Coach Dee','I will take the home team. Friday night lights, packed stands, it is a different game at home.']);
+  T.push(['Tank','This is Sideline, fourteen forty. High school sports, all day long.']);return T}
+ const rain=W&&W.raining,night=W&&(W.clock<6*60||W.clock>19*60);
+ const heads=['City council approved new lighting for the stadium parking lots.','The performing arts center announced a fall concert series. Tickets go on sale Monday.','Road crews will be repaving the east side this week. Expect lane closures overnight.','A local food bank says donations are up for the season and volunteers are still needed.','The rental house on the north side is expanding, adding a second loading dock.','The school district says every high school game this season will be streamed live.'].sort(()=>Math.random()-.5).slice(0,3);
+ T.push(['Dana Reyes',`City News seven forty. It is ${t}. Here is what is happening.`]);heads.forEach(h=>T.push(['Dana Reyes',h]));
+ T.push(['Field reporter',pick(['Traffic is moving on the loop. A stalled truck on the west side is off to the shoulder.','Traffic is slow near the stadium as crews load in for tonight\'s game.','No major delays across town right now. Watch for road work on the east side.'])]);
+ T.push(['Dana Reyes',rain?'Weather: rain moving through. Cover your gear and watch the roads.':night?'Weather: clear and cool overnight.':'Weather: clear skies and warm this afternoon.'],['Dana Reyes','That is City News seven forty. Next update in twenty minutes.']);return T}
+
+/* ================= ACADEMY GATES THE CAREER =================
+   Everyone starts as a stagehand (Utility). Each crew role needs its Academy certificates. */
+const ROLE_CERTS={CAM:['kyc-video','hands-camera'],A1:['kyc-audio','hands-podium','hands-drums','hands-speakers'],LD:['kyc-light','hands-lights'],DIR:['kyc-video','flow'],EIC:['kyc-power','wrap','run','hands-xlr'],OWNER:[]};
+function certName(id){const c=COURSES.find(x=>x.id===id);if(c)return c.n;const j=TRAIN_JOBS.find(x=>'hands-'+x.id===id);return j?'Hands-on: '+j.n:id}
+function certsMissing(r){return (ROLE_CERTS[r]||[]).filter(id=>!((G.academy||{})[id]||{}).done)}
+function nextRole(){if(G.mode==='class')return G.role==='UTIL'&&G.goal?{r:G.goal,xp:0}:null;if(G.mode!=='career')return null;const i=LADDER.findIndex(l=>l.r===G.role);return LADDER[i+1]||null}
+function certCheck(){const nx=nextRole();if(!nx||certsMissing(nx.r).length)return;
+ if(G.mode==='class'){G.role=nx.r;const bump={CAM:'CAM',A1:'AUD',DIR:'VID',LD:'LGT'}[nx.r];if(bump)G.stats[bump]+=1;save();hud(true);setTasks();banner(ROLE[nx.r].n.toUpperCase());toast(`Certified. You are on the crew as ${ROLE[nx.r].n} now. Day rate ${money(RATE[nx.r])}.`);return}
+ if(G.totalXp>=nx.xp)toast(`You are cleared for ${ROLE[nx.r].n}. ${esc(G.boss.name.split(' ')[0])} will move you up after your next show.`);
+ else toast(`Certs done for ${ROLE[nx.r].n}. Now put in the hours: ${G.totalXp} of ${nx.xp} XP.`)}
+function academyNext(){if(!G)return '';const nx=nextRole();if(!nx)return '';const need=ROLE_CERTS[nx.r]||[];if(!need.length)return '';const A=G.academy||{};
+ return `<div class="it" style="border-color:var(--accent)"><b>Next role: ${ROLE[nx.r].n}</b><span class="small muted">You are working as ${ROLE[G.role].n}. To move up you need:</span>${need.map(id=>`<span class="small">${(A[id]||{}).done?'✓':'·'} ${esc(certName(id))}</span>`).join('')}${G.mode==='career'?`<span class="small">${G.totalXp>=nx.xp?'✓':'·'} Hours on shows: ${Math.min(G.totalXp,nx.xp)} of ${nx.xp} XP</span>`:''}</div>`}
