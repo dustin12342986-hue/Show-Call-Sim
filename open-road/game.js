@@ -582,13 +582,13 @@ function renderPhone(){
  let s='';
  const back='<button class="back" data-ph="home">‹ Home</button>';
  if(phoneView==='call'&&W.ringing){s=`<div class="call"><div style="font-size:13px;opacity:.7">Incoming call</div><div style="font-size:24px;font-weight:700">${esc(G.boss?G.boss.name:'Office')}</div><div style="font-size:40px">📞</div><button class="primary" data-ph="answer" style="width:80%">Answer</button><button data-ph="decline" style="width:80%">Decline</button></div>`}
- else if(phoneView==='home'){const apps=[['msg','💬','Messages',unread],['contacts','👥','Contacts'],['jobs','📋',G.mode==='owner'?'Bookings':'Call sheet'],['gps','🧭','GPS'],['radio','📻','Radio'],['academy','🎓','Academy'],['me','⭐','Profile']];if(G.mode==='owner')apps.push(['crew','🎧','Crew'],['money','💵','Finances']);apps.push(['settings','⚙️','Settings']);
+ else if(phoneView==='home'){const apps=[['msg','💬','Messages',unread],['contacts','👥','Contacts'],['jobs','📋',G.mode==='owner'?'Bookings':'Call sheet'],['gps','🧭','GPS'],['radio','📻','Radio'],['academy','🎓','Academy'],['me','⭐','Profile']];if(G.mode==='owner')apps.push(['crew','🎧','Crew'],['money','💵','Finances'],['rivals','🏆','Standings']);apps.push(['settings','⚙️','Settings']);
   s=`<div class="apps">${apps.map(([k,ic,n,b])=>`<button class="app" data-ph="${k}"><i>${ic}</i>${b?'<span class="dot"></span>':''}${n}</button>`).join('')}</div>`}
  else if(phoneView==='msg'){W.texts.forEach(t=>t.new=0);s=back+`<h3>Messages</h3>`+(W.texts.length?W.texts.map(t=>`<div class="it"><b>${esc(t.from)} · ${t.t}</b>${esc(t.text)}</div>`).join(''):'<p class="small muted">No messages.</p>')}
  else if(phoneView==='contacts'){const c=[];if(G.boss)c.push(['boss',G.boss.name,'Your EIC']);c.push(['rental','Rental house','Camera rentals']);c.push(['coffee','Coffee shop','Open until 10 PM']);s=back+`<h3>Contacts</h3>`+c.map(([k,n,d])=>`<div class="it"><b>${esc(n)}</b><span class="small muted">${d}</span>${k==='boss'?`<button data-ph="callboss">Call</button>`:`<button data-ph="gps:${k}">Get directions</button>`}</div>`).join('')}
  else if(phoneView==='jobs'){
   if(G.mode==='owner'){if(G.gig){s=back+`<h3>Booked</h3><div class="it"><b>${esc(G.gig.n)}</b>${esc(G.gig.client)} · fee ${money(G.gig.feeAmt)}</div>`}else{if(!W.offers)W.offers=GIGS.filter(g=>g.rep<=G.rep+10).sort(()=>Math.random()-.5).slice(0,3).map(g=>({...g,venue:g.type==='sports'?'stadium':'theater',feeAmt:Math.round(rnd(g.fee[0],g.fee[1])/50)*50}));
-   s=back+`<h3>Bookings</h3>`+W.offers.map((o,i)=>{const crew=crewFor(o),cost=crew.reduce((a,c)=>a+c.rate,0),rent=Math.max(0,o.cams-2)*RENT_CAM,lk=o.rep>G.rep;return `<div class="it" style="${lk?'opacity:.5':''}"><b>${esc(o.n)}</b>${esc(o.client)} · ${o.venue==='stadium'?'stadium':'theater'}<br>Fee ${money(o.feeAmt)} · crew ${money(cost)}${rent?` · rentals ${money(rent)}`:''}<br>${o.cams} cameras · difficulty ${o.diff}${lk?`<br>Needs ${o.rep} reputation`:`<button data-ph="book:${i}">Book it</button>`}</div>`}).join('')}}
+   s=back+`<h3>Bookings</h3>`+W.offers.map((o,i)=>{const crew=crewFor(o),cost=crew.reduce((a,c)=>a+c.rate,0),rent=Math.max(0,o.cams-2)*RENT_CAM,lk=o.rep>G.rep;return `<div class="it" style="${lk?'opacity:.5':''}"><b>${esc(o.n)}</b>${esc(o.client)} · ${o.venue==='stadium'?'stadium':'theater'}<br>Fee ${money(o.feeAmt)} · crew ${money(cost)}${rent?` · rentals ${money(rent)}`:''}<br>${o.cams} cameras · difficulty ${o.diff}${lk?`<br>Needs ${o.rep} reputation`:rivalBidRow(o,i)}</div>`}).join('')+rivalNote()}}
   else s=back+`<h3>Call sheet</h3>`+(G.gig?`<div class="it"><b>${esc(G.gig.n)}</b>${VEN[G.gig.venue].name} · call 2:00 PM · doors 6:30<br>${G.gig.cams} cameras · you are ${ROLE[G.role].n} · ${money(rateNow())}/day</div>`:`<p class="small muted">No call yet today. Call ${esc(bossFirst())} from Contacts.</p>`)}
  else if(phoneView==='radio'){s=radioPhone(back)}
  else if(phoneView==='gps'){s=back+`<h3>GPS</h3>`+GPSLIST.map(([k,n])=>`<div class="it"><b>${n}</b><button data-ph="gps:${k}">${W.gps&&W.gps.k===k?'Navigating':'Set route'}</button></div>`).join('')+(W.gps?`<button data-ph="gpsoff" style="width:100%">Clear route</button>`:'')}
@@ -598,13 +598,14 @@ function renderPhone(){
  else if(phoneView==='money'){s=back+`<h3>Finances</h3><div class="it">Cash <b style="display:inline">${money(G.cash)}</b></div><div class="it"><b>Invoices out</b>${G.ar.length?G.ar.map(a=>`${esc(a.client)}: ${money(a.amt)}, pays week ${a.due}`).join('<br>'):'None'}</div><div class="it">Reputation ${G.rep}</div>`}
  else if(phoneView==='credits'){s=back+creditsHTML()}
  else if(phoneView==='academy'){s=academyPhone(back)}
+ else if(phoneView==='rivals'){s=rivalsPhone(back)}
  else if(phoneView==='settings'){s=back+`<h3>Settings</h3><div class="it"><b>Graphics</b><button data-ph="gfx">${['Low: fastest, no shadows','High: shadows, bloom, color grade','Ultra: adds ambient occlusion'][GFX.q]}</button></div><div class="it"><button data-ph="mute">${muted?'Sound off':'Sound on'}</button></div><div class="it"><button data-ph="titlescreen">Save and go to title</button></div><div class="it"><button data-ph="credits">Credits</button></div>${installEvt?'<div class="it"><button data-ph="install">Install app</button></div>':''}<p class="small muted">Day rates for camera ops and A1s sit inside real posted ranges. Other rates, odds and skill effects are game estimates.</p>`}
  p.innerHTML=top+`<div class="scr">${s}</div>`;
  $('#phoneBtn').classList.toggle('ring',!!W.ringing);
 }
 $('#phone').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(!b)return;const [a,v]=b.dataset.ph.split(':');
  if(radioPhoneClick(a,v))return;
- if(['home','msg','contacts','jobs','gps','me','crew','money','settings','radio','credits','academy'].includes(a)){phoneView=a;renderPhone();return}
+ if(['home','msg','contacts','jobs','gps','me','crew','money','settings','radio','credits','academy','rivals'].includes(a)){phoneView=a;renderPhone();return}
  if(a==='course'){startCourse(v);return}
  if(a==='train'){startTraining(v);return}
  if(a==='trainexit'){togglePhone(false);trainLeave();return}
@@ -613,6 +614,7 @@ $('#phone').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');i
  if(a==='callboss'){togglePhone(false);bossCall();return}
  if(a==='gps'){setGPS(v);renderPhone();return}
  if(a==='gpsoff'){W.gps=null;renderPhone();return}
+ if(a==='bid'){const [i,lvl]=v.split('.');rivalBid(+i,+lvl);return}
  if(a==='book'){const o=W.offers[+v];o.crew=crewFor(o);W.offers=null;togglePhone(false);acceptGig(o);return}
  if(a==='hire'){G.roster.push(W.pool.splice(+v,1)[0]);save();renderPhone();return}
  if(a==='drop'){G.roster.splice(+v,1);save();renderPhone();return}
@@ -796,7 +798,7 @@ function payday(){
  const g=G.gig,stars=W.stars||3,hrs=(W.clock-14*60)/60,ot=Math.max(0,hrs-10);
  xp(stars*20,'Show rating');if(g.packedWell)xp(15,'Packed the truck right');
  let body='';
- if(G.mode==='owner'){const crew=W.crew,base=crew.reduce((a,c)=>a+c.rate,0),otc=Math.round(crew.reduce((a,c)=>a+c.rate/10*1.5*ot,0));G.cash-=base+otc;G.ar.push({amt:g.feeAmt,due:G.week+4,client:g.client});const rd=Math.round((stars-2)*g.diff*1.5+(stars>=3?1:0));G.rep=Math.max(0,G.rep+rd);
+ if(G.mode==='owner'){const crew=W.crew,base=crew.reduce((a,c)=>a+c.rate,0),otc=Math.round(crew.reduce((a,c)=>a+c.rate/10*1.5*ot,0));G.cash-=base+otc;G.ar.push({amt:g.feeAmt,due:G.week+4,client:g.client});const rd=Math.round((stars-2)*g.diff*1.5+(stars>=3?1:0));G.rep=Math.max(0,G.rep+rd);G.sp=(G.sp||0)+g.feeAmt-base-otc-(g.rent||0)*RENT_CAM;G.sStars=(G.sStars||[]).concat([stars]);G.sShows=(G.sShows||0)+1;
   const dc=(W.dayCosts||[]);const rp=TRUCK&&TRUCK.dmg>=1?repairCost(TRUCK.dmg):0;if(rp){G.cash-=rp;dc.push(['Body shop, truck repair',rp])}if(TRUCK)truckRepair();
   body=dc.map(([n,a])=>`<div class="row"><span>${n} (paid)</span><b>${money(-a)}</b></div>`).join('')+(W.wrecks?`<div class="row"><span>At-fault claims today: ${W.wrecks}. Expect higher premiums.</span><b></b></div>`:'')+`<div class="row"><span>Crew day rates (${crew.length})</span><b>${money(-base)}</b></div>${otc?`<div class="row"><span>Overtime (${ot.toFixed(1)} hrs at time and a half)</span><b>${money(-otc)}</b></div>`:''}${g.rent?`<div class="row"><span>Camera rentals (paid at pickup)</span><b>${money(-g.rent*RENT_CAM)}</b></div>`:''}<div class="row"><span>Invoice to ${esc(g.client)}, paid in 4 weeks</span><b>${money(g.feeAmt)}</b></div><div class="row"><span>Show margin</span><b>${money(g.feeAmt-base-otc-g.rent*RENT_CAM)}</b></div><div class="row"><span>Reputation</span><b>${rd>=0?'+':''}${rd}</b></div>`}
  else{const r=rateNow(),otp=Math.round(r/10*1.5*ot);G.money+=r+otp;if(TRUCK)truckRepair();body=(W.wrecks?`<div class="row"><span>Accidents on your record today</span><b>${W.wrecks}</b></div>`:'')+`<div class="row"><span>Day rate, ${ROLE[G.role].n}</span><b>${money(r)}</b></div>${otp?`<div class="row"><span>Overtime (${ot.toFixed(1)} hrs at time and a half)</span><b>${money(otp)}</b></div>`:''}<div class="row"><span>Crew clock</span><b>${hrs.toFixed(1)} hrs</b></div>`}
@@ -810,7 +812,7 @@ function afterPayday(){
  G.gig=null;G.week++;W.cases.forEach(c=>{scene.remove(c.mesh)});W.cases=[];
  const steps=[];while(G.xp>=lvlNeed(G.level)){G.xp-=lvlNeed(G.level);G.level++;G.pts+=2;steps.push('level')}
  const msgs=[];
- if(G.mode==='career'){const i=LADDER.findIndex(l=>l.r===G.role),nx=LADDER[i+1];if(nx&&G.totalXp>=nx.xp){const miss=certsMissing(nx.r);if(miss.length)msgs.push(`${esc(G.boss.name)}: You have the hours for ${ROLE[nx.r].n}. Get certified first in Academy: ${miss.map(certName).join(', ')}.`);else steps.push('promo')}}if(G.mode==='owner'){const due=G.ar.filter(a=>a.due<=G.week);G.ar=G.ar.filter(a=>a.due>G.week);due.forEach(a=>{G.cash+=a.amt;msgs.push(`Payment from ${esc(a.client)}: ${money(a.amt)}`)})}
+ if(G.mode==='career'){const i=LADDER.findIndex(l=>l.r===G.role),nx=LADDER[i+1];if(nx&&G.totalXp>=nx.xp){const miss=certsMissing(nx.r);if(miss.length)msgs.push(`${esc(G.boss.name)}: You have the hours for ${ROLE[nx.r].n}. Get certified first in Academy: ${miss.map(certName).join(', ')}.`);else steps.push('promo')}}if(G.mode==='owner'){rivalsWeek(msgs);const due=G.ar.filter(a=>a.due<=G.week);G.ar=G.ar.filter(a=>a.due>G.week);due.forEach(a=>{G.cash+=a.amt;msgs.push(`Payment from ${esc(a.client)}: ${money(a.amt)}`)})}
  save();fadeTo('Next morning',()=>{newDay(false);msgs.forEach(toast);const run=()=>{const s=steps.shift();if(!s){save();hud(true);return}if(s==='level')levelUp(run);else promotion(run)};run()});
 }
 function fadeTo(text,fn){OV={live:false};$('#overlay').hidden=false;$('#overlay').innerHTML=`<div style="display:flex;height:100%;align-items:center;justify-content:center;font-size:26px;opacity:.85">${text}</div>`;setTimeout(()=>{closeOV();fn()},1100)}
@@ -956,7 +958,7 @@ function renderTitle(){
  <div class="modes">
   <button class="mode ${NEW.mode==='career'?'on':''}" data-t="mode" data-v="career"><h3>Career</h3><div class="small muted">Start as a stagehand. Pass ADV Media Academy courses and put in the hours to move up to Camera Op, A1, Director, Engineer in Charge, then open your own company.</div></button>
   <button class="mode ${NEW.mode==='class'?'on':''}" data-t="mode" data-v="class"><h3>Pick a class</h3><div class="small muted">Choose your specialty and level it up with its own job, skills and gigs.</div></button>
-  <button class="mode ${NEW.mode==='owner'?'on':''}" data-t="mode" data-v="owner"><h3>Company owner</h3><div class="small muted">Book shows and hire crew from your phone. Drive the truck. Pay the bills.</div></button>
+  <button class="mode ${NEW.mode==='owner'?'on':''}" data-t="mode" data-v="owner"><h3>Company owner</h3><div class="small muted">Book shows and hire crew from your phone. Bid against rival production companies for every gig. Win the season.</div></button>
  </div>
  ${NEW.mode==='class'?`<div class="lbl">Your class</div><div class="sw txt">${Object.entries(CLASSES).map(([k,c])=>`<button class="${NEW.cls===k?'on':''}" data-t="cls" data-v="${k}">${c.n}</button>`).join('')}</div><p class="small muted" style="margin-top:-4px">${CLASSES[NEW.cls].d} You start as a stagehand until you pass this class's Academy courses.</p>`:''}
  <div class="creator"><div>
@@ -2966,3 +2968,49 @@ function academyNext(){if(!G)return '';const nx=nextRole();if(!nx)return '';cons
  return `<div class="it" style="border-color:var(--accent)"><b>Next role: ${ROLE[nx.r].n}</b><span class="small muted">You are working as ${ROLE[G.role].n}. To move up you need:</span>${need.map(id=>`<span class="small">${(A[id]||{}).done?'✓':'·'} ${esc(certName(id))}</span>`).join('')}${G.mode==='career'?`<span class="small">${G.totalXp>=nx.xp?'✓':'·'} Hours on shows: ${Math.min(G.totalXp,nx.xp)} of ${nx.xp} XP</span>`:''}</div>`}
 /* live radio: browsers block audio until the player touches the page, so start the stream on the first tap or key press */
 ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(RS.st&&RS.st.kind==='live'&&RS.a&&RS.live==='tap'){RS.a.play().then(()=>{RS.live='on';radioBanner(true)}).catch(()=>{})}},{passive:true}));
+
+/* ================= RIVAL COMPANIES (owner mode) =================
+   Computer-run production companies bid against you for every booking, run their own shows,
+   and race you on a season leaderboard. Each standings row is plain data
+   {id,name,profit,stars,shows,rep}, so a future online league can drop real players into the same table. */
+const RIVAL_DEFS=[
+ {id:'apex',name:'Apex Live Productions',style:'premium',price:1.18,q:.86,blurb:'Top dollar, polished shows'},
+ {id:'budget',name:'Budget Broadcast Co.',style:'cheap',price:.8,q:.55,blurb:'Undercuts everybody'},
+ {id:'lonestar',name:'Lone Star Streaming',style:'balanced',price:1,q:.72,blurb:'Steady and everywhere'},
+ {id:'metro',name:'Metroplex Media Group',style:'aggressive',price:.92,q:.7,blurb:'Hungry and growing fast'}];
+const SEASON_LEN=8;
+function rivalsInit(){if(G.rivals)return;G.rivals=RIVAL_DEFS.map(d=>({id:d.id,rep:d.style==='premium'?30:d.style==='cheap'?5:15,profit:0,stars:[],shows:0,won:0}));G.season={n:1,start:G.week};G.sp=G.sp||0;G.sStars=G.sStars||[];G.sShows=G.sShows||0;G.trophies=G.trophies||[]}
+function rDef(r){return RIVAL_DEFS.find(d=>d.id===r.id)}
+function avg(a){return a.length?a.reduce((x,y)=>x+y,0)/a.length:0}
+function myQuality(){const h=(G.history||[]).slice(-5).map(x=>x.stars);return h.length?avg(h)/5:.6}
+function rivalBids(o){rivalsInit();if(!o.bids)o.bids=G.rivals.filter(r=>r.rep>=o.rep-8).map(r=>{const d=rDef(r);return {id:r.id,amt:Math.round(o.feeAmt*d.price*(.92+Math.random()*.16)/50)*50}}).sort((a,b)=>a.amt-b.amt).slice(0,2);return o.bids}
+function rivalBidRow(o,i){const b=rivalBids(o);const lv=[[.85,'Bid low'],[1,'Bid at list'],[1.15,'Premium bid']];
+ return `<br><span class="small muted">${b.length?'Also bidding: '+b.map(x=>esc(RIVAL_DEFS.find(d=>d.id===x.id).name)).join(', '):'No other bids yet'}</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${lv.map(([f,n],k)=>`<button data-ph="bid:${i}.${k}" style="flex:1;min-width:84px">${n}<br><span class="small">${money(Math.round(o.feeAmt*f/50)*50)}</span></button>`).join('')}</div>`}
+function rivalNote(){return `<p class="small muted">Clients pick on price, reputation and how good your last shows were. Lower bids win more often but pay less.</p>`}
+/* client decision: reputation and quality always count; price counts most on small gigs */
+function clientScore(rep,q,amt,o){const pw=o.diff>=3?.9:1.6;return rep/60+q*1.4-pw*(amt/o.feeAmt-1)*2+Math.random()*.35}
+function rivalBid(i,lvl){const o=W.offers&&W.offers[i];if(!o)return;const f=[.85,1,1.15][lvl],amt=Math.round(o.feeAmt*f/50)*50;
+ const me=clientScore(G.rep,myQuality(),amt,o);let best=null;rivalBids(o).forEach(b=>{const r=G.rivals.find(x=>x.id===b.id),sc=clientScore(r.rep,r.stars.length?avg(r.stars)/5:rDef(r).q,b.amt,o);if(!best||sc>best.sc)best={sc,b,r}});
+ if(!best||me>=best.sc){o.feeAmt=amt;o.crew=crewFor(o);W.offers=null;togglePhone(false);toast(`${esc(o.client)} picked you at ${money(amt)}.`);acceptGig(o);return}
+ const r=best.r,d=rDef(r);rivalRun(r,o,best.b.amt);W.offers.splice(i,1);if(!W.offers.length)W.offers=null;
+ addText(o.client,`We went with ${d.name} at ${money(best.b.amt)}. Thanks for bidding.`);toast(`Lost to ${esc(d.name)} at ${money(best.b.amt)}.`);beep(220,.2);save();renderPhone()}
+/* a rival works a show offscreen */
+function rivalRun(r,o,amt){const d=rDef(r),st=clamp(Math.round(d.q*5+(Math.random()-.5)*1.6),1,5),cost=Math.round(amt*(d.style==='cheap'?.62:d.style==='premium'?.55:.6));
+ r.stars.push(st);r.shows++;r.won++;r.profit+=amt-cost;r.rep=Math.max(0,r.rep+Math.round((st-2)*(o.diff||1)*1.2));return st}
+function rivalsWeek(msgs){rivalsInit();
+ G.rivals.forEach(r=>{const d=rDef(r);const n=Math.random()<.75?1:2;for(let k=0;k<n;k++){const pool=GIGS.filter(g=>g.rep<=r.rep+5);const g=pick(pool),fee=Math.round(rnd(g.fee[0],g.fee[1])/50)*50;const st=rivalRun(r,{...g},Math.round(fee*d.price/50)*50);
+  if(Math.random()<.35)msgs.push(st>=5?`Word around town: ${esc(d.name)} crushed the ${esc(g.n)}.`:st<=2?`Word around town: ${esc(d.name)} had a rough ${esc(g.n)}. Their client is shopping around.`:`${esc(d.name)} worked a ${esc(g.n)} this week.`)}});
+ if(G.week-G.season.start>=SEASON_LEN)seasonEnd(msgs)}
+function standings(){rivalsInit();const rows=G.rivals.map(r=>({id:r.id,name:rDef(r).name,profit:r.profit,stars:avg(r.stars),shows:r.shows,rep:r.rep,me:false}));
+ rows.push({id:'me',name:G.company,profit:G.sp||0,stars:avg(G.sStars||[]),shows:G.sShows||0,rep:G.rep,me:true});return rows.sort((a,b)=>b.profit-a.profit)}
+function seasonEnd(msgs){const rows=standings(),top=rows[0],best=[...rows].filter(r=>r.shows).sort((a,b)=>b.stars-a.stars)[0];
+ const won=[];if(top.me){won.push('Company of the Year');G.rep+=8;G.cash+=5000}if(best&&best.me){won.push('Best Productions');G.rep+=5}
+ G.trophies.push({season:G.season.n,place:rows.findIndex(r=>r.me)+1,won});
+ msgs.push(`Season ${G.season.n} is over. You finished #${rows.findIndex(r=>r.me)+1} of ${rows.length}.${won.length?' You won: '+won.join(' and ')+'.':` ${esc(top.name)} took Company of the Year.`}`);
+ G.season={n:G.season.n+1,start:G.week};G.sp=0;G.sStars=[];G.sShows=0;G.rivals.forEach(r=>{r.profit=0;r.stars=[];r.shows=0})}
+function rivalsPhone(back){if(G.mode!=='owner')return back+'<h3>Standings</h3><p class="small muted">Open your own company to compete in the league.</p>';
+ const rows=standings(),wk=G.week-G.season.start+1;
+ return back+`<h3>Season ${G.season.n} · week ${Math.min(wk,SEASON_LEN)} of ${SEASON_LEN}</h3><p class="small muted">Ranked by profit this season. The top company wins Company of the Year (+$5,000, +8 reputation). Best average rating wins Best Productions.</p>`+
+  rows.map((r,i)=>`<div class="it" style="${r.me?'border-color:var(--accent)':''}"><b>#${i+1} ${esc(r.name)}${r.me?' (you)':''}</b><span class="small muted">${r.me?'Your company':esc(RIVAL_DEFS.find(d=>d.id===r.id).blurb)}</span><span class="small">Profit ${money(r.profit)} · ${r.shows} show${r.shows===1?'':'s'} · ${r.shows?r.stars.toFixed(1)+' ★':'no shows yet'} · rep ${r.rep}</span></div>`).join('')+
+  ((G.trophies||[]).length?`<h3>Trophy case</h3>`+G.trophies.map(t=>`<div class="it"><b>Season ${t.season}: #${t.place}</b><span class="small muted">${t.won.length?t.won.join(', '):'No trophies'}</span></div>`).join(''):'')+
+  `<p class="small muted">Rivals are computer run for now. The league is built so real players can join later.</p>`}
