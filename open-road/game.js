@@ -526,7 +526,8 @@ function setTasks(){
  if(ph==='loadin'){const placed=W.cases.filter(c=>c.state==='placed').length;T.push({t:`Unload the truck (${placed}/${W.cases.length})`,done:placed===W.cases.length,st:W.p.carry?W.p.carry.dest:(W.load.length?'ramp':null),hint:'Take a case off the back, roll it to its spot'})}
  if(ph==='setup'){myTasks().forEach(t=>T.push({...t,done:!!W.done[t.id]}));T.push({t:'Comms check: talk to the crew',done:!!W.done.comms});if(T.every(t=>t.done))T.push({t:'Tell '+bossFirst()+' you are set',npc:'boss'})}
  if(ph==='show'){const j=ROLE[G.role].job;if(j)T.push({t:'Run your position: '+STLABEL[ROLE[G.role].st],st:ROLE[G.role].st,done:W.inJob});T.push({t:'Fix problems or radio crew (R)'});W.problems.filter(p=>!p.solved).forEach(p=>T.push({t:p.def.t+' at '+STLABEL[p.st],st:p.st}))}
- if(ph==='strike'){const left=W.cases.filter(c=>c.state!=='truck').length;T.push({t:`Strike and load the truck (${W.cases.length-left}/${W.cases.length})`,done:!left,st:W.p.carry?'ramp':null})}
+ if(ph==='strike'){const left=W.cases.filter(c=>c.state!=='truck').length;T.push({t:`Strike and load the truck (${W.cases.length-left}/${W.cases.length})`,done:!left,st:W.p.carry?'ramp':null});if(typeof myStrike==='function')myStrike().forEach(t=>T.push({...t,done:!!W.done[t.id]}))}
+ if(['loadin','setup','strike'].includes(ph)&&typeof gateTasks==='function')gateTasks(T);
  if(ph==='return')T.push({t:'Drive back to the shop and park at the dock',zone:VEN.shop.dock});
  if(ph==='train')trainTasks(T);
  W.tasks=T;renderTasks();
@@ -593,7 +594,7 @@ function renderPhone(){
   else s=back+`<h3>Call sheet</h3>`+(G.gig?`<div class="it"><b>${esc(G.gig.n)}</b>${VEN[G.gig.venue].name} · call 2:00 PM · doors 6:30<br>${G.gig.cams} cameras · you are ${ROLE[G.role].n} · ${money(rateNow())}/day</div>`:`<p class="small muted">No call yet today. Call ${esc(bossFirst())} from Contacts.</p>`)}
  else if(phoneView==='radio'){s=radioPhone(back)}
  else if(phoneView==='gps'){s=back+`<h3>GPS</h3>`+GPSLIST.map(([k,n])=>`<div class="it"><b>${n}</b><button data-ph="gps:${k}">${W.gps&&W.gps.k===k?'Navigating':'Set route'}</button></div>`).join('')+(W.gps?`<button data-ph="gpsoff" style="width:100%">Clear route</button>`:'')}
- else if(phoneView==='me'){const nx=G.mode==='career'?LADDER[LADDER.findIndex(l=>l.r===G.role)+1]:null;s=back+`<h3>${esc(G.name)}</h3><div class="it">${ROLE[G.role].n} · level ${G.level}<br>${G.xp}/${lvlNeed(G.level)} XP${nx?`<br>Next promotion: ${ROLE[nx.r].n} at ${nx.xp} total XP (you have ${G.totalXp})`:''}</div><div class="it">${Object.keys(STATN).map(k=>`${STATN[k]} <b style="display:inline;color:#d9a04a">${G.stats[k]}</b>`).join(' · ')}</div><div class="it"><b>Kit</b>${Object.entries(ITEMS).map(([k,v])=>`${v.n}: ${G.inv[k]||0}`).join('<br>')}</div><div class="it"><b>Recent shows</b>${G.history.slice(-5).reverse().map(h=>`${esc(h.n)} ${'★'.repeat(h.stars)}`).join('<br>')||'None yet'}</div>`}
+ else if(phoneView==='me'){const nx=G.mode==='career'?ladderNext():null;s=back+`<h3>${esc(G.name)}</h3><div class="it">${ROLE[G.role].n} · level ${G.level}<br>${G.xp}/${lvlNeed(G.level)} XP${nx?`<br>Next promotion: ${ROLE[nx.r].n} at ${nx.xp} total XP (you have ${G.totalXp})`:''}</div><div class="it">${Object.keys(STATN).map(k=>`${STATN[k]} <b style="display:inline;color:#d9a04a">${G.stats[k]}</b>`).join(' · ')}</div><div class="it"><b>Kit</b>${Object.entries(ITEMS).map(([k,v])=>`${v.n}: ${G.inv[k]||0}`).join('<br>')}</div><div class="it"><b>Recent shows</b>${G.history.slice(-5).reverse().map(h=>`${esc(h.n)} ${'★'.repeat(h.stars)}`).join('<br>')||'None yet'}</div>`}
  else if(phoneView==='crew'){if(!W.pool)W.pool=[0,1,2].map(()=>newCrewNPC(pick(['CAM','CAM','A1','UTIL','DIR','LD']),rnd(3,6)));const card=(c,a,i)=>`<div class="it"><b>${esc(c.name)} · ${ROLE[c.role].n}</b>${Object.keys(STATN).map(k=>k+' '+c.sk[k]).join(' · ')}<br>Day rate ${money(c.rate)}<button data-ph="${a}:${i}">${a==='hire'?'Add to call list':'Remove'}</button></div>`;
   s=back+`<h3>Crew board</h3><p class="small muted">Roles you have nobody for get a freelancer at 25% more.</p>${W.pool.map((c,i)=>card(c,'hire',i)).join('')}<h3>Your call list</h3>${G.roster.map((c,i)=>card(c,'drop',i)).join('')}`}
  else if(phoneView==='money'){s=back+`<h3>Finances</h3><div class="it">Cash <b style="display:inline">${money(G.cash)}</b></div><div class="it"><b>Invoices out</b>${G.ar.length?G.ar.map(a=>`${esc(a.client)}: ${money(a.amt)}, pays week ${a.due}`).join('<br>'):'None'}</div><div class="it">Reputation ${G.rep}</div>`}
@@ -615,6 +616,7 @@ $('#phone').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');i
  if(a==='callboss'){togglePhone(false);bossCall();return}
  if(a==='gps'){setGPS(v);renderPhone();return}
  if(a==='gpsoff'){W.gps=null;renderPhone();return}
+ if(a==='track'){const [t,r]=v.split('.');G.track=G.track||{};G.track[+t]=r;save();renderPhone();return}
  if(a==='bid'){const [i,lvl]=v.split('.');rivalBid(+i,+lvl);return}
  if(a==='book'){const o=W.offers[+v];o.crew=crewFor(o);W.offers=null;togglePhone(false);acceptGig(o);return}
  if(a==='hire'){G.roster.push(W.pool.splice(+v,1)[0]);save();renderPhone();return}
@@ -711,6 +713,7 @@ function action(){
  const st=nearStation(),npc=nearNPC();
  const prob=st&&W.problems.find(q=>!q.solved&&q.st===st&&!q.radioed);
  if(prob)return {l:'Fix: '+prob.def.t,fn:()=>encounter(prob)};
+ if(typeof gateAction==='function'&&['loadin','setup','strike'].includes(ph)){const ga=gateAction(st);if(ga)return ga}
  if(dist2(truckDoor(),p.x,p.z)<3.2&&['free','prep','drive','return'].includes(ph))return {l:'Get in the truck',fn:enterTruck};
  if(st==='coffee')return {l:'Grab a coffee',fn:()=>{if(W.clock>22*60){toast('The coffee shop is closed.');return}p.energy=Math.min(100,p.energy+40);toast('Large coffee. Energy up.');beep(660,.15)}};
  if(st==='rental'&&g&&g.rent&&!W.rented&&ph==='drive')return {l:`Pick up ${g.rent} rental camera${g.rent>1?'s':''}`,fn:pickupRental};
@@ -728,13 +731,15 @@ function action(){
   const tk=myTasks().find(t=>!W.done[t.id]&&t.st===st);
   if(st==='ramp'&&!p.cable&&myTasks().some(t=>t.kind==='cable'&&!W.done[t.id]))return {l:'Grab a cable reel',fn:()=>{p.cable={pts:[[p.x,p.z]]};toast('Walk the cable to the camera. Keep it out of walkways.')}};
   if(tk&&tk.kind==='cable'&&p.cable)return {l:'Connect cable to '+STLABEL[st],fn:()=>{W.cables.push({pts:p.cable.pts.concat([stPos(st)]),cam:tk.cam});p.cable=null;drawCables();drawLiveCable();doneTask(tk.id,10,'Cable runs')}};
-  if(tk&&tk.kind==='mg')return {l:tk.t,fn:()=>mgTiming(tk.mg,tk.stat,res=>{doneTask(tk.id,res==='ok'?15:6,'Setup');toast(res==='ok'?tk.mg+': nailed it.':tk.mg+': good enough.')})};
+  if(tk&&tk.kind==='gate')return {l:tk.t,fn:()=>gateAsk({...GATES[tk.g],id:tk.id},ok=>doneTask(tk.id,ok?14:4,'Setup'))};
+  if(tk&&tk.kind==='mg')return {l:tk.t,fn:()=>mgTiming(tk.mg,tk.stat,res=>{W.res&&(W.res[tk.id]=res==='ok'?'ok':'meh');doneTask(tk.id,res==='ok'?15:6,'Setup');toast(res==='ok'?tk.mg+': nailed it.':tk.mg+': good enough.')})};
   if(tk&&tk.kind==='sign')return {l:'Sign off '+STLABEL[st],fn:()=>{doneTask(tk.id,6,'Walkthrough');toast(STLABEL[st]+' looks good.')}};
   if(npc&&npc.boss&&setupReady())return {l:'Tell '+npc.name.split(' ')[0]+' you are set',fn:()=>say([{who:npc.name,text:'Nice work. Grab a coffee at craft services. Doors at 6:30.',ch:[{t:'Skip ahead to doors',fn:()=>{W.clock=18*60+30;doorsOpen()}},{t:'Keep looking around'}]}])};
   if(npc&&!npc.client&&!W.done['c_'+npc.name])return {l:'Comms check with '+npc.name.split(' ')[0],fn:()=>{W.done['c_'+npc.name]=1;say([{who:npc.name,text:pick(['Loud and clear.','Got you five by five.','Hearing you fine.','Copy. Good on comms.'])}]);if(W.npcs.filter(n=>!n.client&&!n.gone).every(n=>W.done['c_'+n.name]))doneTask('comms',8,'Comms check')}};
  }
  if(ph==='show'){const j=ROLE[G.role];if(j.job&&st===j.st)return {l:'Take your position',fn:startJob}}
  if(ph==='strike'){
+  const sk=typeof myStrike==='function'&&myStrike().find(t=>!W.done[t.id]&&t.st===st);if(sk)return {l:sk.t,fn:()=>{doneTask(sk.id,6,'Strike protocol');toast(sk.t+': done.')}};
   const c=W.cases.find(c=>c.state==='placed'&&!c.claim&&Math.hypot(c.x-p.x,c.z-p.z)<2.2);
   if(c&&!p.carry)return {l:'Pack up '+c.n,fn:()=>{p.carry=c;c.state='carried';c.claim=p;if(c.k==='cam'){W.cables=W.cables.filter(x=>x.cam!==+c.dest.slice(3));drawCables()}setTasks()}};
   if(st==='ramp'&&p.carry)return {l:'Load '+p.carry.n,fn:()=>{p.carry.state='truck';p.carry.mesh.visible=false;W.load.push(p.carry);p.carry=null;xp(4,'Strike');checkStrike()}};
@@ -766,7 +771,7 @@ function startLoadin(){
  const crew=G.mode==='owner'?G.gig.crew.map(c=>({...c})):careerCrew(g);W.crew=crew;
  const [rx,rz]=truckRear();crew.forEach((c,i)=>{const n=addNPC(c,rx+rnd(-5,5),rz+rnd(-3,3),c.boss?{boss:1}:{});n.yaw=rnd(0,6)});
  const cp=v.st.client;addNPC({name:g.type==='sports'?'Coach Hill':'Dana',role:'client',look:{skin:pick(SKINS),hair:pick(HAIRS),style:rnd(0,3),shirt:g.type==='sports'?'#5b7fa8':'#3d4a63'},sk:{}},cp[0],cp[1],{client:1,fixed:1});
- W.load.forEach(c=>c.state='truck');
+ W.load.forEach(c=>c.state='truck');W.done={};sopShowInit();
  banner('LOAD-IN');setTasks();roar&&beep(520,.2);
 }
 function careerCrew(g){const need=[];if(G.role!=='EIC')need.push('EIC');need.push('UTIL','A1','DIR');for(let i=0;i<g.cams;i++)need.push('CAM');if(g.venue==='theater')need.push('LD');const mine=need.indexOf(G.role);if(mine>=0)need.splice(mine,1);
@@ -785,7 +790,7 @@ function doorsOpen(){
  W.npcs.forEach(n=>{if(!n.posted&&!n.fixed&&!n.client){n.posted=true;const s=npcPost(n);if(s){n.task={k:'post'};npcGo(n,s)}}});
  (G.gig.venue==='stadium'?CROWD_ST:CROWD_TH).visible=true;
  if(G.gig.venue==='stadium'){FIELD.forEach(f=>f.m.g.visible=true);BALL.visible=true;W.score=[0,0];W.ball={x:384,z:384,tx:384,tz:384}}else{pplSetChar(PERFORMER,/Concert/.test(G.gig.n)?'medea':G.gig.type==='corp'?'ch33':'ch21');PERFORMER.g.visible=true}
- if(ROLE[G.role].job)toast('Get to your position: '+STLABEL[ROLE[G.role].st]+'.');setTasks();
+ if(ROLE[G.role].job)toast('Get to your position: '+STLABEL[ROLE[G.role].st]+'.');sopDoors();setTasks();
 }
 function spawnProblem(s){const def=s.def;let st=def.at;if(st==='cam')st='cam'+rnd(0,G.gig.cams-1);const p={def,st,solved:false};W.problems.push(p);if(def.id==='rain'){W.raining=true;RAIN.visible=true}toast(`<b>${def.t}</b> at ${STLABEL[st]}. Go fix it, or radio crew (R).`);beep(880,.12);setTimeout(()=>beep(880,.12),180);setTasks()}
 function moment(){const g=G.gig,name=pick(MOMENTS[g.type]||MOMENTS.event);W.jump=2.5;W.moments++;roar();const j=ROLE[G.role].job;
@@ -813,13 +818,13 @@ function afterPayday(){
  G.gig=null;G.week++;W.cases.forEach(c=>{scene.remove(c.mesh)});W.cases=[];
  const steps=[];while(G.xp>=lvlNeed(G.level)){G.xp-=lvlNeed(G.level);G.level++;G.pts+=2;steps.push('level')}
  const msgs=[];
- if(G.mode==='career'){const i=LADDER.findIndex(l=>l.r===G.role),nx=LADDER[i+1];if(nx&&G.totalXp>=nx.xp){const miss=certsMissing(nx.r);if(miss.length)msgs.push(`${esc(G.boss.name)}: You have the hours for ${ROLE[nx.r].n}. Get certified first in Academy: ${miss.map(certName).join(', ')}.`);else steps.push('promo')}}if(G.mode==='owner'){rivalsWeek(msgs);const due=G.ar.filter(a=>a.due<=G.week);G.ar=G.ar.filter(a=>a.due>G.week);due.forEach(a=>{G.cash+=a.amt;msgs.push(`Payment from ${esc(a.client)}: ${money(a.amt)}`)})}
+ if(G.mode==='career'){const nx=ladderNext();if(nx&&G.totalXp>=nx.xp){const miss=certsMissing(nx.r);if(miss.length)msgs.push(`${esc(G.boss.name)}: You have the hours for ${ROLE[nx.r].n}. Get certified first in Academy: ${miss.map(certName).join(', ')}.`);else steps.push('promo')}}if(G.mode==='owner'){rivalsWeek(msgs);const due=G.ar.filter(a=>a.due<=G.week);G.ar=G.ar.filter(a=>a.due>G.week);due.forEach(a=>{G.cash+=a.amt;msgs.push(`Payment from ${esc(a.client)}: ${money(a.amt)}`)})}
  save();fadeTo('Next morning',()=>{newDay(false);msgs.forEach(toast);const run=()=>{const s=steps.shift();if(!s){save();hud(true);return}if(s==='level')levelUp(run);else promotion(run)};run()});
 }
 function fadeTo(text,fn){OV={live:false};$('#overlay').hidden=false;$('#overlay').innerHTML=`<div style="display:flex;height:100%;align-items:center;justify-content:center;font-size:26px;opacity:.85">${text}</div>`;setTimeout(()=>{closeOV();fn()},1100)}
 function levelUp(next){OV={live:false};$('#overlay').hidden=false;const draw=()=>{$('#overlay').innerHTML=`<h2>Level ${G.level}</h2><p>You have <b>${G.pts}</b> skill point${G.pts===1?'':'s'} to spend.</p>${Object.keys(STATN).map(k=>`<div class="statrow"><b>${STATN[k]}</b><span class="small" style="opacity:.7">${STATD[k]}</span><span class="pips">${G.stats[k]}</span><button data-s="${k}" ${G.pts&&G.stats[k]<10?'':'disabled'}>+</button></div>`).join('')}<button class="primary" style="width:100%;margin-top:12px" id="lvok" ${G.pts?'disabled':''}>Done</button>`;
  $('#overlay').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{G.stats[b.dataset.s]++;G.pts--;draw()});$('#lvok').onclick=()=>{closeOV();save();next()}};draw()}
-function promotion(next){const i=LADDER.findIndex(l=>l.r===G.role),nx=LADDER[i+1].r,boss=G.boss.name;
+function promotion(next){const nx=ladderNext().r,boss=G.boss.name;
  const lines=nx==='OWNER'?[{who:boss,text:'You have run more shows than half the people I know. Time you opened your own shop.'},{who:boss,text:'I will send you my overflow work. Put your own name on that truck.'}]:[{who:boss,text:'I have watched your last few shows. You are ready.'},{who:boss,text:`Starting today you are on as ${ROLE[nx].n}. Day rate goes to ${money(RATE[nx])}.`}];
  say(lines,()=>{G.role=nx;const bump={CAM:'CAM',A1:'AUD',DIR:'VID',EIC:'TEC',A2:'AUD',V1:'CAM',GFX:'VID',REPLAY:'VID',SM:'PPL',PROD:'PPL',CALLER:'PPL',GAV:'TEC',UTIL:'TEC'}[nx];if(bump)G.stats[bump]+=2;
   if(nx==='OWNER'){G.mode='owner';G.company=G.name.split(' ')[0]+' Productions';G.cash=Math.max(3000,Math.round(G.money*.5));G.rep=10;G.ar=[];G.roster=[newCrewNPC('CAM',4),newCrewNPC('CAM',3),newCrewNPC('A1',4),newCrewNPC('UTIL',3),newCrewNPC('DIR',4)];setTruckName(G.company);toast(`You opened ${esc(G.company)}. Half your savings went in as starting cash.`)}
@@ -900,7 +905,7 @@ function second(){
  $('#phoneBtn').classList.toggle('ring',!!W.ringing);if(W.ringing&&W.secs%2===0)beep(880,.2,.05);
  if((W.phase==='setup'||W.phase==='loadin')&&W.clock>=18*60+30)doorsOpen();
  if(W.phase==='show'){
-  W.showT++;const j=ROLE[G.role].job;let target=74;if(j)target=W.inJob?52+W.jobPerf*48:66;W.q+=(target-W.q)*.06;W.problems.filter(p=>!p.solved).forEach(p=>W.q-=p.def.sev);W.q=clamp(W.q,0,100);
+  W.showT++;sopTick();const j=ROLE[G.role].job;let target=74;if(j)target=W.inJob?52+W.jobPerf*48:66;W.q+=(target-W.q)*.06;W.problems.filter(p=>!p.solved).forEach(p=>W.q-=p.def.sev);W.q=clamp(W.q,0,100);
   if(W.sched.length&&W.showT>=W.sched[0].t)spawnProblem(W.sched.shift());
   if(W.momentAt&&W.showT>=W.momentAt){moment();W.momentAt=W.showT+rnd(22,36)}
   if(W.showT>=W.showLen)endShow();
@@ -2278,7 +2283,7 @@ function startJob(){
   OV={live:true,exit,update(dt){const sk=stat('AUD');
    if(just('left'))st.sel=(st.sel+3)%4;if(just('right'))st.sel=(st.sel+1)%4;
    st.ch[st.sel].v+=((K.up?1:0)-(K.down?1:0))*.008*dt/16;
-   st.ch.forEach(ch=>{ch.v+=(Math.random()-.5)*.012*(1.4-sk*.08)*(1+G.gig.diff*.2);if(W.jump>0&&ch.n==='Crowd')ch.v+=.004;ch.v=clamp(ch.v,0,1)});
+   st.ch.forEach(ch=>{ch.v+=(Math.random()-.5)*.012*(1.4-sk*.08)*(1+G.gig.diff*.2)*(W.chainNoise||1);if(W.jump>0&&ch.n==='Crowd')ch.v+=.004;ch.v=clamp(ch.v,0,1)});
    const ok=st.ch.filter(ch=>ch.v>.55&&ch.v<.8).length/4;st.perf+=(ok-st.perf)*.03;W.jobPerf=st.perf;
    c.fillStyle='#16171b';c.fillRect(0,0,320,180);
    st.ch.forEach((ch,i)=>{const x=30+i*72;c.fillStyle=i===st.sel?'#2f3038':'#202126';c.fillRect(x-10,10,56,160);c.fillStyle='rgba(130,173,139,.25)';c.fillRect(x+6,150-.8*130,10,.25*130);
@@ -2625,6 +2630,8 @@ function academyPhone(back){
   `<div class="it" style="opacity:.55"><b>${KYC_NEXT.ic} Level 2 · ${esc(KYC_NEXT.n)}</b><span class="small muted">${esc(KYC_NEXT.blurb)}</span></div>`+
   `<h3 style="margin-top:10px">Hands-on · Training stage</h3><p class="small muted">Walk the stage at the performing arts center and do the work for real. Every mistake costs 10%. Pass with 70%.</p>`+(W&&W.phase==='train'?`<div class="it"><button data-ph="trainexit">Leave the training stage</button></div>`:'')+TRAIN_JOBS.map(j=>{const r=A['hands-'+j.id]||{};return `<div class="it"><b>${j.ic} ${esc(j.n)}${r.done?' · ✓':''}</b><span class="small muted">${esc(j.blurb)}</span>${r.best!=null?`<span class="small muted">Best ${Math.round(r.best*100)}%</span>`:''}<button data-ph="train:${j.id}">${r.done?'Run it again':'Start'}</button></div>`}).join('')+
   `<h3 style="margin-top:10px">Level 2 · Station SOPs</h3><p class="small muted">From the ADV Media Live Production Roles and Station Breakdown SOP v5.0 · ${SOP_COURSES.filter(isDone).length} of ${SOP_COURSES.length} done</p>`+SOP_COURSES.map(row).join('')+
+  `<h3 style="margin-top:10px">Level 2 · Theater and corporate seats</h3><p class="small muted">Load-in, show and strike for every seat · ${SEAT_COURSES.filter(isDone).length} of ${SEAT_COURSES.length} done</p>`+SEAT_COURSES.map(row).join('')+
+  `<h3 style="margin-top:10px">Safety and handoffs</h3>`+SAFETY_COURSES.map(row).join('')+
   `<h3 style="margin-top:10px">Crew skills</h3><p class="small muted">${cr} of ${CREW_COURSES.length} done</p>`+CREW_COURSES.map(row).join('')+
   `<p class="small muted" style="margin-top:10px">Know Your Connections © Aracely Valencia | ADV Media Limited Company. All rights reserved.</p>`;
 }
@@ -2962,13 +2969,13 @@ function talkSegment(st){const T=[];const t=W?fmtClock(W.clock).replace(/^0/,'')
 const ROLE_CERTS={CAM:['kyc-video','hands-camera'],A1:['kyc-audio','hands-podium','hands-drums','hands-speakers'],LD:['kyc-light','hands-lights'],DIR:['kyc-video','flow'],EIC:['kyc-power','wrap','run','hands-xlr'],OWNER:[]};
 function certName(id){const c=COURSES.find(x=>x.id===id);if(c)return c.n;const j=TRAIN_JOBS.find(x=>'hands-'+x.id===id);return j?'Hands-on: '+j.n:id}
 function certsMissing(r){return (ROLE_CERTS[r]||[]).filter(id=>!((G.academy||{})[id]||{}).done)}
-function nextRole(){if(G.mode==='class')return G.role==='UTIL'&&G.goal?{r:G.goal,xp:0}:null;if(G.mode!=='career')return null;const i=LADDER.findIndex(l=>l.r===G.role);return LADDER[i+1]||null}
+function nextRole(){if(G.mode==='class')return G.role==='UTIL'&&G.goal?{r:G.goal,xp:0}:null;if(G.mode!=='career')return null;return ladderNext()}
 function certCheck(){const nx=nextRole();if(!nx||certsMissing(nx.r).length)return;
  if(G.mode==='class'){G.role=nx.r;const bump={CAM:'CAM',A1:'AUD',DIR:'VID',LD:'LGT'}[nx.r];if(bump)G.stats[bump]+=1;save();hud(true);setTasks();banner(ROLE[nx.r].n.toUpperCase());toast(`Certified. You are on the crew as ${ROLE[nx.r].n} now. Day rate ${money(RATE[nx.r])}.`);return}
  if(G.totalXp>=nx.xp)toast(`You are cleared for ${ROLE[nx.r].n}. ${esc(G.boss.name.split(' ')[0])} will move you up after your next show.`);
  else toast(`Certs done for ${ROLE[nx.r].n}. Now put in the hours: ${G.totalXp} of ${nx.xp} XP.`)}
 function academyNext(){if(!G)return '';const nx=nextRole();if(!nx)return '';const need=ROLE_CERTS[nx.r]||[];if(!need.length)return '';const A=G.academy||{};
- return `<div class="it" style="border-color:var(--accent)"><b>Next role: ${ROLE[nx.r].n}</b><span class="small muted">You are working as ${ROLE[G.role].n}. To move up you need:</span>${need.map(id=>`<span class="small">${(A[id]||{}).done?'✓':'·'} ${esc(certName(id))}</span>`).join('')}${G.mode==='career'?`<span class="small">${G.totalXp>=nx.xp?'✓':'·'} Hours on shows: ${Math.min(G.totalXp,nx.xp)} of ${nx.xp} XP</span>`:''}</div>`}
+ return `<div class="it" style="border-color:var(--accent)"><b>Next role: ${ROLE[nx.r].n}</b>${nx.opts&&nx.opts.length>1?`<span class="small muted">Pick your path:</span><div style="display:flex;gap:6px;flex-wrap:wrap">${nx.opts.map(r=>`<button data-ph="track:${nx.tier}.${r}" style="${r===nx.r?'border-color:var(--accent)':''}">${esc(ROLE[r].n)}</button>`).join('')}</div>`:''}<span class="small muted">You are working as ${ROLE[G.role].n}. To move up you need:</span>${need.map(id=>`<span class="small">${(A[id]||{}).done?'✓':'·'} ${esc(certName(id))}</span>`).join('')}${G.mode==='career'?`<span class="small">${G.totalXp>=nx.xp?'✓':'·'} Hours on shows: ${Math.min(G.totalXp,nx.xp)} of ${nx.xp} XP</span>`:''}</div>`}
 /* live radio: browsers block audio until the player touches the page, so start the stream on the first tap or key press */
 ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(RS.st&&RS.st.kind==='live'&&RS.a&&RS.live==='tap'){RS.a.play().then(()=>{RS.live='on';radioBanner(true)}).catch(()=>{})}},{passive:true}));
 
@@ -3206,7 +3213,7 @@ const SOPJOB={
    c.fillStyle='#ecebe7';c.font='12px system-ui';c.fillText(st.msg,10,165);c.fillStyle='#9b978f';c.font='10px system-ui';c.fillText(`Reads ${st.done} of ${sp.length}`,250,66);
    label();$('#mgm').innerHTML+=' · A, Space or tap: fire the next read, only during a break'}};
   $('#mgc').onpointerdown=()=>fire()},
- cues(head,common,exit,label,deck){const c=openMG(head(deck?'Stage Manager · cue the deck':'Show Caller · call every cue on time'));common();const dept=deck?['DECK','TALENT','FLY','RESET']:['LX','SND','VID','GFX','DECK'];
+ cues(head,common,exit,label,deck,dl){const c=openMG(head(deck?'Stage Manager · cue the deck':'Show Caller · call every cue on time'));common();const dept=dl||(deck?['DECK','TALENT','FLY','RESET']:['LX','SND','VID','GFX','DECK']);
   const st={perf:.55,cue:null,next:1500,n:0,msg:'Stand by.',hits:0,tries:0};
   const go=()=>{const q=st.cue;if(!q||q.ph!=='go'){st.msg='Not yet. Wait for the go point.';st.perf+=(.3-st.perf)*.1;beep(260,.1);return}const err=Math.abs(q.p-.8);st.tries++;if(err<.06){st.hits++;st.perf+=(1-st.perf)*.35;st.msg=q.name+'... GO. Right on it.';beep(990,.08)}else{st.perf+=(.4-st.perf)*.35;st.msg=q.p<.8?'Early. The cue fired before the moment.':'Late. Everyone felt that one.';beep(440,.1)}st.cue=null;st.next=rnd(1500,3000)};
   OV={live:true,exit,key:k=>{if(k===' ')go()},update(dt){if(just('a'))go();
@@ -3229,3 +3236,169 @@ const SOP_TASKS={
  SM:[{id:'deckwalk',t:'Walk the deck and set spike marks',st:'stage',kind:'sign'}],
  PROD:[{id:'ros',t:'Review run of show with the director',st:'ctrl',kind:'mg',mg:'Run of show',stat:'PPL'}],
  CALLER:[{id:'cuelist',t:'Cue to cue with every department',st:'ctrl',kind:'mg',mg:'Cue to cue',stat:'PPL'}]};
+
+/* ================= THEATER + CORPORATE SEATS, SAFETY GATES, CHAIN REACTIONS ================= */
+Object.assign(ROLE,{FORK:{n:'Forklift Operator',job:null,st:null},STEWARD:{n:'Crew Steward',job:null,st:null},SPOT:{n:'Spotlight Operator',job:'spot',st:'spot'},
+ L2:{n:'L2 Lighting Assist',job:null,st:null},PPT:{n:'PowerPoint / Teleprompter',job:'prompt',st:'foh'},L1:{n:'L1 Lighting Lead',job:'lxboard',st:'foh'}});
+Object.assign(RATE,{FORK:300,STEWARD:275,SPOT:325,L2:350,PPT:425,L1:575});
+VEN.stadium.st.spot=[398,352];
+/* side paths on the ladder: at these steps you can pick a different seat instead */
+[['UTIL',['FORK','STEWARD']],['GAV',['SPOT']],['A2',['L2']],['CAM',['PPT']],['V1',['L1']]].forEach(([r,alt])=>{const l=LADDER.find(x=>x.r===r);if(l)l.alt=alt});
+function ladderIdx(role){return LADDER.findIndex(l=>l.r===role||(l.alt||[]).includes(role))}
+function ladderNext(){const i=ladderIdx(G.role),l=LADDER[i+1];if(!l)return null;const pick=(G.track||{})[i+1];const opts=[l.r,...(l.alt||[])];return {r:opts.includes(pick)?pick:l.r,xp:l.xp,opts,tier:i+1}}
+Object.assign(ROLE_CERTS,{FORK:['role-fork','safety'],STEWARD:['role-steward','sop-roles'],SPOT:['role-spot','kyc-light'],L2:['kyc-light','role-l2','hands-lights','safety'],PPT:['role-ppt','kyc-video'],L1:['role-l1','hands-lights','sop-clews'],
+ GAV:['run','hands-xlr','safety'],SM:['sop-roles','sop-strike','role-sm'],CALLER:['sop-roles','sop-td','kyc-light','role-caller']});
+Object.assign(SOP_TASKS,{
+ FORK:[{id:'forkop',t:'Unload pallets with the forklift',st:'ramp',kind:'gate',g:'forkop'}],
+ STEWARD:[{id:'signin',t:'Sign in the crew and check credentials',st:'ctrl',kind:'gate',g:'signin'}],
+ SPOT:[{id:'spotchk',t:'Strike and test the followspot',st:'spot',kind:'mg',mg:'Spot check',stat:'LGT'}],
+ L1:[{id:'patch',t:'Patch fixtures and build the cue stack',st:'foh',kind:'mg',mg:'Patch and cue',stat:'LGT'}],
+ L2:[{id:'rig',t:'Check the truss load before hanging',st:'stage',kind:'gate',g:'rig'},{id:'hang',t:'Hang, safety and focus the front lights',st:'stage',kind:'mg',mg:'Focus lights',stat:'LGT'}],
+ PPT:[{id:'decks',t:'Load the decks and the prompter script',st:'foh',kind:'mg',mg:'Deck check',stat:'VID'}],
+ SM:[{id:'deckwalk',t:'Walk the deck and set spike marks',st:'stage',kind:'sign'},{id:'asl',t:'Place the ASL interpreter',st:'stage',kind:'gate',g:'asl'}]});
+/* every decision gate: the right call is always option 0 (shuffled on screen) */
+const GATES={
+ dock:{ph:'loadin',st:'ramp',t:'Forklift working the dock',q:'A forklift is pulling pallets off a truck at the dock and you are carrying a case right next to it. What do you do?',o:['Stay out of its path and move only when the operator or spotter waves you through','Walk behind it, it is going forward','Squeeze past while the forks are up','Set your case down in its lane and go'],why:'Give the truck its space. Move when the operator or spotter clears you.',fail:'A crew member stepped into the forklift lane at the dock. Near miss, and load-in stopped for a safety stand-down.',sev:6},
+ forkop:{ph:'setup',st:'ramp',t:'Forklift operator check',q:'You are about to drive the venue forklift. What has to be true first?',o:['You are trained and certified on this truck by your employer','You have driven one before somewhere','The dock is empty, so it is fine','A stagehand said go ahead'],why:'OSHA allows only trained and certified operators, and each operator is evaluated at least once every three years.',fail:'An uncertified operator moved a pallet. The venue shut down the dock and wrote it up.',sev:8},
+ signin:{ph:'setup',st:'ctrl',t:'Crew sign-in',q:'A stagehand shows up with no credential and is not on your list. What do you do?',o:['Hold them at sign-in and call the labor coordinator to verify','Let them in, they look like crew','Hand them a task yourself','Send them home without asking anyone'],why:'The Crew Steward signs in crew and checks compliance, and does not hand out tasks. The labor coordinator verifies and assigns.',fail:'Sign-in got tangled up and two stagehands never got assigned.',sev:3},
+ ramp:{ph:'setup',st:'foh',t:'Cable across the walkway',q:'Your cable has to cross the main audience walkway. What goes over it?',o:['A cable ramp, with the walkway kept open','Gaff tape','A rug','Nothing, people will step over it'],why:'Tape is not a crossing. A ramp protects the cable and keeps people from tripping.',fail:'A guest caught a foot on a taped cable in the walkway. First aid was called.',sev:7},
+ rig:{ph:'setup',st:'stage',venue:'theater',t:'Truss load',q:'The lighting truss needs two more fixtures and a video panel. How do you know it can hold them?',o:['Add up the weight, check it against the truss load table, and get the rigger to sign off','Eyeball it','If the motor lifts it, it is fine','Hang it and watch for sag'],why:'Never exceed the rated load. The load table and a qualified rigger decide, not the motor.',fail:'The truss was loaded past its rating. The rigger made the crew pull it down and re-hang it, and the show ran late.',sev:8},
+ ada:{ph:'setup',st:'cam0',t:'Camera riser placement',q:'Camera 1\'s riser would sit right in front of the wheelchair seating. What do you do?',o:['Move the riser so the wheelchair spaces keep a clear view','Leave it, it is one night','Ask the guests to move somewhere else','Lower the camera a little'],why:'ADA standards require wheelchair spaces to have lines of sight comparable to other seats. Cameras do not get to block them.',fail:'The riser blocked the wheelchair seating. The venue made you move it during the show.',sev:6},
+ asl:{ph:'setup',st:'stage',t:'ASL interpreter placement',q:'Graduation with an ASL interpreter. Where do they stand?',o:['Lit, near the speaker, in clear view of the Deaf seating section and in Camera 3\'s frame','Behind the podium, out of the way','In the dark so they do not distract','On the floor off stage'],why:'An interpreter needs light and a clear sightline to the people who rely on them, and Camera 3 holds them for the stream.',fail:'The interpreter ended up in the dark. Guests complained and the district called the next morning.',sev:6},
+ fiber:{ph:'strike',st:'ctrl',t:'Fiber at strike',q:'You unplug a SMPTE fiber. What happens before it goes in the trunk?',o:['Clean the tip with a lint-free optical swab and put the dust cap on','Blow on it and coil it','Coil it now, cap it at the shop','Tape the two ends together'],why:'That is step 3 of the strike protocol: clean, cap, then coil into the trunk.',fail:'A fiber went into the trunk uncapped. It failed at the next show.',sev:4}};
+const LIGHTNING={q:'Thunder rolls during the second quarter. What does the crew do?',o:['Suspend, get everyone off the field to the safe shelter, and wait 30 minutes after the last thunder or lightning within 10 miles','Keep rolling, it sounds far away','Put rain sleeves on and stay at your positions','Wait until it actually rains'],
+ why:'Texas UIL follows the NFHS guidelines: if you hear thunder or see lightning, suspend and shelter. Resume only after 30 minutes with no strike within 10 miles. Any new strike restarts the clock.'};
+function sopShowInit(){W.res={};W.chainEv=[];W.safety=0;W.hold=0;const v=G.gig.venue;
+ W.gates=Object.entries(GATES).filter(([k,g])=>!g.venue||g.venue===v).filter(([k])=>!['forkop','signin','asl','rig'].includes(k)||false).sort(()=>Math.random()-.5).slice(0,3).map(([k,g])=>({...g,id:'g_'+k,done:false}));
+ if(G.gig.type==='service'||/Graduation/.test(G.gig.n||''))W.gates.push({...GATES.asl,id:'g_asl',done:false});
+ W.storm=G.gig.venue==='stadium'&&Math.random()<.35?{at:rnd(30,90)}:null}
+function gateAsk(g,after){const o=g.o.map((t,i)=>({t,i})).sort(()=>Math.random()-.5);
+ say([{who:'Safety check',text:g.q,ch:o.map(x=>({t:x.t,fn:()=>{const ok=x.i===0;g.done=true;W.res[g.id]=ok?'ok':'fail';
+  if(ok){xp(8,'Safety calls');beep(880,.1);say([{who:'Safety check',text:'Right call. '+g.why}],()=>after&&after(true))}
+  else{W.safety++;W.q=clamp(W.q-(g.sev||5),0,100);if(G.mode==='owner')G.rep=Math.max(0,G.rep-1);W.log.push(`<b>Safety incident.</b> ${g.fail}`);beep(220,.25);say([{who:'Safety check',text:'That was the wrong call. '+g.fail+' '+g.why}],()=>after&&after(false))}
+  setTasks()}}))}])}
+function gateTasks(T){(W.gates||[]).filter(g=>g.ph===W.phase||(W.phase==='loadin'&&g.ph==='setup')).forEach(g=>T.push({t:'Safety: '+g.t,st:g.st,done:g.done}))}
+function gateAction(st){const g=(W.gates||[]).find(g=>!g.done&&g.st===st&&(g.ph===W.phase||(g.ph==='setup'&&W.phase==='loadin')));return g?{l:'Safety: '+g.t,fn:()=>gateAsk(g)}:null}
+/* strike work for every seat, on top of packing cases */
+const STRIKE_T={CAM:['Cap the lens, lock the head, coil over-under','cam0'],A1:['Zero the console and inventory the wireless','foh'],A2:['Retrieve RF packs and sanitize headsets','stage'],V1:['Close the irises and park the CCUs','ctrl'],REPLAY:['Export the highlight melt reel','ctrl'],GFX:['Archive the project and reset templates','ctrl'],
+ DIR:['Save the switcher session and export the log','ctrl'],PROD:['Confirm every sponsor read and file the show report','ctrl'],CALLER:['File the cue log with the PM','ctrl'],SM:['Pull spike tape and reset the deck','stage'],L1:['Save the show file and park the board','foh'],L2:['Strike fixtures and coil cable','stage'],SPOT:['Douse and cover the followspot','spot'],
+ PPT:['Close the decks and clear the prompter','foh'],FORK:['Stage pallets at the dock with a spotter','ramp'],STEWARD:['Verify crew hours and sign-outs','ctrl'],EIC:['Walk every station with the PM for sign-off','ctrl'],LD:['Douse and cover the followspot','spot'],
+ LOAD:['Coil cable into the trunks','stage'],UTIL:['Coil cable into the trunks','stage'],GAV:['Coil cable into the trunks','stage']};
+function myStrike(){const s=STRIKE_T[G.role];const L=[{id:'s_insp',t:'Inspect your gear for damage and cable stress',st:(STRIKE_T[G.role]||['','stage'])[1],kind:'sign'}];if(s)L.push({id:'s_role',t:s[0],st:s[1],kind:'sign'});return L}
+/* ---------- chain reactions: one seat's miss lands on another seat ---------- */
+function upstream(id,role,p){if(W.res[id])return W.res[id]==='ok';if(G.role===role)return false;return Math.random()<p}
+function chainAt(t,text,fx){W.chainEv.push({t,text,fx})}
+function sopDoors(){const L=W.showLen,sp=s=>{const d=PROBLEMS.find(p=>p.id===s);if(d)spawnProblem({def:d})};
+ if(!upstream('signin','STEWARD',.85))chainAt(Math.round(L*.5),'Crew sign-in ran late, so two stagehands were never assigned. The halftime turnaround is short-handed and the reset runs long.',()=>{W.q-=5;sp('lamp')});
+ if(Math.random()<.2)chainAt(Math.round(L*.62),'The labor coordinator missed the meal break window. The crew is dragging and somebody kicked a camera cable loose.',()=>{W.q-=4;sp('cable')});
+ if(!upstream('rfwalk','A2',.8))chainAt(8,'The A2\'s RF walk missed a dead spot. Talent drops out on the field and the A1 has to ride gain hard to save it.',()=>{W.chainNoise=1.8;sp('mic')});
+ if(!upstream('balance','V1',.85))chainAt(14,'The cameras were never matched. The director has to cut around Camera 2 because it looks like a different show.',()=>{W.q-=4});
+ if(!upstream('roster','GFX',.85))chainAt(26,'Nobody checked the roster spelling. A misspelled name went to air and the client noticed.',()=>{W.q-=5;if(G.mode==='owner')G.rep=Math.max(0,G.rep-1)});
+ if(!upstream('ros','PROD',.85))chainAt(4,'The run of show was never locked. The anthem cue came late and the Show Caller had to hold the band on stage.',()=>{W.q-=6});
+ if(!upstream('rig','L2',.92)&&G.gig.venue==='theater')chainAt(20,'The truss was never load checked. The rigger stops the show to pull a fixture down.',()=>{W.q-=7});
+ (W.gates||[]).filter(g=>g.ph!=='strike'&&!g.done).forEach(g=>{W.res[g.id]='fail';W.safety++;chainAt(rnd(10,60),'Nobody handled "'+g.t+'" before doors. '+g.fail,()=>{W.q-=g.sev||5})});
+ W.chainEv.sort((a,b)=>a.t-b.t)}
+function sopTick(){if(W.phase!=='show')return;
+ if(W.hold>0){W.hold--;W.showT--;if(W.hold===0){toast('30 minutes clear. Crew back to positions, the game resumes.');W.raining=false;RAIN.visible=false}return}
+ if(W.storm&&W.showT>=W.storm.at){W.storm=null;if(OV&&OV.live&&OV.exit)OV.exit();W.raining=true;RAIN.visible=true;beep(120,.6,.15,'sawtooth');
+  const o=LIGHTNING.o.map((t,i)=>({t,i})).sort(()=>Math.random()-.5);
+  say([{who:'Weather hold',text:LIGHTNING.q,ch:o.map(x=>({t:x.t,fn:()=>{if(x.i===0){W.hold=30;xp(15,'Safety calls');W.log.push('<b>Lightning hold.</b> The crew cleared the field and waited out the 30-minute clock.');say([{who:'Weather hold',text:'Right call. '+LIGHTNING.why}])}
+   else{W.safety++;W.q=clamp(W.q-20,0,100);if(G.mode==='owner')G.rep=Math.max(0,G.rep-3);W.log.push('<b>Safety incident.</b> The crew stayed out in lightning. The officials cleared the field anyway and the district filed a report.');say([{who:'Weather hold',text:'That put people at risk. '+LIGHTNING.why}])}}}))}]);return}
+ while(W.chainEv&&W.chainEv.length&&W.showT>=W.chainEv[0].t){const e=W.chainEv.shift();e.fx&&e.fx();W.q=clamp(W.q,0,100);W.log.push('<b>Chain reaction.</b> '+e.text);toast('<b>Chain reaction</b> · '+e.text)}}
+/* ---------- new show positions ---------- */
+SOPJOB.lxboard=(head,common,exit,label)=>{SOPJOB.cues(head,common,exit,label,false,['LX'],'L1 · run the light cues')};
+SOPJOB.prompt=(head,common,exit,label)=>{const c=openMG(head('Teleprompter · keep the line on the arrow'));common();
+ const st={perf:.6,pos:0,spd:.5,talk:.5,tt:3000,slide:1,cue:null,next:rnd(5000,8000),msg:''};
+ OV={live:true,exit,update(dt){st.spd=clamp(st.spd+((K.up?1:0)-(K.down?1:0))*.0015*dt/16,0,1);st.tt-=dt;if(st.tt<=0){st.talk=clamp(st.talk+(Math.random()-.5)*.5,.15,.9);st.tt=rnd(2500,4500)}
+  st.pos+=(st.spd-st.talk)*.02*dt/16;st.pos=clamp(st.pos,-1,1);
+  if(!st.cue){st.next-=dt;if(st.next<=0)st.cue={t:2200}}else{st.cue.t-=dt;if(st.cue.t<=0){st.cue=null;st.next=rnd(5000,9000);st.perf+=(0-st.perf)*.2;st.msg='Missed the slide change.'}}
+  if(just('a')){if(st.cue){st.slide++;st.cue=null;st.next=rnd(5000,9000);st.perf+=(1-st.perf)*.2;st.msg='Slide '+st.slide+' on screen.';beep(880,.06)}else{st.msg='No slide cue yet.';beep(260,.08)}}
+  const ok=Math.abs(st.pos)<.25;st.perf+=((ok?1:0)-st.perf)*.01;W.jobPerf=st.perf;
+  c.fillStyle='#0b0b0d';c.fillRect(0,0,320,180);c.save();c.beginPath();c.rect(8,8,200,164);c.clip();c.fillStyle='#ecebe7';c.font='bold 13px system-ui';const words=['Good evening and welcome.','Thank you all for being here tonight.','This year our team grew in every way.','We opened two new locations.','And we could not have done it without you.','Please welcome our keynote speaker.'];
+  for(let i=0;i<14;i++){const y=90+(i*22)-(W.f*0+((st.pos*60)+i*0))-((performance.now()/40*st.talk)%22);c.fillText(words[i%words.length],14,y)}c.restore();
+  c.fillStyle=ok?'#82ad8b':'#c8664a';c.beginPath();c.moveTo(8,84+st.pos*60);c.lineTo(20,90+st.pos*60);c.lineTo(8,96+st.pos*60);c.fill();c.strokeStyle='#d9a04a55';c.strokeRect(8,78,200,24);
+  c.fillStyle='#1d1e24';c.fillRect(216,8,96,60);c.fillStyle='#ecebe7';c.font='bold 11px system-ui';c.fillText('Slide '+st.slide,224,30);if(st.cue){c.fillStyle='#d9a04a';c.fillText('NEXT SLIDE (A)',224,52)}
+  c.fillStyle='#9b978f';c.font='10px system-ui';c.fillText('Scroll '+Math.round(st.spd*100)+'%',216,90);c.fillText(st.msg,216,110);
+  label();$('#mgm').innerHTML+=' · ▲ ▼ scroll speed to match the talker, A to advance slides on cue'}}};
+/* let the cue game take a department list and title */
+(()=>{const base=SOPJOB.cues;SOPJOB.cues=(head,common,exit,label,deck,dept,title)=>{if(!dept)return base(head,common,exit,label,deck);const h=t=>head(title);return base(h,common,exit,label,deck,dept)}})();
+
+/* ---------- Academy: theater and corporate seats, safety, handoffs ---------- */
+const ACAD_BY='ADV Media Academy';
+function roleCourse(o){return {id:o.id,track:'seat',n:o.n,ic:o.ic,stat:o.stat,xp:70,blurb:o.blurb,by:ACAD_BY,steps:[
+  {t:o.what,d:sopDraw(o.n,'The seat',o.kit,false)},
+  {t:'Load-in. '+o.inT,d:sopDraw(o.n,'Load-in: red to green',o.inS,true)},
+  {t:'Show. '+o.showT,d:sopDraw(o.n,'Show',o.showS,false)},
+  {t:'Strike. '+o.outT,d:sopDraw(o.n,'Strike',o.outS,true)}],
+ drill:[{type:'order',chains:[{n:'Load-in order',s:o.inS,cap:'Tap the load-in steps in order.',ok:'Load-in is green.'}]},{type:'quiz',qs:o.qs}]}}
+const SEAT_COURSES=[
+ roleCourse({id:'role-caller',n:'Show Caller',ic:'📣',stat:'PPL',blurb:'Standby, go, and every department on one channel.',
+  what:'The Show Caller calls real-time cues for lighting, audio, video, graphics and the stage from one script. Every department waits for your standby and your go.',kit:['Calling script with every cue numbered','Comms on every department channel','Program and stage monitors','Cue light or clock'],
+  inT:'Build the calling script with the producer and stage manager, number every cue by department, run comms checks on each channel, then run cue to cue with the crew.',inS:['Build the calling script','Number cues by department','Comms check each channel','Cue to cue with all departments'],
+  showT:'Give a standby early, then a clean go on the moment. Standby LX 12. LX 12, go. Never say go unless you mean it.',showS:['Standby early','Go on the moment','Hold when the show holds','Log any missed cue'],
+  outT:'Mark up the script with what changed, file the cue log with the PM, and debrief the departments.',outS:['Mark up the script','File cue log with PM','Debrief departments'],
+  qs:[{q:'What do you say before every go?',o:['A standby for that cue','Nothing','The time','Good luck'],a:0,why:'A standby lets the operator get a finger on the button.'},{q:'When is it fine to say the word go casually on comms?',o:['Never. Go means fire the cue','During breaks','At strike','When joking'],a:0,why:'Operators fire on go. Keep the word for real cues.'}]}),
+ roleCourse({id:'role-sm',n:'Stage Manager: Main and ASL',ic:'🎭',stat:'PPL',blurb:'Deck flow, talent, resets, and the ASL position.',
+  what:'The Stage Manager runs the deck: talent moves, resets, entrances and transitions. At graduations and ceremonies, the ASL position is part of the job.',kit:['Run of show and talent list','Spike tape and glow tape','Headset on the SM channel','Flashlight and deck plot'],
+  inT:'Walk the deck, set spike marks, tape glow tape on edges and stairs, place the ASL interpreter in light and in view of the Deaf seating and Camera 3, then rehearse entrances.',inS:['Walk the deck','Set spike marks','Glow tape edges and stairs','Place the ASL interpreter','Rehearse entrances'],
+  showT:'Cue talent on and off, run resets in the turnarounds, keep the deck clear, and tell the Show Caller the moment talent hits the mark.',showS:['Cue talent entrances','Run resets','Keep the deck clear','Report marks to the caller'],
+  outT:'Pull spike tape, reset the deck to the venue standard, and confirm every prop and mic is back with its department.',outS:['Pull spike tape','Reset the deck','Return props and mics'],
+  qs:[{q:'Where does the ASL interpreter stand?',o:['Lit, in view of the Deaf seating and in Camera 3\'s frame','Behind the podium','In the dark','In the wings'],a:0,why:'An interpreter has to be seen to do the job.'},{q:'What goes on stair edges backstage?',o:['Glow tape','Nothing','Duct tape','Spike tape in the dark color'],a:0,why:'Glow tape shows edges in a blackout.'}]}),
+ roleCourse({id:'role-l1',n:'L1 Lighting Lead',ic:'🎚️',stat:'LGT',blurb:'Patch, cue stack, and running the board.',
+  what:'L1 runs the lighting console: patch, cue stack and playback. L2 and the spot ops work for L1.',kit:['Lighting console','DMX network and nodes','Light plot and paperwork','Fixture patch list'],
+  inT:'Patch every fixture to its DMX address from the plot, check each one, focus with L2, build the cue stack, and save the show file.',inS:['Patch fixtures from the plot','Channel check every fixture','Focus with L2','Build the cue stack','Save the show file'],
+  showT:'Fire cues on the Show Caller\'s go, run spot calls, and watch the stage, not just the board.',showS:['Fire cues on go','Run spot calls','Watch the stage'],
+  outT:'Save the show file to two places, park the board, and hand the rig to L2 for strike.',outS:['Save show file twice','Park the board','Hand off to L2'],
+  qs:[{q:'A fixture does nothing on its channel. What do you check first?',o:['Its DMX address against the patch','Its color','The gel','The stage manager'],a:0,why:'Wrong address, wrong light.'},{q:'When do you fire a cue?',o:['On the Show Caller\'s go','When it feels right','During standby','After the next cue'],a:0,why:'The caller owns the timing.'}]}),
+ roleCourse({id:'role-l2',n:'L2 Lighting Assist',ic:'🔧',stat:'LGT',blurb:'Hang, safety, focus, and strike the rig.',
+  what:'L2 hangs and maintains the rig for L1: fixtures, safeties, cable and focus.',kit:['Wrench on a lanyard','Safety cables','Gel and gobos','Truss load table'],
+  inT:'Check the truss load table before anything goes up, hang the fixtures, put a safety cable on every one, run power and DMX, then focus with L1.',inS:['Check the truss load','Hang fixtures','Safety on every fixture','Run power and DMX','Focus with L1'],
+  showT:'Stand by to fix a dead fixture, swap a gel, or chase a DMX problem without stopping the show.',showS:['Fix dead fixtures','Swap gels','Chase DMX problems'],
+  outT:'Strike the fixtures, coil cable over under, and pack every safety cable with its fixture.',outS:['Strike fixtures','Coil over-under','Pack safeties'],
+  qs:[{q:'Before hanging more weight on a truss, you check:',o:['The load table and the rigger','The motor','How it looks','Nothing'],a:0,why:'Never exceed the rated load.'},{q:'What goes on every hung fixture?',o:['A safety cable','A gel','Tape','A label only'],a:0,why:'Clamps slip. Safeties catch them.'}]}),
+ roleCourse({id:'role-spot',n:'Spotlight Operator',ic:'🔦',stat:'LGT',blurb:'Strike, pick up, follow and fade on the call.',
+  what:'The Spotlight Operator runs a front of house or truss followspot and takes calls from L1 or the Show Caller.',kit:['Followspot','Color boll and iris','Headset','Spot cue sheet'],
+  inT:'Strike the lamp early so it warms up, check the iris and color, find the pickup marks with the stage manager, and run your cues dry.',inS:['Strike the lamp early','Check iris and color','Find pickup marks','Dry run the cues'],
+  showT:'Pick up on the call, keep the talent centered and sized right, and fade out clean on the call.',showS:['Pick up on the call','Keep talent centered','Fade out clean'],
+  outT:'Douse the lamp, let it cool before covering, and report any lamp hours.',outS:['Douse the lamp','Let it cool, then cover','Report lamp hours'],
+  qs:[{q:'Why strike the lamp early?',o:['So it is warmed up and stable before the show','To save power','To test the fuse','It does not matter'],a:0,why:'A cold lamp can be unstable at pickup.'},{q:'Who calls the spot pickups?',o:['L1 or the Show Caller','The audience','The A2','Nobody'],a:0,why:'Spot calls come from the lighting lead or the caller.'}]}),
+ roleCourse({id:'role-ppt',n:'PowerPoint and Teleprompter',ic:'📜',stat:'VID',blurb:'Decks, prompter script, and pacing the talker.',
+  what:'The PowerPoint and Teleprompter operator plays presentation decks and runs the prompter script for corporate and theatrical events.',kit:['Playback laptop and backup','Clicker or remote','Prompter software and monitor','Final script'],
+  inT:'Load every deck on the main and backup machine, check fonts and video, load the final script in the prompter, and rehearse the pace with each speaker.',inS:['Load decks on main and backup','Check fonts and embedded video','Load the final script','Rehearse pace with speakers'],
+  showT:'Scroll at the speaker\'s pace, never ahead of them, and advance slides on the cue.',showS:['Match the speaker\'s pace','Advance slides on cue','Watch for ad-libs'],
+  outT:'Close the decks, clear the prompter, and give the client back any files they own.',outS:['Close decks','Clear the prompter','Return client files'],
+  qs:[{q:'The speaker slows down to make a point. The prompter should:',o:['Slow down with them','Keep its speed','Jump ahead','Stop'],a:0,why:'Follow the talker. The script waits for them.'},{q:'Where do you load each deck?',o:['On the main and the backup machine','Only the main','On the speaker\'s phone','From email during the show'],a:0,why:'If main fails, backup is already loaded.'}]}),
+ roleCourse({id:'role-fork',n:'Forklift Operator',ic:'🏗️',stat:'TEC',blurb:'Certification, dock safety, spotters.',
+  what:'The Forklift Operator moves pallets, staging and freight at the dock. Only trained and certified operators drive.',kit:['Forklift you are certified on','Spotter','Dock plan','Load chart for the truck'],
+  inT:'Confirm your certification for this truck, walk the dock, set a spotter, check the load against the forklift\'s capacity, then unload with the forks low.',inS:['Confirm certification','Walk the dock','Set a spotter','Check load vs capacity','Unload forks low'],
+  showT:'During the show the truck is parked, keyed off, forks down, and the dock is clear.',showS:['Park and key off','Forks down','Dock clear'],
+  outT:'Load out with a spotter, stage pallets where the truck needs them, and park the forklift where the venue wants it.',outS:['Load out with a spotter','Stage pallets','Park the forklift'],
+  qs:[{q:'How often must a forklift operator\'s performance be evaluated?',o:['At least once every three years','Never','Every ten years','Only once'],a:0,why:'OSHA requires an evaluation at least once every three years.'},{q:'Who is allowed to drive the forklift?',o:['Only trained and certified operators','Anyone on the crew','Whoever is closest','The client'],a:0,why:'Only trained and certified operators.'}]}),
+ roleCourse({id:'role-steward',n:'Crew Steward',ic:'🪪',stat:'PPL',blurb:'Sign-in, credentials, compliance.',
+  what:'The Crew Steward signs in every crew position, checks credentials and compliance, and contacts the labor coordinator. The steward does not hand out tasks.',kit:['Crew list','Credentials','Sign-in sheet or app','Labor coordinator\'s number'],
+  inT:'Set up sign-in before call time, check each person against the crew list, issue credentials, and send anyone not on the list to the labor coordinator.',inS:['Set up before call time','Check against crew list','Issue credentials','Escalate to labor coordinator'],
+  showT:'Track breaks and late arrivals and keep the labor coordinator in the loop.',showS:['Track breaks','Track late arrivals','Update the labor coordinator'],
+  outT:'Collect credentials, record sign-out times, and hand the hours to the PM.',outS:['Collect credentials','Record sign-outs','Hours to the PM'],
+  qs:[{q:'Someone shows up who is not on the list. You:',o:['Hold them and call the labor coordinator','Let them in','Give them a job','Ignore them'],a:0,why:'Verify first. The coordinator assigns.'},{q:'Does the Crew Steward assign tasks?',o:['No','Yes','Only at strike','Only to stagehands'],a:0,why:'The steward signs in and checks compliance only.'}]}),
+ roleCourse({id:'role-delivery',n:'Delivery Specialist',ic:'🚚',stat:'HUS',blurb:'Truck, dock, staging bay, case order.',
+  what:'The Delivery Specialist or Truck Loader moves the gear: the truck, the dock, the staging bay and the order cases come off.',kit:['Box truck','Load plan','Ratchet straps and load bars','Dock schedule'],
+  inT:'Check your dock time, back in with a spotter, unload in the order the crew needs, and stage cases by department.',inS:['Check dock time','Back in with a spotter','Unload in order','Stage by department'],
+  showT:'Move the truck if the venue asks, keep the staging bay clear, and stay reachable.',showS:['Move the truck if asked','Keep staging clear','Stay reachable'],
+  outT:'Load out in reverse, strap every row, and do a walk-around before you drive.',outS:['Load in reverse order','Strap every row','Walk-around before driving'],
+  qs:[{q:'Which case goes on the truck last?',o:['The one the crew needs first at the venue','The heaviest','The lightest','Any of them'],a:0,why:'Last on, first off.'},{q:'Backing into a dock, you use:',o:['A spotter','Your mirrors only','Your horn','Speed'],a:0,why:'A spotter sees what you cannot.'}]})];
+const SAFETY_COURSES=[
+ {id:'safety',track:'safety',n:'Venue safety',ic:'⚠️',stat:'TEC',xp:90,blurb:'Docks, forklifts, rigging, cable, ADA sightlines, lightning.',by:ACAD_BY,steps:[
+  {t:'Docks and forklifts. Only trained and certified operators drive a forklift, and OSHA requires each operator\'s performance to be evaluated at least once every three years. Everyone else stays out of the lane until the operator or spotter waves them through.',d:sopDraw('Docks and forklifts','',['Only certified operators drive','Evaluation at least every 3 years','Stay out of the lane','Move when waved through'],false)},
+  {t:'Rigging. Never put more on a truss than its rated load. Add up the weight, check the load table, and get the rigger to sign off. A motor lifting it proves nothing.',d:sopDraw('Rigging','',['Add up the weight','Check the load table','Rigger signs off','Safety on every fixture'],true)},
+  {t:'Cable. Tape is not a crossing. Any cable that crosses a walkway goes under a cable ramp, or around along the wall.',d:sopDraw('Cable','',['Walls and edges first','Ramps over walkways','Never just tape'],false)},
+  {t:'Access. ADA standards require wheelchair spaces to have lines of sight comparable to other seats. Camera risers and road cases never block them. ASL interpreters need light and a clear view of the people who rely on them.',d:sopDraw('Access and sightlines','',['Keep wheelchair sightlines clear','Risers never block them','ASL interpreter lit and visible'],false)},
+  {t:'Lightning. Texas UIL follows the NFHS guidelines. Hear thunder or see lightning, suspend and get to shelter. Resume only after 30 minutes with no strike within 10 miles. A new strike restarts the 30-minute clock.',d:sopDraw('Lightning hold','UIL / NFHS',['Thunder heard: suspend','Everyone to shelter','Wait 30 minutes clear','10-mile radius','New strike resets clock'],true)}],
+  drill:[{type:'quiz',qs:[{q:'Lightning strikes 7 miles away during a hold that has run 20 minutes. Now what?',o:['The 30-minute clock starts over','Resume in 10 minutes','Resume now','It does not matter'],a:0,why:'Any new strike within 10 miles resets the clock.'},{q:'A cable crosses the main walkway. You use:',o:['A cable ramp','Gaff tape','Nothing','A rug'],a:0,why:'Ramps for crossings, never just tape.'},{q:'A camera riser would block wheelchair seating. You:',o:['Move the riser','Leave it','Move the guests','Lower the camera'],a:0,why:'Wheelchair spaces keep their sightlines.'},{q:'Who can drive the venue forklift?',o:['A trained and certified operator','Anyone','The stage manager','The client'],a:0,why:'Only trained and certified operators.'}]}]},
+ {id:'handoffs',track:'safety',n:'Handoffs and chain reactions',ic:'⛓️',stat:'PPL',xp:80,blurb:'How one seat\'s miss lands on another seat.',by:ACAD_BY,steps:[
+  {t:'Every seat hands something to another seat. When one link misses, the next seat pays for it, usually at the worst moment of the show.',d:sopDraw('Handoffs','',['Steward → Labor coordinator → Stagehands','A2 → A1','V1 → Director','Clips/CG → Client','Producer → Show Caller','L2 → Rigger → L1'],false)},
+  {t:'A late crew sign-in means stagehands never get assigned. At halftime the turnaround is short-handed and the reset runs long.',d:sopDraw('Sign-in to turnaround','',['Sign-in runs late','Stagehands not assigned','Halftime reset short-handed','Show runs long'],false)},
+  {t:'If the A2\'s RF walk misses a dead spot, talent drops out on the field and the A1 is fighting gain all night. If the producer never locks the run of show, the anthem cue comes late and the caller has to hold.',d:sopDraw('Audio and timing','',['RF walk misses a dead spot','Talent drops out','A1 rides gain to save it','Run of show not locked','Anthem cue late'],false)},
+  {t:'The fix is the same every time: finish your red to green before doors, and say it out loud on comms when something is not green.',d:sopDraw('The fix','',['Finish red to green before doors','Call out anything not green','Hand off clearly'],true)}],
+  drill:[{type:'order',chains:[{n:'Sign-in chain',s:['Crew sign-in','Labor coordinator assigns','Stagehands in position','Halftime reset on time'],cap:'Put the handoff chain in order, first link to last.',ok:'Chain holds.'},{n:'Audio chain',s:['A2 RF walk test','Clean frequencies','A1 gain staging','Producer clears the anthem cue'],cap:'Put the audio chain in order, first link to last.',ok:'Chain holds.'}]}]}];
+COURSES.push(...SEAT_COURSES,...SAFETY_COURSES);
+window.__TR.tick=()=>sopTick();
