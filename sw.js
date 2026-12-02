@@ -1,5 +1,5 @@
 // Show Day service worker. Bump VERSION whenever you change any file so phones pick up the update.
-const VERSION = 'showday-v1';
+const VERSION = 'showday-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/icon.svg'];
 
 self.addEventListener('install', e => {
@@ -14,6 +14,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  // Open Road HD lives in its own folder and updates often: leave it to the network.
+  if (new URL(req.url).pathname.includes('/open-road/')) return;
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); return r; }).catch(() => caches.match('./index.html')));
     return;

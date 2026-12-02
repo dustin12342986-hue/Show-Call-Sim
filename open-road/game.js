@@ -581,7 +581,7 @@ function renderPhone(){
  let s='';
  const back='<button class="back" data-ph="home">‹ Home</button>';
  if(phoneView==='call'&&W.ringing){s=`<div class="call"><div style="font-size:13px;opacity:.7">Incoming call</div><div style="font-size:24px;font-weight:700">${esc(G.boss?G.boss.name:'Office')}</div><div style="font-size:40px">📞</div><button class="primary" data-ph="answer" style="width:80%">Answer</button><button data-ph="decline" style="width:80%">Decline</button></div>`}
- else if(phoneView==='home'){const apps=[['msg','💬','Messages',unread],['contacts','👥','Contacts'],['jobs','📋',G.mode==='owner'?'Bookings':'Call sheet'],['gps','🧭','GPS'],['radio','📻','Radio'],['me','⭐','Profile']];if(G.mode==='owner')apps.push(['crew','🎧','Crew'],['money','💵','Finances']);apps.push(['settings','⚙️','Settings']);
+ else if(phoneView==='home'){const apps=[['msg','💬','Messages',unread],['contacts','👥','Contacts'],['jobs','📋',G.mode==='owner'?'Bookings':'Call sheet'],['gps','🧭','GPS'],['radio','📻','Radio'],['academy','🎓','Academy'],['me','⭐','Profile']];if(G.mode==='owner')apps.push(['crew','🎧','Crew'],['money','💵','Finances']);apps.push(['settings','⚙️','Settings']);
   s=`<div class="apps">${apps.map(([k,ic,n,b])=>`<button class="app" data-ph="${k}"><i>${ic}</i>${b?'<span class="dot"></span>':''}${n}</button>`).join('')}</div>`}
  else if(phoneView==='msg'){W.texts.forEach(t=>t.new=0);s=back+`<h3>Messages</h3>`+(W.texts.length?W.texts.map(t=>`<div class="it"><b>${esc(t.from)} · ${t.t}</b>${esc(t.text)}</div>`).join(''):'<p class="small muted">No messages.</p>')}
  else if(phoneView==='contacts'){const c=[];if(G.boss)c.push(['boss',G.boss.name,'Your EIC']);c.push(['rental','Rental house','Camera rentals']);c.push(['coffee','Coffee shop','Open until 10 PM']);s=back+`<h3>Contacts</h3>`+c.map(([k,n,d])=>`<div class="it"><b>${esc(n)}</b><span class="small muted">${d}</span>${k==='boss'?`<button data-ph="callboss">Call</button>`:`<button data-ph="gps:${k}">Get directions</button>`}</div>`).join('')}
@@ -596,13 +596,15 @@ function renderPhone(){
   s=back+`<h3>Crew board</h3><p class="small muted">Roles you have nobody for get a freelancer at 25% more.</p>${W.pool.map((c,i)=>card(c,'hire',i)).join('')}<h3>Your call list</h3>${G.roster.map((c,i)=>card(c,'drop',i)).join('')}`}
  else if(phoneView==='money'){s=back+`<h3>Finances</h3><div class="it">Cash <b style="display:inline">${money(G.cash)}</b></div><div class="it"><b>Invoices out</b>${G.ar.length?G.ar.map(a=>`${esc(a.client)}: ${money(a.amt)}, pays week ${a.due}`).join('<br>'):'None'}</div><div class="it">Reputation ${G.rep}</div>`}
  else if(phoneView==='credits'){s=back+creditsHTML()}
+ else if(phoneView==='academy'){s=academyPhone(back)}
  else if(phoneView==='settings'){s=back+`<h3>Settings</h3><div class="it"><b>Graphics</b><button data-ph="gfx">${['Low: fastest, no shadows','High: shadows, bloom, color grade','Ultra: adds ambient occlusion'][GFX.q]}</button></div><div class="it"><button data-ph="mute">${muted?'Sound off':'Sound on'}</button></div><div class="it"><button data-ph="titlescreen">Save and go to title</button></div><div class="it"><button data-ph="credits">Credits</button></div>${installEvt?'<div class="it"><button data-ph="install">Install app</button></div>':''}<p class="small muted">Day rates for camera ops and A1s sit inside real posted ranges. Other rates, odds and skill effects are game estimates.</p>`}
  p.innerHTML=top+`<div class="scr">${s}</div>`;
  $('#phoneBtn').classList.toggle('ring',!!W.ringing);
 }
 $('#phone').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(!b)return;const [a,v]=b.dataset.ph.split(':');
  if(radioPhoneClick(a,v))return;
- if(['home','msg','contacts','jobs','gps','me','crew','money','settings','radio','credits'].includes(a)){phoneView=a;renderPhone();return}
+ if(['home','msg','contacts','jobs','gps','me','crew','money','settings','radio','credits','academy'].includes(a)){phoneView=a;renderPhone();return}
+ if(a==='course'){startCourse(v);return}
  if(a==='answer'){W.ringing=false;phoneView='home';togglePhone(false);bossCall();return}
  if(a==='decline'){W.ringing=false;W.ringAt=W.secs+40;phoneView='home';renderPhone();setTasks();return}
  if(a==='callboss'){togglePhone(false);bossCall();return}
@@ -2292,3 +2294,213 @@ function startJob(){
 function bigChar(c,x,y,col,s,lead){c.fillStyle='rgba(0,0,0,.3)';c.fillRect(x-5*s,y,10*s,2*s);c.fillStyle='#e8e4dc';c.fillRect(x-3*s,y-6*s,2*s,6*s);c.fillRect(x+s,y-6*s,2*s,6*s);c.fillStyle=col;c.fillRect(x-4*s,y-13*s,8*s,8*s);c.fillStyle=lead?'#e3b58f':col;c.fillRect(x-3*s,y-18*s,6*s,5*s);if(lead){c.fillStyle='#2b2220';c.fillRect(x-3*s,y-19*s,6*s,2*s)}}
 function rainOn(c,w,h){c.strokeStyle='rgba(200,210,230,.35)';c.beginPath();for(let k=0;k<50;k++){const x=(k*97+W.f*5)%w,y=(k*53+W.f*13)%h;c.moveTo(x,y);c.lineTo(x-3,y+9)}c.stroke()}
 
+/* ================= ACADEMY: interactive courses =================
+   Each course plays like a mission: a short narrated "video" lesson drawn live on a
+   canvas (with captions, and a voice if the device has one), then a hands-on drill,
+   then a certificate. Progress lives in G.academy so it saves with the career. */
+const AC_W=640,AC_H=360;
+let acVoice=(()=>{try{return localStorage.getItem('sd_ac_voice')!=='0'}catch(e){return true}})();
+function acSpeak(t){try{if(!acVoice||!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.02;u.pitch=1;speechSynthesis.speak(u)}catch(e){}}
+function acHush(){try{speechSynthesis.cancel()}catch(e){}}
+
+/* ---------- drawing kit ---------- */
+const AK={
+ bg(c,col){c.fillStyle=col||'#121317';c.fillRect(0,0,AC_W,AC_H)},
+ grid(c){c.strokeStyle='rgba(255,255,255,.04)';c.lineWidth=1;for(let x=0;x<AC_W;x+=32){c.beginPath();c.moveTo(x,0);c.lineTo(x,AC_H);c.stroke()}for(let y=0;y<AC_H;y+=32){c.beginPath();c.moveTo(0,y);c.lineTo(AC_W,y);c.stroke()}},
+ label(c,t,x,y,o={}){c.font=`${o.b?'700':'500'} ${o.s||16}px system-ui,sans-serif`;c.textAlign=o.a||'center';c.fillStyle=o.col||'#ecebe7';c.fillText(t,x,y);c.textAlign='left'},
+ title(c,t,sub){AK.label(c,t,AC_W/2,46,{b:1,s:26,col:ACC});if(sub)AK.label(c,sub,AC_W/2,72,{s:15,col:'#9b978f'})},
+ cable(c,pts,col,w){c.strokeStyle='#0008';c.lineWidth=(w||8)+3;c.lineCap='round';c.lineJoin='round';c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]+2):c.moveTo(p[0],p[1]+2));c.stroke();c.strokeStyle=col||'#2a2b30';c.lineWidth=w||8;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke()},
+ ring(c,x,y,r,fill,stroke,lw){c.beginPath();c.arc(x,y,r,0,Math.PI*2);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=lw||2;c.stroke()}},
+ arrow(c,x1,y1,x2,y2,col){c.strokeStyle=col||ACC;c.fillStyle=col||ACC;c.lineWidth=3;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();const a=Math.atan2(y2-y1,x2-x1);c.beginPath();c.moveTo(x2,y2);c.lineTo(x2-12*Math.cos(a-.4),y2-12*Math.sin(a-.4));c.lineTo(x2-12*Math.cos(a+.4),y2-12*Math.sin(a+.4));c.closePath();c.fill()},
+ box(c,x,y,w,h,t,col,on){c.fillStyle=on?'#2c2a22':'#1e1f24';c.strokeStyle=col||'#3a3b42';c.lineWidth=on?3:1.5;c.beginPath();c.roundRect(x,y,w,h,10);c.fill();c.stroke();AK.label(c,t,x+w/2,y+h/2+6,{b:1,s:15})},
+ /* connectors, face on, sized by s */
+ xlrM(c,x,y,s=1){AK.ring(c,x,y,34*s,'#7b7d84','#b9bbc1',3);AK.ring(c,x,y,26*s,'#26272c');[[-11,-6],[11,-6],[0,12]].forEach(([a,b])=>AK.ring(c,x+a*s,y+b*s,4.5*s,'#d9b45a'));c.fillStyle='#b9bbc1';c.fillRect(x-4*s,y-36*s,8*s,7*s)},
+ xlrF(c,x,y,s=1){AK.ring(c,x,y,34*s,'#2b2c31','#6b6d74',3);[[-11,-6],[11,-6],[0,12]].forEach(([a,b])=>AK.ring(c,x+a*s,y+b*s,5*s,'#0b0b0d','#555',1));c.fillStyle='#9aa';c.fillRect(x+20*s,y-26*s,9*s,6*s)},
+ trs(c,x,y,s=1,nol){c.fillStyle='#2b2c31';c.fillRect(x-90*s,y-16*s,70*s,32*s);const segs=[['#c9ccd2',44],['#2b2c31',5],['#c9ccd2',18],['#2b2c31',5],['#c9ccd2',14]];let xx=x-20*s;segs.forEach(([col,w])=>{c.fillStyle=col;c.fillRect(xx,y-8*s,w*s,16*s);xx+=w*s});c.beginPath();c.fillStyle='#c9ccd2';c.arc(xx,y,8*s,-Math.PI/2,Math.PI/2);c.fill();if(nol)return;AK.label(c,'Sleeve',x+2*s,y+34*s,{s:12,col:'#9b978f'});AK.label(c,'Ring',x+44*s,y+34*s,{s:12,col:'#9b978f'});AK.label(c,'Tip',x+70*s,y+34*s,{s:12,col:'#9b978f'})},
+ bnc(c,x,y,s=1){AK.ring(c,x,y,30*s,'#c9ccd2','#e6e8ec',2);AK.ring(c,x,y,20*s,'#e8e2cf');AK.ring(c,x,y,4*s,'#d9b45a');c.fillStyle='#8a8c92';c.fillRect(x-36*s,y-3*s,8*s,6*s);c.fillRect(x+28*s,y-3*s,8*s,6*s)},
+ rj45(c,x,y,s=1){c.fillStyle='#cfd8dc';c.beginPath();c.roundRect(x-30*s,y-24*s,60*s,44*s,4*s);c.fill();c.fillStyle='#b0bec5';c.fillRect(x-10*s,y+20*s,20*s,10*s);for(let i=0;i<8;i++){c.fillStyle='#d9b45a';c.fillRect(x-24*s+i*6.5*s,y-20*s,3.5*s,14*s)}},
+ smpte(c,x,y,s=1){AK.ring(c,x,y,36*s,'#3d3f46','#9a9ca3',3);AK.ring(c,x,y,24*s,'#1a1b1f');[[-10,-8],[10,-8]].forEach(([a,b])=>AK.ring(c,x+a*s,y+b*s,4*s,'#7fd3ff'));[[-12,10],[0,14],[12,10]].forEach(([a,b])=>AK.ring(c,x+a*s,y+b*s,3.5*s,'#d9b45a'));c.fillStyle='#9a9ca3';c.fillRect(x-4*s,y-38*s,8*s,7*s)},
+ edison(c,x,y,s=1){c.fillStyle='#e9e4d6';c.beginPath();c.roundRect(x-32*s,y-32*s,64*s,64*s,10*s);c.fill();c.fillStyle='#8f8a7c';c.fillRect(x-17*s,y-16*s,7*s,22*s);c.fillRect(x+10*s,y-16*s,7*s,22*s);c.beginPath();c.arc(x,y+18*s,6*s,0,Math.PI,true);c.fillRect(x-6*s,y+18*s,12*s,6*s);c.fill()},
+ /* a coil seen from the side: n loops, each tagged over/under */
+ coil(c,cx,cy,loops,r){const n=loops.length;loops.forEach((l,i)=>{const off=(i-(n-1)/2)*Math.min(7,120/Math.max(1,n)),rot=l.t==='o'?-.09:.09,s=l.sz||1;c.strokeStyle=l.bad?'#c8664a':(l.t==='o'?'#d9d4c6':'#a9b4c2');c.lineWidth=7;c.beginPath();c.ellipse(cx+off,cy,r*s,r*1.25*s,rot,0,Math.PI*2);c.stroke();c.strokeStyle='#0005';c.lineWidth=1.5;c.stroke();
+   /* where the cable crosses itself: over loops cross on top, under loops cross underneath */
+   const ang=l.t==='o'?-Math.PI/2:Math.PI/2,x=cx+off+Math.cos(ang+rot)*r*s*.0,y=cy+Math.sin(ang)*r*1.25*s;c.fillStyle=l.bad?'#c8664a':(l.t==='o'?'#d9d4c6':'#a9b4c2');c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fill()});
+  if(n){AK.label(c,'over',cx-r-34,cy-r*1.1,{s:13,col:'#d9d4c6'});AK.label(c,'under',cx-r-34,cy+r*1.1+12,{s:13,col:'#a9b4c2'})}},
+ tape(c,x,y,w,a){c.save();c.translate(x,y);c.rotate(a||0);c.fillStyle='#1a1a1a';c.fillRect(-w/2,-9,w,18);c.fillStyle='#2a2a2a';for(let i=-w/2;i<w/2;i+=6)c.fillRect(i,-9,2,18);c.restore()},
+ ramp(c,x,y,w,a){c.save();c.translate(x,y);c.rotate(a||0);c.fillStyle='#f2c230';c.fillRect(-w/2,-22,w,44);c.fillStyle='#111';for(let i=-w/2+6;i<w/2;i+=22){c.beginPath();c.moveTo(i,-22);c.lineTo(i+11,-22);c.lineTo(i+3,22);c.lineTo(i-8,22);c.closePath();c.fill()}c.restore()},
+ person(c,x,y,col){c.fillStyle=col||'#5b7fa8';c.beginPath();c.arc(x,y-26,9,0,Math.PI*2);c.fill();c.fillRect(x-8,y-16,16,22);c.fillRect(x-7,y+6,5,16);c.fillRect(x+2,y+6,5,16)},
+ check(c,x,y,ok){c.lineWidth=5;c.strokeStyle=ok?'#82ad8b':'#c8664a';c.beginPath();if(ok){c.moveTo(x-12,y);c.lineTo(x-3,y+10);c.lineTo(x+14,y-10)}else{c.moveTo(x-11,y-11);c.lineTo(x+11,y+11);c.moveTo(x+11,y-11);c.lineTo(x-11,y+11)}c.stroke()},
+ ease:k=>k<0?0:k>1?1:k*k*(3-2*k)
+};
+
+/* ---------- the courses ---------- */
+const COURSES=[
+ {id:'cables',n:'Know your cables',ic:'🔌',stat:'TEC',xp:80,blurb:'XLR, quarter-inch, BNC, Ethernet, SMPTE fiber and power. What each one is and what it carries.',
+  steps:[
+   {t:'Every show runs on cable. Before you can run it, you have to know it on sight. Here are the six you will handle most.',d:(c,k)=>{AK.title(c,'Know your cables','Course 1 of 4');const f=[[AK.xlrM,'XLR'],[AK.trs,'Quarter-inch'],[AK.bnc,'BNC / SDI'],[AK.rj45,'Ethernet'],[AK.smpte,'SMPTE fiber'],[AK.edison,'Power']];f.forEach(([fn,n],i)=>{if(k*7>i+.5){const x=130+(i%3)*190,y=i<3?150:265;c.globalAlpha=Math.min(1,k*7-i-.5);if(i===1)fn(c,x+30,y,.6,1);else fn(c,x,y,.8);AK.label(c,n,x,y+52,{s:14,col:'#c4c0b8'});c.globalAlpha=1}})}},
+   {t:'XLR. Three pins, balanced audio. Mics, line level and DMX lighting data all ride on it. Signal flows out of the male end and into the female end.',d:(c,k)=>{AK.title(c,'XLR','Balanced audio · 3 pins');AK.xlrM(c,190,200,1.4);AK.xlrF(c,450,200,1.4);AK.label(c,'Male: the output side',190,300,{col:'#9b978f'});AK.label(c,'Female: the input side',450,300,{col:'#9b978f'});const x=260+120*AK.ease(k*1.4%1);AK.arrow(c,260,200,Math.max(262,x),200)}},
+   {t:'Pin one is ground, pin two is hot, pin three is cold. Balanced means hot and cold cancel out noise picked up along the run, so an XLR can go long distances quietly.',d:(c,k)=>{AK.title(c,'Inside an XLR','1 ground · 2 hot · 3 cold');AK.xlrF(c,170,200,1.8);[['1  Ground','#9b978f'],['2  Hot  (+)','#d9a04a'],['3  Cold  (−)','#7fb2d9']].forEach(([t,col],i)=>{if(k*4>i)AK.label(c,t,330,150+i*50,{a:'left',b:1,s:20,col})});c.strokeStyle='#d9a04a';c.lineWidth=3;c.beginPath();for(let x=330;x<600;x+=4)c.lineTo(x,320+Math.sin(x/10+k*20)*10);c.stroke()}},
+   {t:'Quarter-inch. TS has two contacts and is unbalanced, like a guitar cable. TRS adds a ring, so it can carry balanced mono or stereo headphones. Count the black bands.',d:(c,k)=>{AK.title(c,'Quarter-inch: TS and TRS','Count the bands');AK.trs(c,300,190,1.6)}},
+   {t:'BNC carries SDI video. It is seventy-five ohm cable, and you push and twist the bayonet a quarter turn to lock it. One coax carries full HD, and twelve-G SDI carries 4K.',d:(c,k)=>{AK.title(c,'BNC for SDI video','75 ohm · push and twist to lock');c.save();c.translate(320,200);c.rotate(AK.ease(k*1.5%1)*Math.PI/2);AK.bnc(c,0,0,2);c.restore();AK.label(c,'¼ turn',470,200,{col:ACC,b:1})}},
+   {t:'Ethernet. Network, Dante audio and intercom ride on it. A single copper run tops out around one hundred meters. On stage we use the locking etherCON shell so it cannot pull out.',d:(c,k)=>{AK.title(c,'Ethernet and etherCON','100 m max per copper run');AK.rj45(c,190,200,1.8);c.fillStyle='#2b2c31';c.fillRect(300,196,260*AK.ease(k),8);AK.label(c,(Math.round(AK.ease(k)*100))+' m',430,240,{b:1,s:22,col:k>.95?'#c8664a':ACC})}},
+   {t:'SMPTE fiber runs from a broadcast camera to its CCU. One cable carries video both ways, power, tally and the comms headset. Fiber ends are glass, so cap them every time.',d:(c,k)=>{AK.title(c,'SMPTE hybrid fiber','Camera to CCU · cap the ends');AK.smpte(c,170,200,1.5);['Video out and return','Power','Tally light','Intercom'].forEach((t,i)=>{if(k*5>i)AK.label(c,'•  '+t,300,150+i*42,{a:'left',s:19})})}},
+   {t:'Power. Edison stingers and powerCON feed gear. Never daisy chain power strips, keep power runs separate from audio, and if two have to cross, cross them at ninety degrees.',d:(c,k)=>{AK.title(c,'Power','Separate from audio · cross at 90°');AK.edison(c,150,210,1.4);AK.cable(c,[[260,150],[600,150]],'#3a3b42',9);AK.cable(c,[[430,90],[430,320]],'#6b4a2a',9);AK.label(c,'Audio',600,140,{a:'right',s:13,col:'#9b978f'});AK.label(c,'Power',440,330,{a:'left',s:13,col:'#9b978f'});if(k>.4){c.strokeStyle=ACC;c.lineWidth=2;c.strokeRect(410,130,40,40);AK.label(c,'90°',470,128,{b:1,col:ACC})}}}
+  ],drill:'connectors'},
+ {id:'wrap',n:'Over-under wrap',ic:'🌀',stat:'TEC',xp:100,blurb:'The one way to coil cable on a pro crew. No twists, no kinks, and it throws out straight every time.',
+  steps:[
+   {t:'Every cable you strike gets coiled over-under. Done right, the cable lies flat, never kinks, and throws out straight the next time someone runs it.',d:(c,k)=>{AK.title(c,'Over-under','The pro way to coil');AK.coil(c,320,210,Array.from({length:Math.floor(1+k*10)},(_,i)=>({t:i%2?'u':'o'})),70)}},
+   {t:'Never wrap cable around your elbow. Every loop puts a full twist in it. The twists add up, the cable kinks, and the copper inside breaks over time.',d:(c,k)=>{AK.title(c,'Never the elbow','Every loop adds a twist');AK.person(c,180,250,'#7a6a5a');c.strokeStyle='#d9d4c6';c.lineWidth=6;for(let i=0;i<Math.floor(k*6)+1;i++){c.beginPath();c.ellipse(196,208,36,14,.6,0,Math.PI*2);c.stroke()}const tw=Math.min(1,k*1.2);AK.label(c,'Twist',470,140,{b:1});c.fillStyle='#2b2c31';c.fillRect(390,160,160,16);c.fillStyle='#c8664a';c.fillRect(390,160,160*tw,16);if(k>.6)AK.check(c,470,230,false)}},
+   {t:'Loop one is the over. Hold the cable in one hand, bring the other hand out and back to form a normal loop, giving the cable a small roll with your fingers so it lays flat.',d:(c,k)=>{AK.title(c,'Loop 1: OVER','A normal loop with a small roll');AK.coil(c,320,215,[{t:'o',sz:.2+.8*AK.ease(k)}],80);AK.label(c,'OVER',320,348,{b:1,s:24,col:'#d9d4c6'});AK.arrow(c,430,140,430+30*Math.cos(k*6),140+30*Math.sin(k*6),'#d9d4c6')}},
+   {t:'Loop two is the under. Flip your wrist so the cable comes up from underneath, then lay the loop on top. This roll goes the opposite way and cancels the twist from the over.',d:(c,k)=>{AK.title(c,'Loop 2: UNDER','Flip the wrist · opposite roll');AK.coil(c,320,215,[{t:'o'},{t:'u',sz:.2+.8*AK.ease(k)}],80);AK.label(c,'UNDER',320,348,{b:1,s:24,col:'#a9b4c2'});AK.arrow(c,430,140,430+30*Math.cos(-k*6),140+30*Math.sin(-k*6),'#a9b4c2')}},
+   {t:'Then over, under, over, under, all the way down. Keep the loops the same size. If you lose track, look at the last loop: if it sits inside, the next one is the other kind.',d:(c,k)=>{AK.title(c,'Keep alternating','Same size loops');const n=Math.floor(2+k*10);AK.coil(c,320,210,Array.from({length:n},(_,i)=>({t:i%2?'u':'o'})),72);AK.label(c,n%2?'next: UNDER':'next: OVER',320,335,{b:1,s:20,col:ACC});c.fillStyle='#2b2c31';c.fillRect(480,300,130,12);c.fillStyle='#82ad8b';c.fillRect(480,300,6,12);AK.label(c,'Twist: zero',545,290,{s:13,col:'#82ad8b'})}},
+   {t:'Finish with the tie line or velcro on the cable, wrapped around the coil, not tucked through it. Check both ends are clean, then it goes in the case.',d:(c,k)=>{AK.title(c,'Tie it off','Velcro around the coil');AK.coil(c,320,210,Array.from({length:12},(_,i)=>({t:i%2?'u':'o'})),72);c.fillStyle='#c8664a';const h=40*AK.ease(k);c.fillRect(300,210-h/2-90*0,40,h);AK.label(c,'velcro',320,300,{s:14,col:'#c8664a'});if(k>.7)AK.check(c,470,200,true)}},
+   {t:'To throw it out, hold the end and toss the coil. If it was wrapped over-under it unrolls in a straight line, with no knots. That is how a crew can tell who wrapped it.',d:(c,k)=>{AK.title(c,'Throw it out','Straight, no knots');const x=120+420*AK.ease(k);AK.cable(c,[[120,260],[x,260]],'#2a2b30',8);if(k<.95)AK.coil(c,x,230,Array.from({length:Math.max(1,Math.floor(10*(1-k)))},(_,i)=>({t:i%2?'u':'o'})),30)}}
+  ],drill:'wrap'},
+ {id:'run',n:'Running cable safely',ic:'🦺',stat:'TEC',xp:90,blurb:'Where cable goes, how to cross a walkway, gaff not duct, service loops and labels.',
+  steps:[
+   {t:'A cable run is a trip hazard until you make it safe. The rule is simple: walls, edges and corners first. Never across a walkway if you can go around it.',d:(c,k)=>{AK.bg(c,'#1a1c20');c.fillStyle='#2a2c33';c.fillRect(260,0,120,AC_H);AK.label(c,'WALKWAY',320,340,{b:1,s:13,col:'#77797f'});AK.box(c,40,60,120,50,'Stage box');AK.box(c,480,250,120,50,'FOH');const p=[[100,110],[100,330],[230,330],[230,10],[410,10],[410,330],[540,330],[540,300]];AK.title(c,'Run it along the edges','Walls first, never the walkway');const n=Math.max(2,Math.floor(p.length*AK.ease(k))+1);AK.cable(c,p.slice(0,Math.min(n,p.length)),'#3a3b42',7);if(k>.5){AK.cable(c,[[100,110],[100,180],[540,180],[540,250]],'#c8664a',4);AK.check(c,320,180,false)}c.fillStyle='#1a1c20cc';c.fillRect(150,18,340,64);AK.title(c,'Run it along the edges','Walls first, never the walkway')}},
+   {t:'When you have to cross a path, use a cable ramp. People and carts roll over it, and the cable sits protected in its channel. Tape is not a crossing.',d:(c,k)=>{AK.bg(c,'#1a1c20');AK.title(c,'Crossing a path','Cable ramp, every time');c.fillStyle='#2a2c33';c.fillRect(0,140,AC_W,90);AK.cable(c,[[320,0],[320,AC_H]],'#3a3b42',7);AK.ramp(c,320,185,140*AK.ease(k*1.5),Math.PI/2);if(k>.5){AK.person(c,180+200*(k-.5)*2,205,'#8a9bb0')}c.fillStyle='#1a1c20cc';c.fillRect(170,18,300,64);AK.title(c,'Crossing a path','Cable ramp, every time')}},
+   {t:'Tape cable down with gaff tape, never duct tape. Gaff holds, tears by hand and peels off clean. Duct tape leaves sticky residue on the floor and on the cable.',d:(c,k)=>{AK.bg(c,'#22242a');AK.title(c,'Gaff, not duct','Holds, tears by hand, peels clean');AK.cable(c,[[60,200],[580,200]],'#3a3b42',8);[150,320,490].forEach((x,i)=>{if(k*4>i+.3)AK.tape(c,x,200,60,0)});AK.label(c,'every few feet, and at every edge it could catch',320,270,{s:15,col:'#9b978f'})}},
+   {t:'Leave a service loop at both ends, a little slack coiled near the gear. When someone bumps a stand or moves a camera, the loop takes the pull, not the connector.',d:(c,k)=>{AK.title(c,'Service loop','Slack at both ends');AK.box(c,470,150,130,70,'Console');AK.cable(c,[[40,185],[330,185]],'#3a3b42',7);c.strokeStyle='#3a3b42';c.lineWidth=7;c.beginPath();c.ellipse(380,215,40*AK.ease(k),26*AK.ease(k),0,0,Math.PI*2);c.stroke();AK.cable(c,[[330,185],[360,195]],'#3a3b42',7);AK.cable(c,[[420,200],[470,185]],'#3a3b42',7)}},
+   {t:'Label both ends with what it is and where it goes, like CAM 2 or MIC 7. When something goes wrong mid show, nobody has to trace a cable across the building.',d:(c,k)=>{AK.title(c,'Label both ends','CAM 2 · MIC 7 · DMX 1');AK.cable(c,[[80,200],[560,200]],'#3a3b42',8);[[90,'CAM 2'],[550,'CAM 2']].forEach(([x,t],i)=>{if(k*3>i){c.fillStyle='#f2efe6';c.fillRect(x-36,182,72,36);AK.label(c,t,x,206,{b:1,col:'#111'})}})}},
+   {t:'And keep audio away from power. Run them apart, and if they have to meet, cross at ninety degrees. Running them side by side is how hum gets into a mix.',d:(c,k)=>{AK.title(c,'Audio away from power','Apart, or cross at 90°');AK.cable(c,[[60,140],[580,140]],'#3a3b42',8);AK.cable(c,[[60,260],[580,260]],'#6b4a2a',8);AK.label(c,'Audio',60,124,{a:'left',s:13,col:'#9b978f'});AK.label(c,'Power',60,288,{a:'left',s:13,col:'#9b978f'});c.strokeStyle='#82ad8b';c.lineWidth=2;c.setLineDash([6,6]);c.beginPath();c.moveTo(320,150);c.lineTo(320,250);c.stroke();c.setLineDash([]);AK.label(c,'distance',332,205,{a:'left',s:14,col:'#82ad8b'})}}
+  ],drill:'run'},
+ {id:'flow',n:'Signal flow',ic:'🎛️',stat:'TEC',xp:90,blurb:'Follow the picture from the camera to the screen and the sound from the mic to the speakers.',
+  steps:[
+   {t:'Signal flow is the order a signal travels. When something breaks, you follow it from the source down the line until you find where it stops.',d:(c,k)=>{AK.title(c,'Signal flow','Source to destination');const B=['Source','Cable','Processing','Output'];B.forEach((t,i)=>{if(k*5>i){AK.box(c,40+i*150,150,120,60,t,i<=k*5-1?ACC:null);if(i)AK.arrow(c,40+i*150-28,180,40+i*150-4,180)}})}},
+   {t:'Video. The camera sends its picture down SMPTE fiber to its CCU. The CCU is where the shader sets exposure and color. From there SDI goes to the switcher.',d:(c,k)=>{AK.title(c,'Video: camera to switcher','Camera → fiber → CCU → SDI → switcher');const B=['Camera','CCU','Switcher'];B.forEach((t,i)=>{AK.box(c,60+i*200,150,140,60,t,k*3>i?ACC:null)});AK.label(c,'SMPTE fiber',230,140,{s:13,col:'#7fd3ff'});AK.label(c,'SDI',430,140,{s:13,col:'#9b978f'});const x=200+400*(k%1);AK.ring(c,Math.min(x,600),180,6,ACC)}},
+   {t:'The director picks a shot and the switcher puts it on program. Program goes out to the stream encoder, the recorder and the video board.',d:(c,k)=>{AK.title(c,'Video: switcher out','Program → stream · record · board');AK.box(c,40,150,150,60,'Switcher',ACC);['Stream','Record','Video board'].forEach((t,i)=>{if(k*4>i+.5){AK.box(c,420,60+i*100,170,56,t);AK.arrow(c,195,180,415,88+i*100)}})}},
+   {t:'Audio. A mic plugs into the stage box. The snake carries every channel to the console at front of house. The console mixes it and sends it to the amps and speakers, and a feed to the broadcast.',d:(c,k)=>{AK.title(c,'Audio: mic to speakers','Mic → stage box → snake → console → PA');const B=['Mic','Stage box','Console','PA'];B.forEach((t,i)=>{AK.box(c,20+i*158,160,130,56,t,k*4>i?ACC:null);if(i)AK.arrow(c,20+i*158-26,188,20+i*158-4,188)});AK.label(c,'snake',336,150,{s:13,col:'#9b978f'})}},
+   {t:'When there is no signal, start at the source and walk down the line. Is the camera on, is the fiber seated, is the CCU powered, is the switcher input routed. Fix the first link that fails.',d:(c,k)=>{AK.title(c,'Troubleshooting','Walk the line from the source');const B=['Camera','Fiber','CCU','Switcher'];const bad=2;B.forEach((t,i)=>{AK.box(c,30+i*155,160,130,56,t,i===Math.floor(k*4)?ACC:null);if(k*4>i+.6)AK.check(c,95+i*155,250,i!==bad)})}}
+  ],drill:'flow'}
+];
+
+/* ---------- lesson player ---------- */
+function acOpen(html){$('#overlay').hidden=false;$('#overlay').innerHTML=html;const cv=$('#acc');return cv.getContext('2d')}
+function acShell(title,sub){return `<div style="max-width:900px;margin:0 auto"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="margin:0">${esc(title)}</h2><span class="small muted" id="acsub">${esc(sub||'')}</span></div>
+ <canvas id="acc" width="${AC_W}" height="${AC_H}" style="width:100%;display:block;margin:8px 0;border-radius:12px;border:2px solid #3a3b42;aspect-ratio:16/9;background:#000"></canvas>
+ <div id="accap" style="min-height:3.2em;font-size:17px;line-height:1.45;background:#1b1c21;border-radius:10px;padding:10px 14px"></div>
+ <div id="acctl" class="mgbar" style="margin-top:10px;max-width:none"></div></div>`}
+function playLesson(co,done){
+ let i=0,t0=performance.now(),paused=false,pausedAt=0;const born=performance.now();
+ const c=acOpen(acShell(co.n,'Lesson'));
+ const dur=s=>Math.max(5200,s.t.length*62);
+ const ctl=$('#acctl');
+ ctl.innerHTML=`<span><button id="acprev">◀ Back</button> <button id="acplay">Pause</button> <button id="acnext" class="primary">Next ▶</button></span><span><button id="acvoice">${acVoice?'Voice on':'Voice off'}</button> <button id="acskip">Skip to practice</button> <button id="acx">Exit (B)</button></span>`;
+ const go=n=>{i=n;t0=performance.now();paused=false;$('#acplay').textContent='Pause';if(i>=co.steps.length){acHush();OV=null;done();return}$('#accap').textContent=co.steps[i].t;$('#acsub').textContent=`Part ${i+1} of ${co.steps.length}`;acSpeak(co.steps[i].t)};
+ $('#acprev').onclick=()=>go(Math.max(0,i-1));$('#acnext').onclick=()=>go(i+1);
+ $('#acplay').onclick=()=>{paused=!paused;if(paused){pausedAt=performance.now();acHush()}else{t0+=performance.now()-pausedAt}$('#acplay').textContent=paused?'Play':'Pause'};
+ $('#acvoice').onclick=()=>{acVoice=!acVoice;try{localStorage.setItem('sd_ac_voice',acVoice?'1':'0')}catch(e){}$('#acvoice').textContent=acVoice?'Voice on':'Voice off';if(acVoice)acSpeak(co.steps[i].t);else acHush()};
+ $('#acskip').onclick=()=>{acHush();OV=null;done()};
+ const exit=()=>{acHush();closeOV()};$('#acx').onclick=exit;
+ go(0);
+ OV={live:false,update(dt){if(!$('#acc'))return;if(just('b')){exit();return}if(just('a')){go(i+1);return}if(just('right')){go(i+1);return}if(just('left')){go(Math.max(0,i-1));return}
+  const now=paused?pausedAt:performance.now(),s=co.steps[i];if(!s)return;const k=Math.min(1,(now-t0)/dur(s));
+  AK.bg(c);AK.grid(c);s.d(c,k);
+  /* letterbox bars slide away at the start, like a cutscene */
+  const bars=Math.max(0,1-(performance.now()-born)/900);if(bars>0){c.fillStyle='#000';c.fillRect(0,0,AC_W,60*bars);c.fillRect(0,AC_H-60*bars,AC_W,60*bars)}
+  c.fillStyle='#ffffff22';c.fillRect(0,AC_H-4,AC_W,4);c.fillStyle=ACC;c.fillRect(0,AC_H-4,AC_W*((i+k)/co.steps.length),4);
+  if(!paused&&k>=1&&now-t0>dur(s)+900)go(i+1)}};
+}
+
+/* ---------- drills ---------- */
+function drillQuiz(co,qs,done){
+ let i=0,score=0,picked=null;
+ const c=acOpen(acShell(co.n,'Practice'));
+ const show=()=>{picked=null;const q=qs[i];$('#acsub').textContent=`Question ${i+1} of ${qs.length}`;$('#accap').textContent=q.q;
+  $('#acctl').innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;width:100%">${q.o.map((o,j)=>`<button data-o="${j}" style="text-align:left;padding:12px">${esc(o)}</button>`).join('')}</div>`;
+  $('#acctl').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>answer(+b.dataset.o))};
+ const answer=j=>{if(picked!==null)return;picked=j;const q=qs[i],ok=j===q.a;if(ok)score++;beep(ok?880:220,.15);
+  $('#acctl').querySelectorAll('[data-o]').forEach(b=>{const n=+b.dataset.o;if(n===q.a)b.style.borderColor='#82ad8b';if(n===j&&!ok)b.style.borderColor='#c8664a';b.disabled=true});
+  $('#accap').innerHTML=`<b style="color:${ok?'#82ad8b':'#c8664a'}">${ok?'Right.':'Not quite.'}</b> ${esc(q.why)}`;acSpeak((ok?'Right. ':'Not quite. ')+q.why);
+  $('#acctl').insertAdjacentHTML('beforeend',`<div style="width:100%;text-align:right;margin-top:6px"><button class="primary" id="acnq">${i+1<qs.length?'Next question ▶':'Finish'}</button></div>`);$('#acnq').onclick=next};
+ const next=()=>{i++;acHush();if(i>=qs.length){OV=null;done(score/qs.length);return}show()};
+ show();
+ OV={live:false,update(){if(!$('#acc'))return;if(just('b')){acHush();closeOV();return}if(just('a')&&picked!==null){next();return}AK.bg(c);AK.grid(c);const q=qs[i];if(q&&q.d)q.d(c,picked===null?null:picked===q.a)}};
+}
+const AC_DRILL={
+ connectors:(co,done)=>drillQuiz(co,[
+  {q:'What is this connector?',d:c=>AK.xlrM(c,320,180,2),o:['XLR male','BNC','etherCON','SMPTE'],a:0,why:'Three pins in a metal shell is an XLR. Pins showing means the male, output end.'},
+  {q:'You need to send SDI video from a camera to the switcher. Which connector?',d:c=>{AK.bnc(c,180,180,1.4);AK.rj45(c,460,180,1.4);AK.label(c,'A',180,280,{b:1});AK.label(c,'B',460,280,{b:1})},o:['A, the BNC','B, the RJ45','Either one','Neither, use XLR'],a:0,why:'SDI is 75 ohm coax with a BNC on each end. Push and twist a quarter turn to lock.'},
+  {q:'This quarter-inch plug has two black bands. What is it?',d:c=>AK.trs(c,300,180,1.6),o:['TS, unbalanced','TRS, three contacts','XLR','Speakon'],a:1,why:'Two bands split it into tip, ring and sleeve. That is TRS, good for balanced mono or stereo.'},
+  {q:'How far can one copper Ethernet run go before you need a switch or fiber?',d:c=>{AK.rj45(c,320,170,1.8)},o:['About 10 meters','About 100 meters','About 1,000 meters','There is no limit'],a:1,why:'Copper Ethernet tops out around one hundred meters per run.'},
+  {q:'Which cable carries video, power, tally and intercom from a broadcast camera to its CCU?',d:c=>AK.smpte(c,320,180,1.8),o:['SDI coax','Cat6','SMPTE hybrid fiber','XLR'],a:2,why:'SMPTE hybrid fiber carries all of it on one cable. Cap the glass ends every time.'},
+  {q:'An audio run and a power run have to meet. What do you do?',d:c=>{AK.cable(c,[[60,180],[580,180]],'#3a3b42',8);AK.cable(c,[[320,40],[320,320]],'#6b4a2a',8)},o:['Run them side by side and tape together','Cross them at 90 degrees','Coil the extra audio on the power cable','It does not matter'],a:1,why:'Keep them apart, and cross at ninety degrees when you must. Parallel runs pick up hum.'}
+ ],done),
+ run:(co,done)=>drillQuiz(co,[
+  {q:'Your mic run has to cross the main aisle where guests walk. What do you do?',d:c=>{AK.bg(c,'#1a1c20');c.fillStyle='#2a2c33';c.fillRect(0,130,AC_W,100);AK.cable(c,[[320,0],[320,AC_H]],'#3a3b42',7);AK.person(c,200,195,'#8a9bb0')},o:['Gaff it flat and hope','Put it under a cable ramp','Duct tape it down','Leave it, people will step over it'],a:1,why:'A ramp protects the cable and keeps people from tripping. Tape is not a crossing.'},
+  {q:'Which tape do you use to secure cable to a floor?',d:c=>{AK.tape(c,320,180,200,0)},o:['Duct tape','Gaff tape','Electrical tape','Masking tape'],a:1,why:'Gaff tears by hand and peels clean. Duct tape leaves residue on the floor and the cable.'},
+  {q:'Why leave a service loop of slack at the end of a run?',d:c=>{c.strokeStyle='#3a3b42';c.lineWidth=7;c.beginPath();c.ellipse(320,180,60,36,0,0,Math.PI*2);c.stroke()},o:['It looks neat','So a bump pulls the loop, not the connector','To make the cable longer','It is required by fire code'],a:1,why:'The slack takes the pull when someone bumps a stand, so the connector and jack stay safe.'},
+  {q:'You can run along the wall or straight across the walkway. The wall adds twenty feet. Which way?',d:c=>{AK.bg(c,'#1a1c20');c.fillStyle='#2a2c33';c.fillRect(260,0,120,AC_H)},o:['Across the walkway, it is shorter','Along the wall','Overhead, unsupported','Whichever is faster to tape'],a:1,why:'Walls and edges first. Twenty extra feet of cable beats a trip hazard in a walkway.'},
+  {q:'What goes on both ends of every run?',d:c=>{c.fillStyle='#f2efe6';c.fillRect(260,150,120,50);AK.label(c,'CAM 2',320,183,{b:1,col:'#111',s:22})},o:['A label saying what it is','A knot so it cannot pull out','Nothing','Duct tape'],a:0,why:'Label both ends so anyone can find the right cable mid show without tracing it.'}
+ ],done),
+ wrap:(co,done)=>{
+  /* coil a 12-loop cable. Pick OVER or UNDER for each loop. Doing the same kind twice in a row twists the cable. */
+  const N=12;let loops=[],twist=0,t0=performance.now(),tied=false,fin=null;
+  const c=acOpen(acShell(co.n,'Practice: coil the cable'));
+  $('#accap').textContent='Coil this cable. Alternate OVER and UNDER for all 12 loops, then tie it off. Two of the same kind in a row puts a twist in it.';
+  const ctl=()=>{$('#acctl').innerHTML=loops.length<N?`<span><button id="aco" class="primary" style="padding:14px 22px;font-size:18px">OVER (◀)</button> <button id="acu" class="primary" style="padding:14px 22px;font-size:18px;background:#a9b4c2;border-color:#a9b4c2">UNDER (▶)</button></span><span class="small muted">Loop ${loops.length+1} of ${N}</span>`:`<span><button id="act" class="primary" style="padding:14px 22px;font-size:18px">Tie it off (A)</button></span>`;
+   if($('#aco')){$('#aco').onclick=()=>add('o');$('#acu').onclick=()=>add('u')}if($('#act'))$('#act').onclick=tie};
+  const add=k=>{if(loops.length>=N||fin)return;const prev=loops[loops.length-1];const bad=prev&&prev.t===k;if(bad)twist++;loops.push({t:k,bad,sz:1});beep(bad?220:k==='o'?660:740,.08);if(bad)$('#accap').innerHTML=`<b style="color:#c8664a">Twist.</b> That was ${k==='o'?'OVER':'UNDER'} twice in a row. The next one should be ${k==='o'?'UNDER':'OVER'}.`;ctl()};
+  const tie=()=>{if(tied)return;tied=true;const secs=(performance.now()-t0)/1000;const sc=Math.max(0,1-twist/6);fin={sc,secs};
+   $('#accap').innerHTML=twist===0?`<b style="color:#82ad8b">Clean coil.</b> Twelve loops, zero twists, in ${secs.toFixed(1)} seconds. That one will throw out straight.`:`<b style="color:${twist<3?'#d9a04a':'#c8664a'}">${twist} twist${twist>1?'s':''}.</b> It will throw out with ${twist>2?'knots':'a kink or two'}. Alternate every loop.`;
+   $('#acctl').innerHTML=`<span><button id="acre">Try again</button> <button class="primary" id="acok">Finish</button></span>`;$('#acre').onclick=()=>{OV=null;AC_DRILL.wrap(co,done)};$('#acok').onclick=()=>{OV=null;done(sc)}};
+  ctl();
+  OV={live:false,update(dt){if(!$('#acc'))return;if(just('b')){closeOV();return}if(!fin){if(just('left'))add('o');if(just('right'))add('u');if(loops.length>=N&&just('a'))tie()}else if(just('a')){OV=null;done(fin.sc);return}
+   AK.bg(c);AK.grid(c);AK.label(c,'Coil',200,40,{b:1,s:18,col:ACC});AK.coil(c,200,200,loops,90);
+   if(tied){c.fillStyle='#c8664a';c.fillRect(185,150,30,100)}
+   AK.label(c,'Twist',500,60,{b:1});c.fillStyle='#2b2c31';c.fillRect(420,74,160,16);c.fillStyle=twist?'#c8664a':'#82ad8b';c.fillRect(420,74,Math.max(6,160*Math.min(1,twist/6)),16);
+   const nx=loops.length?(loops[loops.length-1].t==='o'?'UNDER':'OVER'):'OVER';if(!tied&&loops.length<N)AK.label(c,'Next: '+nx,500,150,{b:1,s:22,col:nx==='OVER'?'#d9d4c6':'#a9b4c2'});
+   AK.label(c,`${loops.length} / ${N} loops`,500,200,{s:16,col:'#9b978f'});
+   if(fin){const x=360+220*AK.ease(Math.min(1,(performance.now()-t0-fin.secs*1000)/1500));AK.cable(c,[[360,300],[x,300+(twist?Math.sin(x/9)*6*Math.min(3,twist):0)]],'#2a2b30',7)}}};
+ },
+ flow:(co,done)=>{
+  const chains=[{n:'Video: camera to the screen',s:['Camera','SMPTE fiber','CCU','SDI','Switcher','Stream encoder']},{n:'Audio: mic to the speakers',s:['Mic','XLR','Stage box','Snake','Console','Amps and PA']}];
+  let ci=0,pos=0,miss=0,tiles=[],flash=null;
+  const c=acOpen(acShell(co.n,'Practice: build the chain'));
+  const load=()=>{const ch=chains[ci];pos=0;tiles=ch.s.map((t,i)=>({t,i})).sort(()=>Math.random()-.5);$('#acsub').textContent=ch.n;$('#accap').textContent='Tap the pieces in the order the signal travels, starting at the source.';draw()};
+  const draw=()=>{$('#acctl').innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;width:100%">${tiles.map((x,j)=>`<button data-t="${j}" ${x.i<pos?'disabled':''} style="padding:12px">${esc(x.t)}</button>`).join('')}</div>`;$('#acctl').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>tap(+b.dataset.t))};
+  const tap=j=>{const x=tiles[j];if(x.i===pos){pos++;beep(700+pos*40,.07);flash={ok:1,t:performance.now()};draw();if(pos>=chains[ci].s.length){$('#accap').innerHTML=`<b style="color:#82ad8b">Signal path complete.</b> ${esc(chains[ci].s.join(' → '))}`;acSpeak('Signal path complete.');setTimeout(()=>{ci++;if(ci>=chains.length){OV=null;done(Math.max(0,1-miss/6))}else load()},1800)}}else{miss++;beep(220,.12);flash={ok:0,t:performance.now()};$('#accap').innerHTML=`<b style="color:#c8664a">Not yet.</b> ${esc(x.t)} comes later. What does the signal hit next after ${esc(pos?chains[ci].s[pos-1]:'nothing, at the very start')}?`}};
+  load();
+  OV={live:false,update(){if(!$('#acc'))return;if(just('b')){closeOV();return}AK.bg(c);AK.grid(c);const ch=chains[ci];if(!ch)return;const w=AC_W/ch.s.length;ch.s.forEach((t,i)=>{const x=6+i*w;c.fillStyle=i<pos?'#2c2a22':'#1a1b20';c.strokeStyle=i<pos?ACC:'#33343b';c.lineWidth=i<pos?3:1;c.beginPath();c.roundRect(x,150,w-14,60,8);c.fill();c.stroke();AK.label(c,i<pos?t:'?',x+(w-14)/2,186,{b:1,s:i<pos?13:22,col:i<pos?'#ecebe7':'#55565c'});if(i)AK.arrow(c,x-12,180,x-2,180,i<=pos?ACC:'#33343b')});
+   if(pos>0&&pos<ch.s.length){const x=6+(pos-1)*w+(w-14)/2+Math.sin(performance.now()/200)*6;AK.ring(c,x,240,6,ACC)}
+   if(flash&&performance.now()-flash.t<400){c.fillStyle=flash.ok?'rgba(130,173,139,.12)':'rgba(200,102,74,.18)';c.fillRect(0,0,AC_W,AC_H)}
+   AK.label(c,ch.n,AC_W/2,60,{b:1,s:22,col:ACC})}};
+ }
+};
+
+/* ---------- running a course like a mission ---------- */
+function startCourse(id){
+ const co=COURSES.find(x=>x.id===id);if(!co)return;togglePhone(false);audioInit();
+ if(!G.academy)G.academy={};
+ banner('Course: '+co.n);
+ playLesson(co,()=>AC_DRILL[co.drill](co,sc=>finishCourse(co,sc)));
+}
+function finishCourse(co,sc){
+ const rec=G.academy[co.id]||{},first=!rec.done,pass=sc>=.7;
+ rec.best=Math.max(rec.best||0,sc);if(pass)rec.done=1;G.academy[co.id]=rec;
+ let reward='';
+ if(pass&&first){xp(co.xp,'Academy: '+co.n);if(G.stats[co.stat]<10){G.stats[co.stat]++;reward=` · ${STATN[co.stat]} +1`}reward=`+${co.xp} XP`+reward}
+ save();
+ const c=acOpen(acShell(co.n,pass?'Certified':'Keep practicing'));
+ const pct=Math.round(sc*100);
+ $('#accap').innerHTML=pass?`<b style="color:#82ad8b">Course complete.</b> You scored ${pct}%.${reward?' '+reward+'.':''}`:`You scored ${pct}%. You need 70% to get certified. Watch the lesson again or go straight back to practice.`;
+ acSpeak(pass?'Course complete.':'Almost. Try it again.');
+ $('#acctl').innerHTML=`<span>${pass?'':`<button id="acagain">Practice again</button> `}<button id="acles">Watch the lesson</button></span><span><button class="primary" id="acdone">Back to the game (A)</button></span>`;
+ if($('#acagain'))$('#acagain').onclick=()=>{OV=null;AC_DRILL[co.drill](co,s=>finishCourse(co,s))};
+ $('#acles').onclick=()=>startCourse(co.id);
+ const out=()=>{acHush();closeOV();const left=COURSES.filter(x=>!(G.academy[x.id]||{}).done).length;toast(left?`${left} course${left>1?'s':''} left in Academy on your phone.`:'Every Academy course is done.')};$('#acdone').onclick=out;
+ const t0=performance.now();
+ OV={live:false,update(){if(!$('#acc'))return;if(just('a')||just('b')){out();return}const k=Math.min(1,(performance.now()-t0)/1200);AK.bg(c,'#15140f');
+  c.strokeStyle=ACC;c.lineWidth=3;c.strokeRect(30,24,AC_W-60,AC_H-48);c.strokeStyle='#d9a04a55';c.lineWidth=1;c.strokeRect(40,34,AC_W-80,AC_H-68);
+  AK.label(c,'ADV MEDIA ACADEMY',AC_W/2,82,{b:1,s:16,col:'#9b978f'});AK.label(c,pass?'CERTIFIED':'IN TRAINING',AC_W/2,130,{b:1,s:34,col:pass?ACC:'#9b978f'});
+  AK.label(c,co.n,AC_W/2,180,{b:1,s:26});AK.label(c,G.name,AC_W/2,222,{s:20,col:'#c4c0b8'});
+  c.globalAlpha=AK.ease(k);AK.label(c,pct+'%',AC_W/2,282,{b:1,s:40,col:pass?'#82ad8b':'#c8664a'});c.globalAlpha=1;
+  AK.label(c,co.ic,AC_W/2,322,{s:26})}};
+}
+window.__AC={COURSES,AK,W:AC_W,H:AC_H};
+function academyPhone(back){
+ const A=G.academy||{},done=COURSES.filter(x=>(A[x.id]||{}).done).length;
+ return back+`<h3>Academy</h3><p class="small muted">${done} of ${COURSES.length} courses done. Each one is a short lesson you watch, then a drill you play.</p>`+
+  COURSES.map(co=>{const r=A[co.id]||{};return `<div class="it"><b>${co.ic} ${esc(co.n)}${r.done?' · ✓':''}</b><span class="small muted">${esc(co.blurb)}</span>${r.best!=null?`<span class="small muted">Best ${Math.round(r.best*100)}%</span>`:''}<button data-ph="course:${co.id}">${r.done?'Play again':'Start'}</button></div>`}).join('');
+}
