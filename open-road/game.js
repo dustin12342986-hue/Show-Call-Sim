@@ -2300,8 +2300,23 @@ function rainOn(c,w,h){c.strokeStyle='rgba(200,210,230,.35)';c.beginPath();for(l
    then a certificate. Progress lives in G.academy so it saves with the career. */
 const AC_W=640,AC_H=360;
 let acVoice=(()=>{try{return localStorage.getItem('sd_ac_voice')!=='0'}catch(e){return true}})();
-function acSpeak(t){try{if(!acVoice||!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.02;u.pitch=1;speechSynthesis.speak(u)}catch(e){}}
-function acHush(){try{speechSynthesis.cancel()}catch(e){}}
+/* Narration. Recorded human voice first: if voice/manifest.json lists a clip for this
+   line, that file plays. Otherwise the best voice the device has reads it. Devices ship
+   very different voices, so we rank them: the neural "Natural" / "Online" / "Premium" /
+   "Enhanced" voices sound close to a person; the old robotic ones go last. */
+let acVoices=[],acVoiceName=(()=>{try{return localStorage.getItem('sd_ac_vname')||''}catch(e){return ''}})(),acClip=null,acRec=null;
+const AC_GOOD=[/natural/i,/neural/i,/online/i,/premium/i,/enhanced/i,/siri/i,/google us english/i,/\b(aria|jenny|ava|emma|michelle|guy|andrew|brian|christopher|eric|steffan|samantha|allison|evan|nathan|zoe|joelle)\b/i];
+function acRank(v){let sc=0;AC_GOOD.forEach((r,i)=>{if(r.test(v.name))sc+=10-i*.5});if(/^en[-_]US/i.test(v.lang))sc+=3;else if(/^en/i.test(v.lang))sc+=1;else sc-=50;if(/compact|espeak|robot|novelty|albert|bad news|bells|boing|bubbles|cellos|whisper|zarvox|trinoids|wobble|organ|superstar|ralph|fred|junior/i.test(v.name))sc-=40;if(v.localService===false)sc+=2;return sc}
+function acLoadVoices(){try{acVoices=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)).sort((a,b)=>acRank(b)-acRank(a))}catch(e){acVoices=[]}}
+try{acLoadVoices();speechSynthesis.onvoiceschanged=acLoadVoices}catch(e){}
+function acPickVoice(){return acVoices.find(v=>v.name===acVoiceName)||acVoices[0]||null}
+fetch('voice/manifest.json').then(r=>r.ok?r.json():null).then(j=>{acRec=j}).catch(()=>{});
+const acKey=t=>{let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return (h>>>0).toString(36)};
+function acSpeak(t){acHush();if(!acVoice)return;
+ const f=acRec&&acRec[acKey(t)];if(f){try{acClip=new Audio('voice/'+f);acClip.play().catch(()=>{})}catch(e){}return}
+ try{if(!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(t);const v=acPickVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=/natural|neural|online|premium|enhanced/i.test(v&&v.name||'')?1:.97;u.pitch=1;speechSynthesis.speak(u)}catch(e){}}
+function acHush(){try{speechSynthesis.cancel()}catch(e){}if(acClip){try{acClip.pause()}catch(e){}acClip=null}}
+function acVoiceSelect(){if(!acVoices.length)acLoadVoices();const cur=acPickVoice();return acVoices.length?`<select id="acvname" title="Narrator" style="max-width:220px">${acVoices.slice(0,12).map(v=>`<option ${cur&&v.name===cur.name?'selected':''}>${esc(v.name)}</option>`).join('')}</select>`:''}
 
 /* ---------- drawing kit ---------- */
 const AK={
@@ -2469,12 +2484,13 @@ function playLesson(co,done){
  const c=acOpen(acShell(co.n,co.by?'Lesson · '+co.by:'Lesson'));
  const dur=s=>Math.max(5200,s.t.length*62);
  const ctl=$('#acctl');
- ctl.innerHTML=`<span><button id="acprev">◀ Back</button> <button id="acplay">Pause</button> <button id="acnext" class="primary">Next ▶</button></span><span><button id="acvoice">${acVoice?'Voice on':'Voice off'}</button> <button id="acskip">Skip to practice</button> <button id="acx">Exit (B)</button></span>`;
+ ctl.innerHTML=`<span><button id="acprev">◀ Back</button> <button id="acplay">Pause</button> <button id="acnext" class="primary">Next ▶</button></span><span><button id="acvoice">${acVoice?'Voice on':'Voice off'}</button> ${acVoiceSelect()} <button id="acskip">Skip to practice</button> <button id="acx">Exit (B)</button></span>`;
  const go=n=>{i=n;t0=performance.now();paused=false;$('#acplay').textContent='Pause';if(i>=co.steps.length){acHush();OV=null;done();return}$('#accap').textContent=co.steps[i].t;$('#acsub').textContent=`Part ${i+1} of ${co.steps.length}`+(co.by?' · '+co.by:'');acSpeak(co.steps[i].t)};
  $('#acprev').onclick=()=>go(Math.max(0,i-1));$('#acnext').onclick=()=>go(i+1);
  $('#acplay').onclick=()=>{paused=!paused;if(paused){pausedAt=performance.now();acHush()}else{t0+=performance.now()-pausedAt}$('#acplay').textContent=paused?'Play':'Pause'};
  $('#acvoice').onclick=()=>{acVoice=!acVoice;try{localStorage.setItem('sd_ac_voice',acVoice?'1':'0')}catch(e){}$('#acvoice').textContent=acVoice?'Voice on':'Voice off';if(acVoice)acSpeak(co.steps[i].t);else acHush()};
  $('#acskip').onclick=()=>{acHush();OV=null;done()};
+ if($('#acvname'))$('#acvname').onchange=e=>{acVoiceName=e.target.value;try{localStorage.setItem('sd_ac_vname',acVoiceName)}catch(_){}acVoice=true;$('#acvoice').textContent='Voice on';acSpeak(co.steps[i].t)};
  const exit=()=>{acHush();closeOV()};$('#acx').onclick=exit;
  go(0);
  OV={live:false,update(dt){if(!$('#acc'))return;if(just('b')){exit();return}if(just('a')){go(i+1);return}if(just('right')){go(i+1);return}if(just('left')){go(Math.max(0,i-1));return}
