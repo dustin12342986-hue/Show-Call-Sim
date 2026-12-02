@@ -2849,7 +2849,7 @@ function trBuild(){
  TR.spot=new THREE.SpotLight(0xfff0d8,0,45,.13,.45,0);TR.spot.position.set(TP.lk[0],groundY(...TP.lk)+2.1,TP.lk[1]);scene.add(TR.spot,TR.spot.target);
  TR.pool=new THREE.Mesh(new THREE.CircleGeometry(1,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe6b8,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));scene.add(TR.pool);
 }
-function trClear(){if(TR.grp){scene.remove(TR.grp);TR.grp=null}if(TR.spot){scene.remove(TR.spot,TR.spot.target);TR.spot=null}if(TR.pool){scene.remove(TR.pool);TR.pool=null}TR.col.forEach(o=>{const i=COL.indexOf(o);if(i>=0)COL.splice(i,1)});TR.col=[];trHud('')}
+function trClear(){trPanelOff();if(TR.grp){scene.remove(TR.grp);TR.grp=null}if(TR.spot){scene.remove(TR.spot,TR.spot.target);TR.spot=null}if(TR.pool){scene.remove(TR.pool);TR.pool=null}TR.col.forEach(o=>{const i=COL.indexOf(o);if(i>=0)COL.splice(i,1)});TR.col=[];trHud('')}
 function trMicAt(m,x,y,z,ry,rx){m=GEAR.bake(m);const g=trAt(x,z);m.position.y=y;m.rotation.set(rx||0,ry||0,0,'YXZ');g.add(m);return m}
 function trPut(key){if(!key||!TR.grp)return;
  if(key==='micPod'){const gn=GEAR.gooseneck(.42);trPlace(gn,TP.pod[0],TP.pod[1]-.1,Math.PI,1.17)}
@@ -2875,20 +2875,21 @@ function startTraining(id){
  const go=()=>{if(W.phase!=='train')W.trainBack={x:W.p.x,z:W.p.z,yaw:W.p.yaw,ven:W.ven};
   W.phase='train';W.ven='theater';W.p.cable=null;drawLiveCable();W.cables=[];drawCables();trBuild();
   W.p.x=144;W.p.z=418;W.p.yaw=Math.PI;CAM.yaw=0;CAM.pitch=.42;W.camDist=0;
-  W.train={job,i:0,mist:0,faults:0};setTasks();hud(true);banner('TRAINING STAGE');trSay(job.intro)};
+  W.train={job,i:0,mist:0,faults:0,wi:0};trPanelOff();setTasks();hud(true);banner('TRAINING STAGE');trSay(job.intro)};
  if(W.phase==='train')go();else fadeTo('ADV Media Academy · Training stage',go);
 }
 function trainLeave(){if(W.phase!=='train')return;fadeTo('Back to the shop',()=>{trClear();const b=W.trainBack||{x:144,z:146,yaw:0,ven:'shop'};W.p.cable=null;drawLiveCable();W.cables=[];drawCables();W.p.x=b.x;W.p.z=b.z;W.p.yaw=b.yaw;W.ven=b.ven;W.phase='free';W.train=null;setTasks();hud(true)})}
 function trStep(){const T=W.train;return T&&T.job.steps[T.i]}
 function trainTasks(T){const t=W.train;if(!t)return;const s=trStep();T.push({t:`${t.job.ic} ${t.job.n} · step ${Math.min(t.i+1,t.job.steps.length)} of ${t.job.steps.length}`,done:false});
- if(s){const pos=s.k==='run'?(W.p.cable?trPos(s.to):trPos(s.from)):trPos(s.k==='focus'?s.at:s.at);T.push({t:s.k==='run'&&!W.p.cable?`Start at ${TPN[s.from]}: ${s.t}`:s.t,pos:pos.concat([.8]),hint:s.k==='run'?(W.p.cable?'Walk the route. The cable follows you. Connect at '+TPN[s.to]+'.':'Cables go along walls and upstage, never across walkways.'):''})}
+ if(s){const pos=s.k==='run'?(W.p.cable?trPos(s.to):trPos(s.from)):s.k==='walk'?trPos(s.pts[W.train.wi||0]):trPos(s.at);T.push({t:s.k==='run'&&!W.p.cable?`Start at ${TPN[s.from]}: ${s.t}`:s.t,pos:pos.concat([.8]),hint:s.k==='run'?(W.p.cable?'Walk the route. The cable follows you. Connect at '+TPN[s.to]+'.':'Cables go along walls and upstage, never across walkways.'):''})}
  T.push({t:'Mistakes so far: '+t.mist,done:false});T.push({t:'Leave any time from Academy on your phone'})}
 function trainAction(){
  const s=trStep(),p=W.p;if(!s)return null;const near=(k,r=1.9)=>{const q=trPos(k);return Math.hypot(q[0]-p.x,q[1]-p.z)<r};
  if(s.k==='run'){if(!p.cable)return near(s.from)?{l:`Plug in the ${s.cab} at ${TPN[s.from]} and start the run`,fn:()=>{const f=trPos(s.from);p.cable={pts:[[f[0],f[1]]]};beep(660,.08);setTasks();toast('Walk the route. Keep it along the walls and upstage.')}}:null;
   return near(s.to)?{l:`Connect the ${s.cab} at ${TPN[s.to]}`,fn:()=>trConnect(s)}:null}
+ if(s.k==='walk'){const i=W.train.wi||0;return near(s.pts[i],1.6)?{l:s.l+' ('+s.pn[i]+')',fn:()=>trWalkPoint(s)}:null}
  if(!near(s.at))return null;
- return {l:s.l,fn:()=>{if(s.k==='get'){beep(740,.1);toast('Got it.');trNext()}else if(s.k==='ask')trAsk(s);else if(s.k==='focus')trFocus(s)}};
+ return {l:s.l,fn:()=>{if(s.k==='get'){beep(740,.1);toast('Got it.');trNext()}else if(s.k==='ask')trAsk(s);else if(s.k==='focus')trFocus(s);else if(s.k==='dial')trDial(s);else if(s.k==='patch')trPatch(s);else if(s.k==='seq')trSeq(s)}};
 }
 function trAsk(s){const o=s.o.map((t,i)=>({t,i})).sort(()=>Math.random()-.5);
  say([{who:'Instructor',text:s.q,ch:o.map(x=>({t:x.t,fn:()=>{if(x.i===s.a){beep(880,.12);trSay('Right. '+s.why,()=>{trPut(s.put);trNext()})}else{W.train.mist++;beep(220,.2);setTasks();trSay('Not quite. '+s.why+' Try it again.')}}}))}]);acSpeak(s.q)}
@@ -3402,3 +3403,141 @@ const SAFETY_COURSES=[
   drill:[{type:'order',chains:[{n:'Sign-in chain',s:['Crew sign-in','Labor coordinator assigns','Stagehands in position','Halftime reset on time'],cap:'Put the handoff chain in order, first link to last.',ok:'Chain holds.'},{n:'Audio chain',s:['A2 RF walk test','Clean frequencies','A1 gain staging','Producer clears the anthem cue'],cap:'Put the audio chain in order, first link to last.',ok:'Chain holds.'}]}]}];
 COURSES.push(...SEAT_COURSES,...SAFETY_COURSES);
 window.__TR.tick=()=>sopTick();
+
+/* ================= HANDS-ON TOOLS: dials with live meters, patch bay, procedures, walk tests ================= */
+function trPanel(html){let p=$('#trpanel');if(!p){p=document.createElement('div');p.id='trpanel';p.style.cssText='position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,96vw);background:rgba(16,17,21,.95);border:1px solid #3a3b42;border-radius:14px;padding:12px 14px;z-index:6;font-size:15px';($('#ui')||document.body).appendChild(p)}
+ p.innerHTML=html;p.hidden=!html;return p}
+function trPanelOff(){const p=$('#trpanel');if(p){p.innerHTML='';p.hidden=true}}
+function trOk(s,msg){trPanelOff();OV=null;beep(990,.12);trSay(msg||('Locked in. '+s.why),()=>{trPut(s.put);trNext()})}
+function trMiss(msg){W.train.mist++;setTasks();beep(220,.2);toast(msg)}
+/* default meter: a scale with the target band in green and the needle */
+function meterScale(c,s,v){const W_=c.canvas.width,H=c.canvas.height,f=x=>12+(x-s.min)/(s.max-s.min)*(W_-24);c.fillStyle='#14151a';c.fillRect(0,0,W_,H);
+ c.fillStyle='#22242b';c.fillRect(12,H/2-8,W_-24,16);c.fillStyle='rgba(130,173,139,.55)';c.fillRect(f(s.target[0]),H/2-8,f(s.target[1])-f(s.target[0]),16);
+ const ok=v>=s.target[0]&&v<=s.target[1];c.fillStyle=ok?'#82ad8b':'#d9a04a';c.fillRect(f(v)-2,H/2-16,4,32);
+ c.fillStyle='#9b978f';c.font='11px system-ui';c.textAlign='left';c.fillText(s.min+(s.unit||''),12,H-6);c.textAlign='right';c.fillText(s.max+(s.unit||''),W_-12,H-6);c.textAlign='left'}
+function trDial(s){const st={v:s.start!=null?s.start:s.min,hold:0},fmt=v=>(s.fmt?s.fmt(v):(Math.round(v*100)/100)+(s.unit||''));
+ const draw=()=>{const c=$('#trm').getContext('2d');(s.meter||meterScale)(c,s,st.v);$('#trv').textContent=fmt(st.v);$('#trf').textContent=s.fb?s.fb(st.v):''};
+ trPanel(`<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="color:var(--accent)">${esc(s.title||s.t)}</b><span id="trv" style="font-size:20px;font-weight:700"></span></div>
+  <div class="small muted" style="margin:4px 0 6px">${esc(s.q)}</div><canvas id="trm" width="520" height="90" style="width:100%;height:auto;border-radius:8px;display:block"></canvas>
+  <div id="trf" class="small" style="min-height:1.4em;margin:6px 0"></div>
+  <div style="display:flex;gap:8px"><button id="trminus" style="flex:1;font-size:20px">−</button><button id="trplus" style="flex:1;font-size:20px">+</button><button id="trset" class="primary" style="flex:2">Lock it in (${TOUCH?'A':'E'})</button></div>`);
+ const bump=d=>{st.v=s.mult?clamp(Math.round(st.v*Math.pow(s.mult,d)),s.min,s.max):clamp(Math.round((st.v+d*s.step)/s.step)*s.step,s.min,s.max);s.live&&s.live(st.v);draw()};
+ const rep=(el,d)=>{let t=null;const go=()=>{bump(d);t=setTimeout(go,t?60:350)};el.onpointerdown=e=>{e.preventDefault();go()};el.onpointerup=el.onpointerleave=el.onpointercancel=()=>{clearTimeout(t);t=null}};
+ rep($('#trminus'),-1);rep($('#trplus'),1);
+ const lock=()=>{const v=st.v,ok=s.check?s.check(v):v>=s.target[0]&&v<=s.target[1];if(ok){trOk(s,(s.ok||'Locked in.')+' '+s.why)}else trMiss(s.miss?s.miss(v):'Not there yet. '+(s.fb?s.fb(v):''))};
+ $('#trset').onclick=lock;draw();acSpeak(s.q);
+ OV={live:false,update(dt){if(!$('#trm')){OV=null;return}if(W.f++%3===0&&s.meter)draw();if(just('b')){trPanelOff();OV=null;return}if(just('a')){lock();return}const d=(K.right||K.up?1:0)-(K.left||K.down?1:0);if(d){st.hold+=dt;if(st.hold>140||st.hold===dt){bump(d*(st.hold>1200?5:1));if(st.hold>140)st.hold=1}}else st.hold=0}}}
+/* patch bay: pick a source, then the input the input list says */
+function trPatch(s){const done={},srcs=Object.keys(s.map);let sel=null;
+ const draw=()=>{trPanel(`<b style="color:var(--accent)">${esc(s.title||s.t)}</b><div class="small muted" style="margin:4px 0 8px">${esc(s.q)}</div>
+  <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px"><div><div class="small muted">Input list</div>${srcs.map(k=>`<button data-src="${esc(k)}" style="display:block;width:100%;text-align:left;margin:3px 0;${sel===k?'border-color:var(--accent)':''};${done[k]?'opacity:.45':''}" ${done[k]?'disabled':''}>${done[k]?'✓ ':''}${esc(k)} → ${s.map[k]}</button>`).join('')}</div>
+  <div><div class="small muted">${esc(s.box||'Stage box inputs')}</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:3px">${[...Array(s.n||16)].map((_,i)=>{const used=Object.entries(done).find(([k,v])=>v===i+1);return `<button data-in="${i+1}" style="padding:8px 0;${used?'background:#2c2a22;border-color:var(--accent)':''}">${i+1}${used?'<br><span class="small">'+esc(used[0].slice(0,6))+'</span>':''}</button>`}).join('')}</div></div></div>`);
+  document.querySelectorAll('#trpanel [data-src]').forEach(b=>b.onclick=()=>{sel=b.dataset.src;draw()});
+  document.querySelectorAll('#trpanel [data-in]').forEach(b=>b.onclick=()=>{if(!sel){toast('Pick a source from the input list first.');return}const n=+b.dataset.in;if(n===s.map[sel]){done[sel]=n;beep(700+Object.keys(done).length*30,.06);sel=null;if(Object.keys(done).length===srcs.length){trOk(s,'Patch is clean. '+s.why);return}}else{trMiss(`${sel} is not input ${n}. Check the input list.`)}draw()})};
+ draw();acSpeak(s.q);OV={live:false,update(){if(just('b')){trPanelOff();OV=null}}}}
+/* procedure: tap the steps in the right order with your hands on the gear */
+function trSeq(s){const order=s.seq,tiles=order.map((t,i)=>({t,i})).sort(()=>Math.random()-.5);let pos=0;
+ const draw=()=>{trPanel(`<b style="color:var(--accent)">${esc(s.title||s.t)}</b><div class="small muted" style="margin:4px 0 8px">${esc(s.q)}</div>
+  <div class="small" style="margin-bottom:6px">${order.slice(0,pos).map((t,i)=>`${i+1}. ${esc(t)}`).join(' · ')||'&nbsp;'}</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px">${tiles.map((x,j)=>`<button data-t="${j}" ${x.i<pos?'disabled style="opacity:.35"':''}>${esc(x.t)}</button>`).join('')}</div>`);
+  document.querySelectorAll('#trpanel [data-t]').forEach(b=>b.onclick=()=>{const x=tiles[+b.dataset.t];if(x.i===pos){pos++;beep(650+pos*40,.06);if(pos>=order.length){trOk(s,'Done right. '+s.why);return}}else trMiss(`Not yet: "${x.t}" comes later.`);draw()})};
+ draw();acSpeak(s.q);OV={live:false,update(){if(just('b')){trPanelOff();OV=null}}}}
+/* ---------- meters with real feedback ---------- */
+const MTR={
+ /* console channel: talker peaks move with gain */
+ peak:(base)=>(c,s,v)=>{const W_=c.canvas.width,H=c.canvas.height;c.fillStyle='#14151a';c.fillRect(0,0,W_,H);const pk=base+v+Math.sin(performance.now()/180)*2.5,f=x=>12+(x+60)/60*(W_-24);
+  for(let d=-60;d<0;d+=1.5){const on=d<pk;c.fillStyle=!on?'#22242b':d>-6?'#c8664a':d>-18?'#d9a04a':'#82ad8b';c.fillRect(f(d),H/2-10,(W_-24)/40-2,20)}
+  c.strokeStyle='#ecebe7';c.strokeRect(f(-18),H/2-14,f(-12)-f(-18),28);c.fillStyle='#9b978f';c.font='11px system-ui';['-60','-48','-36','-24','-18','-12','-6','0'].forEach(t=>c.fillText(t,f(+t)-6,H-4));c.fillText('dBFS peak',12,12)},
+ /* ring out: a howl near the hidden frequency */
+ ring:(f0)=>(c,s,v)=>{const W_=c.canvas.width,H=c.canvas.height;c.fillStyle='#14151a';c.fillRect(0,0,W_,H);const lx=x=>12+(Math.log2(x/63))/Math.log2(16000/63)*(W_-24);
+  c.strokeStyle='#5b7fa8';c.beginPath();for(let x=12;x<W_-12;x+=2){const fr=63*Math.pow(16000/63,(x-12)/(W_-24));const howl=Math.exp(-Math.pow(Math.log2(fr/f0)*5,2));const y=H-14-(10+howl*(H-34)*(.8+.2*Math.sin(performance.now()/90)));x===12?c.moveTo(x,y):c.lineTo(x,y)}c.stroke();
+  c.fillStyle='#d9a04a';c.fillRect(lx(v)-1.5,6,3,H-20);c.fillStyle='#9b978f';c.font='11px system-ui';[63,125,250,500,'1k','2k','4k','8k','16k'].forEach(t=>{const n=typeof t==='string'?parseInt(t)*1000:t;c.fillText(t,lx(n)-8,H-3)})},
+ /* RF spectrum with interference: find a clean gap */
+ rf:(spikes)=>(c,s,v)=>{const W_=c.canvas.width,H=c.canvas.height,f=x=>12+(x-s.min)/(s.max-s.min)*(W_-24);c.fillStyle='#14151a';c.fillRect(0,0,W_,H);c.strokeStyle='#5b7fa8';c.beginPath();
+  for(let x=12;x<W_-12;x+=2){const mhz=s.min+(x-12)/(W_-24)*(s.max-s.min);let a=4+Math.random()*3;spikes.forEach(([m,w])=>a+=50*Math.exp(-Math.pow((mhz-m)/w,2)));x===12?c.moveTo(x,H-12-a):c.lineTo(x,H-12-a)}c.stroke();
+  const clean=spikes.every(([m,w])=>Math.abs(v-m)>w*2.2);c.fillStyle=clean?'#82ad8b':'#c8664a';c.fillRect(f(v)-1.5,6,3,H-18);c.fillStyle='#9b978f';c.font='11px system-ui';c.fillText(s.min+' MHz',12,H-2);c.textAlign='right';c.fillText(s.max+' MHz',W_-12,H-2);c.textAlign='left'},
+ /* white balance: a vectorscope dot drifts away from center when the setting is off */
+ wb:(lightK)=>(c,s,v)=>{const W_=c.canvas.width,H=c.canvas.height;c.fillStyle='#14151a';c.fillRect(0,0,W_,H);const off=(v-lightK)/1200;
+  const tint=off>0?`rgb(${230},${200-off*40},${150-off*90})`:`rgb(${200+off*80},${215},${240})`;c.fillStyle=tint;c.fillRect(12,10,150,H-20);c.fillStyle='#111';c.font='bold 12px system-ui';c.fillText('White card',40,H/2+4);
+  const cx=W_-70,cy=H/2;c.strokeStyle='#3a3b42';c.beginPath();c.arc(cx,cy,34,0,7);c.stroke();c.beginPath();c.moveTo(cx-38,cy);c.lineTo(cx+38,cy);c.moveTo(cx,cy-38);c.lineTo(cx,cy+38);c.stroke();
+  c.fillStyle=Math.abs(v-lightK)<=200?'#82ad8b':'#d9a04a';c.beginPath();c.arc(cx+clamp(off*30,-32,32),cy-clamp(off*20,-30,30),5,0,7);c.fill();c.fillStyle='#9b978f';c.font='11px system-ui';c.fillText('vectorscope',cx-30,H-4)},
+ /* tripod bubble */
+ bubble:(c,s,v)=>{const W_=c.canvas.width,H=c.canvas.height;c.fillStyle='#14151a';c.fillRect(0,0,W_,H);const cx=W_/2,cy=H/2;c.fillStyle='#1f2a22';c.beginPath();c.arc(cx,cy,36,0,7);c.fill();c.strokeStyle='#ecebe7';c.beginPath();c.arc(cx,cy,9,0,7);c.stroke();
+  c.fillStyle=Math.abs(v)<=.25?'#cfe8b0':'#e6d27a';c.beginPath();c.arc(cx+clamp(v*12,-30,30),cy+clamp(v*4,-12,12),7,0,7);c.fill();c.fillStyle='#9b978f';c.font='11px system-ui';c.fillText('Leg 3 extension · level when the bubble sits in the ring',12,H-4)},
+ /* IRE waveform for the iris */
+ ire:(c,s,v)=>{const W_=c.canvas.width,H=c.canvas.height;c.fillStyle='#14151a';c.fillRect(0,0,W_,H);const y=ire=>H-8-ire/110*(H-16);c.fillStyle='rgba(130,173,139,.25)';c.fillRect(12,y(75),W_-24,y(60)-y(75));
+  c.fillStyle='#9fd29a';for(let x=12;x<W_-12;x+=3){const base=v*(.6+.5*Math.abs(Math.sin(x*.05)))+Math.random()*6;c.fillRect(x,y(Math.min(109,base)),2,2)}c.strokeStyle='#c8664a';c.beginPath();c.moveTo(12,y(100));c.lineTo(W_-12,y(100));c.stroke();c.fillStyle='#9b978f';c.font='11px system-ui';c.fillText('100 IRE',W_-60,y(100)-3);c.fillText('skin 60 to 75',W_-90,y(60)+12)}
+};
+/* ---------- walk test: visit points and read the meter ---------- */
+function trWalkPoint(s){const T=W.train,i=T.wi||0,rd=s.read[i];beep(rd<30?260:720,.1);toast(`${s.pn[i]}: ${s.unitTxt.replace('{v}',rd)}${rd<30?' · <b style="color:#c8664a">weak</b>':''}`);T.reads=(T.reads||[]).concat([[s.pn[i],rd]]);T.wi=i+1;if(T.wi>=s.pts.length){T.wi=0;trSay(s.done,trNext)}else setTasks()}
+/* ---------- rebuilt and new hands-on jobs ---------- */
+const RING_F=[630,1250,2500,3150][rnd(0,3)];
+function jobSteps(id){return TRAIN_JOBS.find(j=>j.id===id).steps}
+(()=>{
+ const pod=jobSteps('podium');
+ pod.splice(3,0,{k:'dial',at:'pod',l:'Set the mic distance',t:'Set the gooseneck distance',title:'Mic distance',q:'Bend the gooseneck. How far from the talker\'s mouth?',min:1,max:24,step:1,start:2,unit:' in',target:[6,12],
+  fb:v=>v<4?'Too close: plosives pop and the bass builds up (proximity effect).':v>14?'Too far: you will need so much gain that the room feeds back.':'Good working distance.',why:'Six to twelve inches keeps the level steady when they turn their head.'});
+ pod.splice(pod.length-1,1,{k:'dial',at:'foh',l:'Set the gain',t:'Set preamp gain on channel 1',title:'Channel 1 gain',q:'The talker is reading at full voice. Bring up the gain until the peaks sit between -18 and -12.',min:0,max:60,step:1,start:10,unit:' dB',target:[32,38],meter:MTR.peak(-50),
+  fb:v=>{const p=-50+v;return p>-6?'Peaks near clipping. Back off.':p>-12?'Hot. Leave more headroom.':p<-24?'Too low. The noise floor comes up when you push the fader.':'Peaks in the window. Headroom above.'},why:'Healthy gain with headroom. The fader does the rest.'},
+  {k:'patch',at:'sbox',l:'Patch the stage box',t:'Patch the rest of the stage box from the input list',title:'Stage box patch',q:'The podium is done. Patch the rest of tonight\'s input list.',map:{'Podium':1,'Lav 1':2,'Lav 2':3,'Handheld':4,'Playback L':15,'Playback R':16},why:'Input numbers match the list, so the A1 can mix without tracing a cable.'});
+ const dr=jobSteps('drums');
+ dr.splice(3,0,{k:'dial',at:'snare',l:'Set the snare mic height',t:'Set the snare mic distance off the head',title:'Snare mic distance',q:'How far above the rim does the SM57 sit?',min:0,max:8,step:.5,start:5,unit:' in',target:[1,2],fb:v=>v<1?'Too close: the drummer will hit it.':v>3?'Too far: you get more hi-hat than snare.':'Good.',why:'An inch or two over the rim, angled at the center.'});
+ dr.splice(dr.length-2,0,{k:'dial',at:'oh',l:'Match the overheads',t:'Match overhead distance to the snare',title:'Overhead R distance to snare',q:'Overhead L is 40 inches from the snare center. Set Overhead R to match.',min:24,max:60,step:1,start:52,unit:' in',target:[39,41],fb:v=>Math.abs(v-40)<=1?'Matched. The snare sits in the center.':'Off by '+Math.abs(v-40)+' inches. The snare will smear and pull to one side.',why:'Equal distance keeps the pair in phase.'});
+ dr.splice(dr.length-1,1,{k:'patch',at:'sbox',l:'Patch the drums',t:'Patch the drum sub-snake to the input list',title:'Drum patch',q:'Patch every drum mic to the input list.',map:{'Kick':1,'Snare':2,'Hi-hat':3,'Rack tom':4,'Floor tom':5,'OH L':6,'OH R':7},box:'Drum sub-snake',n:8,why:'Drums patch in the order the A1 expects: kick, snare, hat, toms, overheads.'});
+ const sp=jobSteps('speakers');
+ sp.splice(2,0,{k:'dial',at:'ml',l:'Set the speaker height',t:'Raise the mains to height',title:'Speaker height',q:'Crank the stand. Where should the bottom of the speaker sit so the horn clears a standing crowd?',min:3,max:10,step:.5,start:4,unit:' ft',target:[6,7.5],fb:v=>v<5.5?'The front row eats all the sound and the back hears mud.':v>8?'Too high: you are spraying the ceiling.':'Horn clears the heads.',why:'Clear the front heads so the back rows hear it too.'});
+ const ro=sp.findIndex(x=>x.at==='foh');sp.splice(ro,1,
+  {k:'dial',at:'foh',l:'Find the ringing frequency',t:'Ring out: find the frequency',title:'Ring out: sweep the EQ',q:'Bring the wedge up until it starts to ring. Sweep the EQ until your marker sits on the howl.',min:63,max:16000,step:1,start:200,unit:' Hz',target:[RING_F*.9,RING_F*1.1],meter:MTR.ring(RING_F),fmt:v=>v>=1000?(v/1000).toFixed(2)+' kHz':Math.round(v)+' Hz',
+   live:null,fb:v=>Math.abs(Math.log2(v/RING_F))<.15?'That is the one. You can hear it ring.':Math.log2(v/RING_F)<0?'Higher.':'Lower.',why:'Find the exact frequency first, then cut it.'},
+  {k:'dial',at:'foh',l:'Notch it out',t:'Ring out: cut the frequency',title:'Notch depth at the ring',q:'Pull that frequency down. Enough to stop the ring, not so much the vocal goes thin.',min:-15,max:0,step:1,start:0,unit:' dB',target:[-6,-3],fb:v=>v>-3?'Still ringing.':v<-8?'Ring gone, but you carved a hole in the voice.':'Ring is gone and the voice still sounds natural.',why:'A few dB of narrow cut. Then bring the wedge back up.'});
+ // make the step-by-step steppers tolerant of the big range
+ sp.forEach(x=>{if(x.title==='Ring out: sweep the EQ'){x.mult=1.03}});
+ const lt=jobSteps('lights');
+ lt.splice(lt.findIndex(x=>x.l==='Set the address'),1,{k:'dial',at:'lk',l:'Set the DMX address',t:'Dial in DMX address 12',title:'DMX address',q:'The plot says this leko is address 12 in universe 1. Dial it in on the fixture.',min:1,max:512,step:1,start:1,target:[12,12],fb:v=>v===12?'Address 12. The console will find it.':'Address '+v+'. That fixture will answer someone else\'s channel.',why:'Right address, right light.'});
+ lt.splice(lt.findIndex(x=>x.l==='Run the barrel'),1,{k:'dial',at:'lk',l:'Run the barrel',t:'Set a soft beam edge',title:'Barrel: beam edge',q:'Run the barrel. 100 is razor sharp. The plot wants a soft edge so faces blend.',min:0,max:100,step:5,start:30,target:[60,80],fb:v=>v>=90?'Sharp. Now back it off a little.':v<50?'Mushy. You lost the shape.':'Soft edge that still holds shape.',why:'Find sharp, then soften.'});
+ const cm=jobSteps('camera');
+ cm.splice(1,1,{k:'dial',at:'cam',l:'Level the tripod',t:'Level the tripod head',title:'Tripod level',q:'Adjust leg 3 until the bubble sits in the ring.',min:-3,max:3,step:.25,start:2,unit:'°',target:[-.25,.25],meter:MTR.bubble,fb:v=>Math.abs(v)<=.25?'Level.':'Tilted '+Math.abs(v)+' degrees. Every pan will roll the horizon.',why:'Level the head before anything else.',put:'tripod'});
+ const wb=cm.findIndex(x=>x.l==='White balance');cm.splice(wb,1,
+  {k:'dial',at:'cam',l:'White balance',t:'White balance under the stage light',title:'White balance',q:'The stage is lit with tungsten. Set the color temperature until the white card reads neutral on the vectorscope.',min:2500,max:7500,step:100,start:5600,unit:'K',target:[3000,3400],meter:MTR.wb(3200),fb:v=>Math.abs(v-3200)<=200?'Neutral. Skin will look right.':v>3200?'Too warm: everyone looks orange.':'Too cool: everyone looks blue.',why:'Balance to the light the talent stands in.'},
+  {k:'dial',at:'cam',l:'Set the iris',t:'Expose skin on the waveform',title:'Iris',q:'Open the iris until skin tones sit around 60 to 75 IRE without clipping the white shirt.',min:20,max:110,step:1,start:35,unit:' IRE',target:[60,75],meter:MTR.ire,fb:v=>v>95?'Clipping. The shirt is a white blob.':v<50?'Underexposed and noisy.':'Skin in the window.',why:'Skin around 60 to 75 IRE, highlights under 100.'},
+  {k:'seq',at:'cam',l:'Focus the lens',t:'Focus the zoom lens',title:'Back focus check',q:'Set focus the broadcast way. Tap the steps in order.',seq:['Zoom all the way in on the talent','Focus sharp on the eyes','Zoom back out to your shot','Check focus holds through the zoom'],why:'Focus zoomed in, and it holds through the whole zoom.'});
+ const xl=jobSteps('xlr');xl.splice(0,0,{k:'seq',at:'case',l:'Inspect the cables',t:'Inspect cable before you run it',title:'Cable check',q:'Before any cable goes out, check it. Tap in order.',seq:['Look at both connectors for bent pins','Run it through your hand for cuts and kinks','Test it on the cable tester','Label both ends'],why:'A bad cable found now is a dropout you never have.'});
+})();
+TP.rfa=[124,413.2];TP.rfb=[164,413.2];TP.rfc=[144,431];TP.rfd=[119,446];TP.rfe=[169,446];TP.vv=[144,448.8];TP.truss=[144,403];TPN.vv='video village';TPN.truss='the truss';
+TRAIN_JOBS.push(
+ {id:'rf',n:'RF walk test and lavs',ic:'📡',stat:'AUD',xp:45,blurb:'Walk the room, find the dead spot, pick a clean frequency, fit a lav.',
+  intro:'You are the A2 tonight. Walk the RF test with a live transmitter, find any dead spots, pick a clean frequency, and fit the talent.',
+  steps:[
+  {k:'get',at:'case',l:'Grab a bodypack and handheld',t:'Grab a bodypack and handheld from the gear case'},
+  {k:'dial',at:'sbox',l:'Scan and pick a frequency',t:'Pick a clean frequency on the scan',title:'Frequency scan',q:'The scan shows the room. Put your bodypack on a clean frequency, away from every spike.',min:470,max:608,step:.5,start:526,unit:' MHz',target:[0,0],meter:null,why:'A clean frequency with room on both sides.'},
+  {k:'walk',pts:['rfa','rfb','rfc','rfd','rfe'],pn:['Stage left','Stage right','House center','House left rear','House right rear'],read:[88,84,76,22,71],unitTxt:'signal {v}%',l:'Check RF here',t:'Walk test: check signal at each mark',done:'Walk test done. One spot came back weak.'},
+  {k:'ask',at:'sbox',l:'Report the dead spot',t:'Report the dead spot',q:'Which spot came back weak?',o:['House left rear','Stage left','Stage right','House center'],a:0,why:'House left rear read 22 percent. Move the antennas or add a paddle aimed there before talent walks it.'},
+  {k:'seq',at:'pod',l:'Fit the lav',t:'Fit the talent lav',title:'Lav fitting',q:'Fit the lav on the speaker. Tap the steps in order.',seq:['Fresh batteries in the pack','Clip the mic 6 to 8 inches below the chin','Tape a small loop of cable under the shirt','Pack on the belt, antenna out','Mute switch check with the A1'],why:'Fresh batteries, good placement, strain relief, and the A1 hears it.'}]},
+ {id:'comms',n:'Comms setup',ic:'🎧',stat:'TEC',xp:40,blurb:'Partyline channels, beltpacks, and talking on comms.',
+  intro:'Set up comms for tonight. Every position needs the right channel before anyone can work.',
+  steps:[
+  {k:'get',at:'case',l:'Grab the beltpacks and headsets',t:'Grab beltpacks and headsets'},
+  {k:'patch',at:'vv',l:'Assign channels',t:'Assign every beltpack to its channel',title:'Comms channels',q:'Channel 1 is Production (director, cameras, stage manager). Channel 2 is Audio. Channel 3 is Lighting. Assign each beltpack.',map:{'Director':1,'Camera 1':1,'Camera 2':1,'Stage Manager':1,'A1':2,'A2':2,'L1':3,'Spot':3},box:'Comms channels',n:4,why:'Each department talks on its own channel, so the director\'s calls stay clean.'},
+  {k:'dial',at:'vv',l:'Set the sidetone',t:'Set beltpack listen level',title:'Beltpack level',q:'Set the listen level so you hear the director clearly over a loud crowd without distortion.',min:0,max:10,step:.5,start:2,target:[6,8],fb:v=>v<5?'You will miss calls over the crowd.':v>8.5?'Distorted and painful after an hour.':'Clear over the crowd.',why:'Loud enough to hear calls, not so loud it hurts.'},
+  {k:'ask',at:'vv',l:'Talk on comms',t:'Comms etiquette',q:'The director is calling a shot. You need to tell them your battery is low. What do you do?',o:['Wait for a gap, then say your position and the message short','Talk over the call so it gets fixed fast','Leave your talk button latched','Shout across the room'],a:0,why:'Position first, short message, in the gaps. Never latch your talk.'}]},
+ {id:'ccu',n:'Shade two cameras',ic:'🎚️',stat:'CAM',xp:45,blurb:'White balance, black balance, iris match on the CCU.',
+  intro:'You are V1. Two cameras have to match so the director can cut between them. Work at video village.',
+  steps:[
+  {k:'seq',at:'vv',l:'Balance the chains',t:'Balance both camera chains',title:'Camera chain setup',q:'Power up and balance. Tap in order.',seq:['Power the camera chains','Cap the lenses and black balance','Uncap and shoot the white card','White balance under show light','Check return video and tally'],why:'Black first with the cap on, then white under the show light.'},
+  {k:'dial',at:'vv',l:'Match Camera 2',t:'Match Camera 2 iris to Camera 1',title:'Camera 2 iris',q:'Camera 1 has skin at 68 IRE. Match Camera 2.',min:20,max:110,step:1,start:48,unit:' IRE',target:[65,71],meter:MTR.ire,fb:v=>Math.abs(v-68)<=3?'Matched. The cut will be invisible.':'Off by '+Math.abs(v-68)+' IRE. The cut will jump.',why:'Matched exposure makes the cut invisible.'},
+  {k:'ask',at:'vv',l:'Sun drift',t:'React to the light change',q:'The sun drops behind the press box and Camera 2 goes dark mid-play. What do you do?',o:['Ride Camera 2\'s iris open now to match','Wait for a timeout','Ask the director to stop using it','Change the white balance'],a:0,why:'V1 rides the iris live. Exposure first, color stays.'}]},
+ {id:'fiber',n:'Fiber care at strike',ic:'🧵',stat:'TEC',xp:40,blurb:'Inspect, clean, cap, coil. Strike protocol step 3.',
+  intro:'Show is over. Strike the camera fiber the right way. A dirty tip tonight is a dead camera at the next show.',
+  steps:[
+  {k:'seq',at:'cam',l:'Disconnect the fiber',t:'Disconnect and clean the SMPTE fiber',title:'Fiber strike',q:'Tap the steps in order.',seq:['Power down the camera chain','Unlock and pull the connector straight','Inspect the tip','Clean with a lint-free optical swab','Fit the rubber dust cap'],why:'Power down, pull straight, clean, cap. That is strike step 3.'},
+  {k:'run',from:'cam',to:'case',cab:'fiber',t:'Walk the fiber back to the case, coiling as you go'},
+  {k:'ask',at:'case',l:'Coil it',t:'Coil the fiber',q:'How does the fiber go in the trunk?',o:['Big loose coil or figure eight, never tight, never kinked','Wrapped tight around your elbow','Stuffed in loose','Knotted so it does not tangle'],a:0,why:'Fiber hates tight bends. Big loose coils keep it alive.'}]},
+ {id:'truss',n:'Truss load check',ic:'🔩',stat:'LGT',xp:45,blurb:'Add the weight, read the load table, decide.',
+  intro:'The LD wants more on the upstage truss. Before anything goes up, you do the math.',
+  steps:[
+  {k:'dial',at:'truss',l:'Add up the weight',t:'Total the load on the truss',title:'Total load',q:'Already hung: 8 lekos at 17 lb, 4 LED washes at 24 lb, and 60 lb of cable. Adding: 2 movers at 45 lb. What is the total?',min:0,max:600,step:2,start:100,unit:' lb',target:[382,382],fb:v=>v===382?'382 lb total.':'Check the math: 8×17 + 4×24 + 60 + 2×45.',why:'136 + 96 + 60 + 90 is 382 pounds.'},
+  {k:'ask',at:'truss',l:'Read the load table',t:'Compare to the load table',q:'The load table says this span holds 300 lb uniformly loaded. What now?',o:['Stop. It is over the rating. Tell the LD and the rigger, and drop fixtures or add support','Hang it. The motor can lift it','Hang it and watch for sag','Ask the stagehands'],a:0,why:'382 is over 300. The load table wins, every time.'}]});
+/* the frequency dial needs its spikes */
+(()=>{const st=TRAIN_JOBS.find(j=>j.id==='rf').steps[1],sp=[[490,3],[512,2.5],[531,4],[548,2],[567,3],[590,4]];st.meter=MTR.rf(sp);st.target=[0,0];
+ st.check=v=>sp.every(([m,w])=>Math.abs(v-m)>w*2.2);st.fb=v=>st.check(v)?'Clean. Nothing within range of you.':'You are sitting on interference.'})();
+Object.assign(ROLE_CERTS,{A2:[...ROLE_CERTS.A2,'hands-rf'],V1:[...ROLE_CERTS.V1,'hands-ccu'],EIC:[...ROLE_CERTS.EIC,'hands-fiber'],L2:[...ROLE_CERTS.L2,'hands-truss'],DIR:[...ROLE_CERTS.DIR,'hands-comms']});
