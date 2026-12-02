@@ -111,9 +111,9 @@ const SAVEKEY='openroad4-v1';
 function save(){try{localStorage.setItem(SAVEKEY,JSON.stringify(G))}catch(e){}}
 function load(){try{const r=localStorage.getItem(SAVEKEY);if(r)G=JSON.parse(r)}catch(e){G=null}}
 function lvlNeed(l){return Math.round(80*Math.pow(l,1.4))}
-function rateNow(){if(G.mode==='owner'||G.role==='OWNER')return 0;const top={UTIL:400,CAM:750,A1:850,LD:650,DIR:900,EIC:1000}[G.role];return Math.min(top,RATE[G.role]+(G.mode==='class'?(G.level-1)*15:0))}
+function rateNow(){if(G.mode==='owner'||G.role==='OWNER')return 0;const top={UTIL:400,CAM:750,A1:850,LD:650,DIR:900,EIC:1000}[G.role]||Math.round((RATE[G.role]||300)*1.6);return Math.min(top,RATE[G.role]+(G.mode==='class'?(G.level-1)*15:0))}
 function stat(k){let v=G.stats[k];if(W&&W.p&&W.p.energy<25)v-=1;return v}
-function newCrewNPC(r,lv){const sk={AUD:rnd(1,3),CAM:rnd(1,3),VID:rnd(1,3),LGT:rnd(1,3),TEC:rnd(2,4),HUS:rnd(2,4),PPL:rnd(1,4)};const m={UTIL:'TEC',CAM:'CAM',A1:'AUD',LD:'LGT',DIR:'VID',EIC:'TEC'}[r];sk[m]=clamp(lv+rnd(0,2),1,9);
+function newCrewNPC(r,lv){const sk={AUD:rnd(1,3),CAM:rnd(1,3),VID:rnd(1,3),LGT:rnd(1,3),TEC:rnd(2,4),HUS:rnd(2,4),PPL:rnd(1,4)};const m={UTIL:'TEC',CAM:'CAM',A1:'AUD',LD:'LGT',DIR:'VID',EIC:'TEC'}[r]||'TEC';sk[m]=clamp(lv+rnd(0,2),1,9);
  return {name:pick(FIRST)+' '+pick(LAST),role:r,sk,look:{skin:pick(SKINS),hair:pick(HAIRS),style:rnd(0,3),shirt:'#1d1e22'},rate:RATE[r]||275}}
 
 /* ================= INPUT ================= */
@@ -537,7 +537,8 @@ function renderTasks(){const T=W.tasks||[];const title={free:'Morning at the sho
  $('#obj').innerHTML=T.length?`<b>${title}</b>${T.map(t=>`<div class="${t.done?'d':''}">${t.done?'✓':'·'} ${esc(t.t)}${t.hint&&!t.done?`<div style="opacity:.6;font-size:12px;margin-left:10px">${esc(t.hint)}</div>`:''}</div>`).join('')}`:''}
 function myTasks(){
  const r=G.role,g=G.gig,cams=[...Array(g.cams).keys()],L=[];
- if(r==='UTIL'){cams.forEach(i=>L.push({id:'cable'+i,t:'Run cable to Camera '+(i+1),st:'cam'+i,kind:'cable',cam:i}));L.push({id:'tiein',t:'Tie in power at the distro',st:'power',kind:'mg',mg:'Tie in power',stat:'TEC'})}
+ if(SOP_TASKS[r])L.push(...SOP_TASKS[r]);
+ if(r==='UTIL'||r==='LOAD'||r==='GAV'){cams.forEach(i=>L.push({id:'cable'+i,t:'Run cable to Camera '+(i+1),st:'cam'+i,kind:'cable',cam:i}));L.push({id:'tiein',t:'Tie in power at the distro',st:'power',kind:'mg',mg:'Tie in power',stat:'TEC'})}
  if(r==='CAM'){L.push({id:'cable0',t:'Run cable to Camera 1',st:'cam0',kind:'cable',cam:0});L.push({id:'wb',t:'White balance Camera 1',st:'cam0',kind:'mg',mg:'White balance',stat:'CAM'})}
  if(r==='A1'){L.push({id:'line',t:'Line check at the stage box',st:'stage',kind:'mg',mg:'Line check',stat:'AUD'});L.push({id:'ring',t:'Ring out the room at FOH',st:'foh',kind:'mg',mg:'Ring out',stat:'AUD'})}
  if(r==='LD'){L.push({id:'focus',t:'Focus the front lights',st:'stage',kind:'mg',mg:'Focus lights',stat:'LGT'});L.push({id:'spotchk',t:'Check the followspot',st:'spot',kind:'mg',mg:'Spot check',stat:'LGT'})}
@@ -820,7 +821,7 @@ function levelUp(next){OV={live:false};$('#overlay').hidden=false;const draw=()=
  $('#overlay').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{G.stats[b.dataset.s]++;G.pts--;draw()});$('#lvok').onclick=()=>{closeOV();save();next()}};draw()}
 function promotion(next){const i=LADDER.findIndex(l=>l.r===G.role),nx=LADDER[i+1].r,boss=G.boss.name;
  const lines=nx==='OWNER'?[{who:boss,text:'You have run more shows than half the people I know. Time you opened your own shop.'},{who:boss,text:'I will send you my overflow work. Put your own name on that truck.'}]:[{who:boss,text:'I have watched your last few shows. You are ready.'},{who:boss,text:`Starting today you are on as ${ROLE[nx].n}. Day rate goes to ${money(RATE[nx])}.`}];
- say(lines,()=>{G.role=nx;const bump={CAM:'CAM',A1:'AUD',DIR:'VID',EIC:'TEC'}[nx];if(bump)G.stats[bump]+=2;
+ say(lines,()=>{G.role=nx;const bump={CAM:'CAM',A1:'AUD',DIR:'VID',EIC:'TEC',A2:'AUD',V1:'CAM',GFX:'VID',REPLAY:'VID',SM:'PPL',PROD:'PPL',CALLER:'PPL',GAV:'TEC',UTIL:'TEC'}[nx];if(bump)G.stats[bump]+=2;
   if(nx==='OWNER'){G.mode='owner';G.company=G.name.split(' ')[0]+' Productions';G.cash=Math.max(3000,Math.round(G.money*.5));G.rep=10;G.ar=[];G.roster=[newCrewNPC('CAM',4),newCrewNPC('CAM',3),newCrewNPC('A1',4),newCrewNPC('UTIL',3),newCrewNPC('DIR',4)];setTruckName(G.company);toast(`You opened ${esc(G.company)}. Half your savings went in as starting cash.`)}
   banner(ROLE[nx].n.toUpperCase());save();setTasks();hud(true);next()})}
 
@@ -956,7 +957,7 @@ function renderTitle(){
  <div id="creator" ${has?'hidden':''}>
  <h3 style="margin:18px 0 0">How do you want to play?</h3>
  <div class="modes">
-  <button class="mode ${NEW.mode==='career'?'on':''}" data-t="mode" data-v="career"><h3>Career</h3><div class="small muted">Start as a stagehand. Pass ADV Media Academy courses and put in the hours to move up to Camera Op, A1, Director, Engineer in Charge, then open your own company.</div></button>
+  <button class="mode ${NEW.mode==='career'?'on':''}" data-t="mode" data-v="career"><h3>Career</h3><div class="small muted">Start as a truck loader. Pass ADV Media Academy courses and put in the hours to climb the real crew ladder: Stagehand, GAV, A2, Camera Op, Clips/CG, Replay, V1, A1, Stage Manager, Director, Producer, Show Caller, EIC, then open your own company.</div></button>
   <button class="mode ${NEW.mode==='class'?'on':''}" data-t="mode" data-v="class"><h3>Pick a class</h3><div class="small muted">Choose your specialty and level it up with its own job, skills and gigs.</div></button>
   <button class="mode ${NEW.mode==='owner'?'on':''}" data-t="mode" data-v="owner"><h3>Company owner</h3><div class="small muted">Book shows and hire crew from your phone. Bid against rival production companies for every gig. Win the season.</div></button>
  </div>
@@ -978,7 +979,7 @@ $('#title').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if
  if(t==='start'){audioInit();createProfile();startGame();return}
  const had=G;G=null;renderTitle();G=had});
 function createProfile(){const m=NEW.mode;
- G={v:1,name:(NEW.name||'Rookie').trim(),mode:m,look:{skin:NEW.skin,hair:NEW.hair,style:NEW.style,shirt:'#1d1e22',char:NEW.char},role:m==='owner'?'OWNER':'UTIL',goal:m==='class'?NEW.cls:null,stats:{...(m==='class'?CLASSES[NEW.cls].stats:m==='owner'?OWNER_STATS:BASE_STATS)},level:1,xp:0,totalXp:0,pts:0,money:0,week:1,shows:0,history:[],gig:null};
+ G={v:1,name:(NEW.name||'Rookie').trim(),mode:m,look:{skin:NEW.skin,hair:NEW.hair,style:NEW.style,shirt:'#1d1e22',char:NEW.char},role:m==='owner'?'OWNER':m==='career'?'LOAD':'UTIL',goal:m==='class'?NEW.cls:null,stats:{...(m==='class'?CLASSES[NEW.cls].stats:m==='owner'?OWNER_STATS:BASE_STATS)},level:1,xp:0,totalXp:0,pts:0,money:0,week:1,shows:0,history:[],gig:null};
  if(m==='owner'){G.company=(NEW.company||'Night Shift Productions').trim();G.cash=6000;G.rep=0;G.ar=[];G.roster=[newCrewNPC('CAM',3),newCrewNPC('CAM',3),newCrewNPC('A1',3),newCrewNPC('UTIL',3),newCrewNPC('DIR',3)]}
  else{G.boss={name:'Rosa Vega',look:{skin:SKINS[2],hair:HAIRS[0],style:1,shirt:'#1d1e22'}};G.company='Lone Star Live'}
  if(PLAYER){scene.remove(PLAYER.g);PLAYER=null}save()}
@@ -2250,6 +2251,7 @@ function startJob(){
  const common=()=>{$('#mgx').onclick=()=>OV.exit();$('#mgr').onclick=()=>radioMenu()};
  const exit=()=>{W.inJob=false;closeOV();setTasksVenue()};
  const label=()=>{const open=W.problems.filter(p=>!p.solved&&!p.radioed);$('#mgm').innerHTML=open.length?`<b style="color:#d9a04a">${open.length} problem${open.length>1?'s':''} open</b> · ${esc(open[0].def.t)} at ${STLABEL[open[0].st]}`:`Show ${Math.round(W.q)} · ${fmtClock(W.clock)}`};
+ if(typeof SOPJOB!=='undefined'&&SOPJOB[j]){SOPJOB[j](head,common,exit,label);return}
  if(j==='cut'){openSwitcher(exit);return}
  if(j==='frame'){openViewfinder(exit,0);return}
  if(j==='frame'||j==='spot'){
@@ -2567,11 +2569,11 @@ const AC_DRILL={
 function drillOrder(co,chains,done){{
   let ci=0,pos=0,miss=0,tiles=[],flash=null;
   const c=acOpen(acShell(co.n,'Practice: build the chain'));
-  const load=()=>{const ch=chains[ci];pos=0;tiles=ch.s.map((t,i)=>({t,i})).sort(()=>Math.random()-.5);$('#acsub').textContent=ch.n;$('#accap').textContent='Tap the pieces in the order the signal travels, starting at the source.';draw()};
+  const load=()=>{const ch=chains[ci];pos=0;tiles=ch.s.map((t,i)=>({t,i})).sort(()=>Math.random()-.5);$('#acsub').textContent=ch.n;$('#accap').textContent=ch.cap||'Tap the pieces in the order the signal travels, starting at the source.';draw()};
   const draw=()=>{$('#acctl').innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;width:100%">${tiles.map((x,j)=>`<button data-t="${j}" ${x.i<pos?'disabled':''} style="padding:12px">${esc(x.t)}</button>`).join('')}</div>`;$('#acctl').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>tap(+b.dataset.t))};
-  const tap=j=>{const x=tiles[j];if(x.i===pos){pos++;beep(700+pos*40,.07);flash={ok:1,t:performance.now()};draw();if(pos>=chains[ci].s.length){$('#accap').innerHTML=`<b style="color:#82ad8b">Signal path complete.</b> ${esc(chains[ci].s.join(' → '))}`;acSpeak('Signal path complete.');setTimeout(()=>{ci++;if(ci>=chains.length){OV=null;done(Math.max(0,1-miss/6))}else load()},1800)}}else{miss++;beep(220,.12);flash={ok:0,t:performance.now()};$('#accap').innerHTML=`<b style="color:#c8664a">Not yet.</b> ${esc(x.t)} comes later. What does the signal hit next after ${esc(pos?chains[ci].s[pos-1]:'nothing, at the very start')}?`}};
+  const tap=j=>{const x=tiles[j];if(x.i===pos){pos++;beep(700+pos*40,.07);flash={ok:1,t:performance.now()};draw();if(pos>=chains[ci].s.length){$('#accap').innerHTML=`<b style="color:#82ad8b">${esc(chains[ci].ok||'Signal path complete.')}</b> ${esc(chains[ci].s.join(' → '))}`;acSpeak(chains[ci].ok||'Signal path complete.');setTimeout(()=>{ci++;if(ci>=chains.length){OV=null;done(Math.max(0,1-miss/6))}else load()},1800)}}else{miss++;beep(220,.12);flash={ok:0,t:performance.now()};$('#accap').innerHTML=`<b style="color:#c8664a">Not yet.</b> ${esc(x.t)} comes later. What does the signal hit next after ${esc(pos?chains[ci].s[pos-1]:'nothing, at the very start')}?`}};
   load();
-  OV={live:false,update(){if(!$('#acc'))return;if(just('b')){closeOV();return}AK.bg(c);AK.grid(c);const ch=chains[ci];if(!ch)return;const w=AC_W/ch.s.length;ch.s.forEach((t,i)=>{const x=6+i*w;c.fillStyle=i<pos?'#2c2a22':'#1a1b20';c.strokeStyle=i<pos?ACC:'#33343b';c.lineWidth=i<pos?3:1;c.beginPath();c.roundRect(x,150,w-14,60,8);c.fill();c.stroke();AK.label(c,i<pos?t:'?',x+(w-14)/2,186,{b:1,s:i<pos?13:22,col:i<pos?'#ecebe7':'#55565c'});if(i)AK.arrow(c,x-12,180,x-2,180,i<=pos?ACC:'#33343b')});
+  OV={live:false,update(){if(!$('#acc'))return;if(just('b')){closeOV();return}AK.bg(c);AK.grid(c);const ch=chains[ci];if(!ch)return;const w=AC_W/ch.s.length;ch.s.forEach((t,i)=>{const x=6+i*w;c.fillStyle=i<pos?'#2c2a22':'#1a1b20';c.strokeStyle=i<pos?ACC:'#33343b';c.lineWidth=i<pos?3:1;c.beginPath();c.roundRect(x,150,w-14,60,8);c.fill();c.stroke();AK.label(c,i<pos?t:'?',x+(w-14)/2,186,{b:1,s:i<pos?Math.max(8,Math.min(13,(w-24)/(t.length*.56))):22,col:i<pos?'#ecebe7':'#55565c'});if(i)AK.arrow(c,x-12,180,x-2,180,i<=pos?ACC:'#33343b')});
    if(pos>0&&pos<ch.s.length){const x=6+(pos-1)*w+(w-14)/2+Math.sin(performance.now()/200)*6;AK.ring(c,x,240,6,ACC)}
    if(flash&&performance.now()-flash.t<400){c.fillStyle=flash.ok?'rgba(130,173,139,.12)':'rgba(200,102,74,.18)';c.fillRect(0,0,AC_W,AC_H)}
    AK.label(c,ch.n,AC_W/2,60,{b:1,s:22,col:ACC})}};
@@ -2622,6 +2624,7 @@ function academyPhone(back){
   academyNext()+`<h3 style="margin-top:10px">Level 1 · Know Your Connections</h3><p class="small muted">By Aracely Valencia · ${k} of ${KYC.length} done</p>`+KYC.map(row).join('')+
   `<div class="it" style="opacity:.55"><b>${KYC_NEXT.ic} Level 2 · ${esc(KYC_NEXT.n)}</b><span class="small muted">${esc(KYC_NEXT.blurb)}</span></div>`+
   `<h3 style="margin-top:10px">Hands-on · Training stage</h3><p class="small muted">Walk the stage at the performing arts center and do the work for real. Every mistake costs 10%. Pass with 70%.</p>`+(W&&W.phase==='train'?`<div class="it"><button data-ph="trainexit">Leave the training stage</button></div>`:'')+TRAIN_JOBS.map(j=>{const r=A['hands-'+j.id]||{};return `<div class="it"><b>${j.ic} ${esc(j.n)}${r.done?' · ✓':''}</b><span class="small muted">${esc(j.blurb)}</span>${r.best!=null?`<span class="small muted">Best ${Math.round(r.best*100)}%</span>`:''}<button data-ph="train:${j.id}">${r.done?'Run it again':'Start'}</button></div>`}).join('')+
+  `<h3 style="margin-top:10px">Level 2 · Station SOPs</h3><p class="small muted">From the ADV Media Live Production Roles and Station Breakdown SOP v5.0 · ${SOP_COURSES.filter(isDone).length} of ${SOP_COURSES.length} done</p>`+SOP_COURSES.map(row).join('')+
   `<h3 style="margin-top:10px">Crew skills</h3><p class="small muted">${cr} of ${CREW_COURSES.length} done</p>`+CREW_COURSES.map(row).join('')+
   `<p class="small muted" style="margin-top:10px">Know Your Connections © Aracely Valencia | ADV Media Limited Company. All rights reserved.</p>`;
 }
@@ -2903,7 +2906,7 @@ function trFocus(s){const tgt=trPos(s.target),from=TP.lk,aim=[146,407],FOC={ok:f
 function trNext(){const T=W.train;if(!T)return;T.i++;setTasks();if(T.i>=T.job.steps.length){trDone();return}const s=trStep();toast(s.t)}
 function trDone(){const T=W.train,j=T.job,sc=clamp(1-T.mist*.1,0,1);
  finishCourse({id:'hands-'+j.id,n:'Hands-on: '+j.n,stat:j.stat,xp:j.xp,ic:j.ic,hands:true,retry:()=>startTraining(j.id)},sc)}
-window.__TR={put:k=>trPut(k),W:()=>W,act:()=>{const a=action();if(a)a.fn();return a&&a.l},dlg:()=>DLG,choose:i=>chooseDlg(i),adv:()=>advanceDlg(),ov:()=>OV};
+window.__TR={job:()=>startJob(),course:id=>startCourse(id),put:k=>trPut(k),W:()=>W,act:()=>{const a=action();if(a)a.fn();return a&&a.l},dlg:()=>DLG,choose:i=>chooseDlg(i),adv:()=>advanceDlg(),ov:()=>OV};
 
 /* ================= HUMAN-SOUNDING RADIO VOICES + TALK STATIONS ================= */
 function hostVoice(stId,i){if(!acVoices.length)acLoadVoices();const v=acVoices;if(!v.length)return null;let h=0;for(const ch of stId)h=(h*31+ch.charCodeAt(0))|0;const top=v.slice(0,Math.min(v.length,8));return top[(Math.abs(h)+i)%top.length]}
@@ -3014,3 +3017,215 @@ function rivalsPhone(back){if(G.mode!=='owner')return back+'<h3>Standings</h3><p
   rows.map((r,i)=>`<div class="it" style="${r.me?'border-color:var(--accent)':''}"><b>#${i+1} ${esc(r.name)}${r.me?' (you)':''}</b><span class="small muted">${r.me?'Your company':esc(RIVAL_DEFS.find(d=>d.id===r.id).blurb)}</span><span class="small">Profit ${money(r.profit)} · ${r.shows} show${r.shows===1?'':'s'} · ${r.shows?r.stars.toFixed(1)+' ★':'no shows yet'} · rep ${r.rep}</span></div>`).join('')+
   ((G.trophies||[]).length?`<h3>Trophy case</h3>`+G.trophies.map(t=>`<div class="it"><b>Season ${t.season}: #${t.place}</b><span class="small muted">${t.won.length?t.won.join(', '):'No trophies'}</span></div>`).join(''):'')+
   `<p class="small muted">Rivals are computer run for now. The league is built so real players can join later.</p>`}
+
+/* ================= ADV MEDIA SOP v5.0: ROLES, STATIONS AND COURSES =================
+   Source: ADV Media Live Production Roles & Station Breakdown SOP, v5.0 (Operations & Fleet Management). */
+Object.assign(ROLE,{
+ LOAD:{n:'Truck Loader',job:null,st:null},GAV:{n:'GAV Labor',job:null,st:null},
+ A2:{n:'A2 Engineer Assist',job:'rf',st:'stage'},GFX:{n:'Clips / CG',job:'gfx',st:'ctrl'},REPLAY:{n:'Replay Operator',job:'replay',st:'ctrl'},
+ V1:{n:'V1 Video Shader',job:'shade',st:'ctrl'},SM:{n:'Stage Manager',job:'deck',st:'stage'},PROD:{n:'Producer',job:'reads',st:'ctrl'},CALLER:{n:'Show Caller',job:'cues',st:'ctrl'}});
+ROLE.UTIL.n='Stagehand';ROLE.DIR.n='Director / TD';
+/* day rates for the new roles are game estimates, not ADV Media pay rates */
+Object.assign(RATE,{LOAD:200,GAV:300,A2:350,GFX:450,REPLAY:500,V1:550,SM:600,PROD:650,CALLER:700});
+const SOP_LADDER=[{r:'LOAD',xp:0},{r:'UTIL',xp:100},{r:'GAV',xp:250},{r:'A2',xp:450},{r:'CAM',xp:700},{r:'GFX',xp:950},{r:'REPLAY',xp:1200},{r:'V1',xp:1500},{r:'A1',xp:1850},{r:'SM',xp:2200},{r:'DIR',xp:2550},{r:'PROD',xp:2900},{r:'CALLER',xp:3300},{r:'EIC',xp:3800},{r:'OWNER',xp:4500}];
+LADDER.length=0;LADDER.push(...SOP_LADDER);
+Object.assign(ROLE_CERTS,{UTIL:['sop-clews','wrap'],GAV:['run','hands-xlr'],A2:['kyc-audio','sop-a2','hands-podium'],CAM:['kyc-video','sop-cams','hands-camera'],GFX:['sop-cg','flow'],REPLAY:['sop-replay'],V1:['sop-v1','kyc-video'],
+ A1:['kyc-audio','sop-a1','hands-drums','hands-speakers'],SM:['sop-roles','sop-strike'],DIR:['sop-td','flow'],PROD:['sop-prod'],CALLER:['sop-roles','sop-td','kyc-light'],EIC:['sop-eic','kyc-power','hands-xlr','sop-strike']});
+const SOP_BY='ADV Media SOP v5.0';
+/* a station lesson frame: hardware or checklist rows that flip from red to green as the narration plays */
+function sopDraw(title,sub,rows,green){return (c,k)=>{AK.title(c,title,sub);const n=rows.length,col=n>5?2:1,per=Math.ceil(n/col),w=col===2?290:560;
+ rows.forEach((r,i)=>{const cx=col===2?(i<per?30:330):40,y=104+(i%per)*Math.min(46,220/per),on=k*(n+1)>i+.6;c.globalAlpha=on?1:.35;
+  c.fillStyle='#1d1e24';c.beginPath();c.roundRect(cx,y-20,w,36,8);c.fill();
+  AK.ring(c,cx+18,y-2,7,green&&on?'#82ad8b':on?'#c8664a':'#3a3b42');AK.label(c,r,cx+34,y+3,{s:14,a:'left'});c.globalAlpha=1});
+ if(green){const all=k>.95;c.fillStyle=all?'#82ad8b':'#c8664a';c.beginPath();c.roundRect(AC_W-150,AC_H-40,130,26,6);c.fill();AK.label(c,all?'GREEN':'RED',AC_W-85,AC_H-21,{b:1,s:14,col:'#111'})}}}
+function sopCourse(o){const steps=[
+  {t:o.what,d:sopDraw(o.n,'Hardware and control surface',o.hw,false)},
+  {t:'Pre-show, red to green. '+o.preT,d:sopDraw(o.n,'Pre-show: red to green',o.pre,true)},
+  {t:'Live execution. '+o.live,d:sopDraw(o.n,'Live execution',o.liveR,false)},
+  {t:'Post-show. '+o.postT,d:sopDraw(o.n,'Post-show protocol',o.post,true)}];
+ return {id:o.id,track:'sop',n:o.n,ic:o.ic,stat:o.stat,xp:o.xp||80,blurb:o.blurb,by:SOP_BY,steps,
+  drill:[{type:'order',chains:[{n:'Pre-show order',s:o.pre,cap:'Tap the pre-show steps in order, first to last.',ok:'Pre-show is green.'}]},{type:'quiz',qs:o.qs}]}}
+const SOP_STATIONS=[
+ {id:'sop-eic',n:'Station 1: Engineer in Charge',ic:'🧰',stat:'TEC',blurb:'Master rack, sync, fiber, routers, encoders.',
+  what:'The EIC is the top technical authority. The station runs the master engineering rack, fiber converters, AJA KUMO SDI routers, AJA HELO encoders, waveform monitors and the master sync generator.',
+  hw:['Master engineering rack','Blackmagic Studio Fiber converters','AJA KUMO 6464 SDI router','AJA HELO encoders','Tektronix waveform monitors','Master sync generator (tri-level / genlock)'],
+  preT:'Verify master reference sync across all stations, test SMPTE fiber paths to the field boxes, confirm router crosspoints, feed the HELO encoders main and backup program, then certify the station green on the C.L.E.W.S. dashboard.',
+  pre:['Verify master sync','Test SMPTE fiber paths','Confirm router crosspoints','Feed encoders main + backup','Certify green on dashboard'],
+  live:'Watch system health, signal integrity, frame sync, fiber optical levels and stream health. The EIC is the final escalation point for any technical failure.',liveR:['System health','Signal integrity and frame sync','Fiber optical levels','Stream health','Final escalation authority'],
+  postT:'Shut down the master rack, log hardware defects on the damage flag portal, confirm the backup archive, and sign off the technical teardown.',post:['Master rack shutdown','Log defects on damage flag portal','Confirm backup archive','Sign off teardown'],
+  qs:[{q:'What does the EIC feed to the AJA HELO encoders?',o:['Main and backup program lines','Only the clean wide shot','Audio only','The replay feed'],a:0,why:'Main and backup program, so the stream survives a failure.'},{q:'Who is the final escalation authority for technical failures?',o:['The EIC','The Producer','The Crew Steward','Camera 1'],a:0,why:'The EIC is the top technical authority on site.'}]},
+ {id:'sop-prod',n:'Station 3: Producer',ic:'📝',stat:'PPL',blurb:'Run of show, IFB, sponsor reads, timing.',
+  what:'The Producer runs show flow, timing, sponsor reads and the client\'s vision. The station has the scripting console, IFB and comms to field, talent and director, the run of show dashboard and the sponsor read tracker.',
+  hw:['Scripting console','IFB / comms: field, talent, director','Run of show dashboard','Sponsor read tracker'],
+  preT:'Review the run of show with the Director and Show Caller, confirm commercial placement, check talent IFBs, cross-check graphics rosters with Clips/CG, and lock the script timeline.',
+  pre:['Review run of show with Director and Caller','Confirm commercial placement','Verify talent IFBs','Cross-check rosters with Clips/CG','Lock script timeline'],
+  live:'Keep the macro timing, prompt talent over IFB, place sponsor reads, run halftime or intermission segments, and keep the show in line with the contract.',liveR:['Macro timing','Prompt talent via IFB','Sponsor read integrations','Halftime / intermission segments','Contract compliance'],
+  postT:'Audit the run of show log, confirm every contracted sponsor read ran, submit the show report to the PM, and archive the scripts.',post:['Audit run of show log','Confirm 100% of sponsor reads','Show report to PM','Archive scripts'],
+  qs:[{q:'After the show, how many contracted sponsor reads must be confirmed?',o:['All of them, 100%','Most of them','The ones the client watched','Only the first'],a:0,why:'The SOP calls for 100% execution of contracted sponsor reads.'},{q:'Who does the Producer submit the show report to?',o:['The PM','The A1','Camera 4','The venue'],a:0,why:'The show report goes to the Project Manager.'}]},
+ {id:'sop-td',n:'Station 4: Director / TD',ic:'🎬',stat:'VID',blurb:'Switcher, multiviewer, tally, shots.',
+  what:'The Director or Technical Director calls the shots and runs the switcher. The station has a TriCaster multi-bus switcher, a multiviewer, the tally controller and the playback trigger.',
+  hw:['NewTek / Vizrt TriCaster switcher','Multiviewer array','Master tally controller','Video playback trigger'],
+  preT:'Load the production session, test every input, verify ME routing, test camera tallies, run comms checks with the operators, and verify wipes and stingers.',
+  pre:['Load production session','Test physical inputs','Verify ME routing','Test camera tallies','Comms check with camera ops','Verify wipes and stingers'],
+  live:'Direct the picture, call shots, punch cuts, fire graphics, run replay wipes and own the program output.',liveR:['Call camera shots','Punch live cuts','Fire graphics overlays','Execute replay wipes','Control program output'],
+  postT:'Save the switcher session, export the production log, reset frame buffers and power down the surface.',post:['Save session state','Export production log','Reset frame buffers','Power down surface'],
+  qs:[{q:'What does the TD test with the camera operators before the show?',o:['Tallies and comms','Battery levels','Lens caps','Rain sleeves'],a:0,why:'Tally lights and a comms check, so operators know when they are live.'},{q:'What is the first post-show step at the switcher?',o:['Save the switcher session state','Unplug everything','Delete the session','Leave it running'],a:0,why:'Save the session so the next show starts from a known state.'}]},
+ {id:'sop-v1',n:'Station 5: V1 / Video Shader',ic:'🎚️',stat:'CAM',blurb:'CCUs, white and black balance, irises.',
+  what:'V1 shades the cameras. The station has the CCU panels, Blackmagic fiber shading remotes, waveform and vectorscope, and a color reference display.',
+  hw:['CCU panel array','Blackmagic fiber shading remotes','Waveform and vectorscope','Master color reference display'],
+  preT:'Power the camera chains, white and black balance, match pedestals and gamma across every URSA, and verify return video and tally.',
+  pre:['Power camera chains','White / black balance','Match pedestals and gamma','Verify return video and tally'],
+  live:'Ride the irises and shading for stadium light changes, sun drift and shadows, so every angle matches.',liveR:['Ride irises','Sun drift and shadows','Match all angles'],
+  postT:'Close the irises, park the CCUs, write up sensor problems and save the color profiles.',post:['Irises closed','Park CCUs','Document sensor anomalies','Store color profiles'],
+  qs:[{q:'The sun drops behind the press box and Camera 2 goes dark. What do you do?',o:['Open Camera 2\'s iris to match the others','Tell the director to stop using it','Change the switcher input','Nothing, it is outside'],a:0,why:'V1 rides the irises live so every angle stays matched.'},{q:'Before the show, what do you match across all cameras?',o:['Pedestals and gamma','Lens caps','Tripod heights','Tally colors'],a:0,why:'Matched pedestal and gamma makes the cameras cut together.'}]},
+ {id:'sop-replay',n:'Station 6: Replay Operator',ic:'⏪',stat:'VID',blurb:'3Play, tag plays, roll slow motion.',
+  what:'Replay runs a 3Play multi-channel replay controller with two monitors and its own audio monitor.',
+  hw:['NewTek / Vizrt 3Play controller','Dual monitor interface','Dedicated audio monitor'],
+  preT:'Launch the 1080p session, map the camera inputs, test record on every angle, check audio and video sync, and clear the clip banks.',
+  pre:['Launch 1080p session','Map camera inputs','Test record triggers','Audio / video sync check','Clear clip banks'],
+  live:'Tag key plays, cue slow motion on the director\'s call, build packages during stoppages and push playback to program or the videoboard.',liveR:['Tag key plays','Cue slow motion on Director call','Build packages in stoppages','Push to program or videoboard'],
+  postT:'Export the highlight melt reel to the master server, clear caches, and check out with the EIC.',post:['Export highlight melt reel','Clear working caches','Check out with EIC'],
+  qs:[{q:'When do you build replay packages?',o:['During stoppages','During live play','After the show only','Never'],a:0,why:'Stoppages are your window to build playlists.'},{q:'What must be exported after the game?',o:['The highlight melt reel','The tally log','The rosters','The comms recording'],a:0,why:'The SOP calls for a mandatory post-game highlight melt reel.'}]},
+ {id:'sop-cg',n:'Station 7: Clips / CG',ic:'🔤',stat:'VID',blurb:'Rosters, lower thirds, scorebug, sponsors.',
+  what:'Clips and CG builds and fires the graphics: lower thirds, scorebugs, rosters and sponsor loops, from Ross XPression or the TriCaster CG workstation, with key and fill outputs.',
+  hw:['Ross XPression / TriCaster CG workstation','Dual key / fill SDI outputs','High-speed media storage'],
+  preT:'Import rosters, check lower third spelling, load sponsor loops, verify the scorebug data connection and test alpha transparency.',
+  pre:['Import rosters','Verify lower third spelling','Load sponsor loops','Verify scorebug data','Test alpha transparency'],
+  live:'Fire lower thirds, update the scorebug live, fire sponsor animations, crowd prompts and stat overlays as directed.',liveR:['Lower thirds','Scorebug updates','Sponsor animations','Crowd prompts','Stat overlays'],
+  postT:'Export final stat graphics, archive the project, and reset templates for the next show.',post:['Export final stats','Archive project files','Reset templates'],
+  qs:[{q:'What do you check on every lower third before the show?',o:['Spelling','Font size only','Nothing','The color of the bug'],a:0,why:'A misspelled name on air is the fastest way to lose a client.'},{q:'A touchdown is scored. What do you update?',o:['The scorebug, right away','The roster','The sponsor loop','Nothing until halftime'],a:0,why:'The scorebug updates in real time.'}]},
+ {id:'sop-a1',n:'Station 8: A1 Lead Audio',ic:'🎛️',stat:'AUD',blurb:'Console, Dante, wireless, PA vs stream mix.',
+  what:'The A1 runs the digital console (Yamaha DM7, Allen and Heath SQ-5 or Behringer X32), Dante, Shure wireless and the stadium PA interface.',
+  hw:['Digital console: DM7 / SQ-5 / X32','Dante Controller network','Shure Wireless Manager','Crestron stadium PA interface'],
+  preT:'Set Dante routes, scan wireless frequencies, check batteries, balance talent mics, build separate PA and broadcast mix buses, and check comms audio.',
+  pre:['Establish Dante routes','Wireless frequency scan','Check batteries','Balance talent mics','Separate PA and stream buses','Verify comms audio'],
+  live:'Mix dialogue, crowd, referee, playback and music, and keep the broadcast mix inside the LUFS loudness standard.',liveR:['Dialogue and crowd FX','Referee signals','Playback and music','Broadcast loudness in LUFS'],
+  postT:'Do a post-show quality check, zero the console, mute the masters, lock Dante, and inventory every wireless mic.',post:['Post-show audio QC','Zero console channels','Mute master outputs','Lock Dante routing','Wireless mic inventory'],
+  qs:[{q:'Why two separate mix buses?',o:['The PA and the broadcast stream need different mixes','To save channels','In case one breaks','The client asked'],a:0,why:'The room and the stream hear different things, so each gets its own mix.'},{q:'What standard does the broadcast mix stay within?',o:['LUFS loudness','Whatever sounds loud','Peak at 0 dBFS','Room SPL'],a:0,why:'Broadcast loudness is measured in LUFS.'}]},
+ {id:'sop-a2',n:'Station 9: A2 Audio Assist',ic:'📡',stat:'AUD',blurb:'Field boxes, RF walk test, ref mic, handoffs.',
+  what:'The A2 runs the field: the audio cart, RF handhelds and lavs, the referee transmitter and mute switch, field stage boxes and comms beltpacks.',
+  hw:['Mobile field audio cart','RF handhelds and lavs','Referee transmitter and mute switch','Field stage boxes','Comms beltpacks'],
+  preT:'Deploy the field stage boxes, walk the RF across the venue, check the referee mute switch, fit field talent, and check comms.',
+  pre:['Deploy field stage boxes','RF walk test','Verify referee mute switch','Fit field talent','Check comms channels'],
+  live:'Run sideline audio, hand off mics, watch transmitter batteries, and help Camera 4 as cable assist during play.',liveR:['Sideline audio','Mic handoffs','Transmitter batteries','Camera 4 cable assist'],
+  postT:'Bring back every mic, transmitter and beltpack, clean the headsets, pull field cable and put wireless in the charging racks.',post:['Retrieve all RF and beltpacks','Clean and sanitize headsets','Remove field cabling','Wireless to charging racks'],
+  qs:[{q:'What is an RF walk test?',o:['Walking the venue with a transmitter to find dropouts','Walking cable to the truck','Testing the PA','Counting batteries'],a:0,why:'You walk the boundaries with the transmitter live and listen for dropouts.'},{q:'During active play the A2 also helps which position?',o:['Camera 4 as cable assist','Replay','The producer','The PM'],a:0,why:'The SOP has the A2 grip Camera 4\'s cable during play.'}]},
+ {id:'sop-cams',n:'Stations 10 to 14: Cameras',ic:'🎥',stat:'CAM',blurb:'Main wide, tight, endzone, handheld, beauty.',
+  what:'Five camera positions. Camera 1 is the main wide from high center. Camera 2 is the tight iso next to it. Camera 3 is endzone or high angle, or stage left and ASL at graduations. Camera 4 is the handheld sideline. Camera 5 is beauty, clock and crowd.',
+  hw:['Cam 1: main wide, high center','Cam 2: tight / iso, high center','Cam 3: endzone, or ASL at graduations','Cam 4: handheld sideline','Cam 5: beauty, clock and crowd'],
+  preT:'Mount the camera and long lens, level the head, connect SMPTE fiber, verify return video, test zoom and focus demands, and open comms with the director.',
+  pre:['Mount camera and lens','Level tripod head','Connect SMPTE fiber','Verify return video','Test zoom / focus demands','Comms with Director'],
+  live:'Camera 1 holds smooth wide coverage. Camera 2 follows the ball carrier and reactions. Camera 3 covers depth and the goal line. Camera 4 gets tunnel runs, huddles and the band. Camera 5 gives beauty and crowd cutaways.',liveR:['Cam 1 smooth wide','Cam 2 ball carrier and reactions','Cam 3 goal line depth','Cam 4 sideline action','Cam 5 beauty and crowd'],
+  postT:'Lock the head, cap the lens, disconnect and cap the fiber, put travel covers on, and coil cable over under.',post:['Lock pan / tilt','Cap lens','Disconnect fiber','Travel covers on','Over-under coil'],
+  qs:[{q:'At a graduation, what does Camera 3 cover?',o:['The ASL interpreter or stage left speaker','The parking lot','The crowd only','The scoreboard'],a:0,why:'Camera 3 holds the ASL interpreter or stage left at graduations.'},{q:'Which camera is the handheld on the sideline?',o:['Camera 4','Camera 1','Camera 2','Camera 5'],a:0,why:'Camera 4 is the shoulder-rig sideline camera.'}]}
+];
+const SOP_COURSES=[
+ {id:'sop-roles',track:'sop',n:'The 14 positions',ic:'🪪',stat:'PPL',xp:80,blurb:'Every crew role, its minimum call and its job.',by:SOP_BY,
+  steps:[
+   {t:'ADV Media runs a 14 position structure. Positions one through seven have a five hour minimum call. Positions eight through fourteen have a ten hour minimum call.',d:sopDraw('The 14 positions','Minimum call',['1 to 7: five hour minimum','8 to 14: ten hour minimum'],false)},
+   {t:'The five hour positions: Delivery Specialist or Truck Loader, Stagehand, Spotlight Operator, General AV labor, Forklift Operator, Crew Steward, and the L2, A2 and V2 engineer assists.',d:sopDraw('Five hour positions','',['Truck Loader','Stagehand','Spotlight Operator','GAV','Forklift Operator','Crew Steward','L2 / A2 / V2 Assist'],false)},
+   {t:'The ten hour positions: On-Site Labor Coordinator, Camera Operator, the L1, A1 and V1 engineers, Stage Manager, Producer, Show Caller, and the Engineer in Charge.',d:sopDraw('Ten hour positions','',['Labor Coordinator','Camera Operator','L1 / A1 / V1 Engineer','Stage Manager','Producer','Show Caller','Engineer in Charge'],false)},
+   {t:'Watch the lines between jobs. The Crew Steward signs crew in and checks compliance, but does not hand out tasks. The On-Site Labor Coordinator manages crews under eleven positions and does delegate.',d:sopDraw('Who does what','',['Crew Steward: sign-in, compliance','Crew Steward: does not delegate','Labor Coordinator: delegates, breaks','Labor Coordinator: crews under 11'],false)},
+   {t:'Specialty roles join on complex shows: Master Engineer, Director or Technical Director, Graphics Operator, and PowerPoint and Teleprompter operators.',d:sopDraw('Specialty roles','',['Master Engineer','Director / TD','Graphics Operator (XPression)','PowerPoint and Teleprompter'],false)}],
+  drill:[{type:'quiz',qs:[{q:'What is the minimum call for a Stagehand?',o:['5 hours','10 hours','4 hours','8 hours'],a:0,why:'Positions one through seven carry a five hour minimum.'},{q:'What is the minimum call for a Camera Operator?',o:['10 hours','5 hours','6 hours','12 hours'],a:0,why:'Camera Operator is a ten hour position.'},{q:'Does the Crew Steward delegate tasks?',o:['No, they sign in crew and verify compliance','Yes, to everyone','Only to stagehands','Only at strike'],a:0,why:'The SOP says the Crew Steward does not delegate tasks.'},{q:'Who calls real-time cues across lighting, audio, video, graphics and stage?',o:['The Show Caller','The Producer','The EIC','The Crew Steward'],a:0,why:'That is the Show Caller\'s job.'}]}]},
+ {id:'sop-clews',track:'sop',n:'C.L.E.W.S. lifecycle',ic:'🟢',stat:'TEC',xp:80,blurb:'Clock-in, Lineup, Execution, Wrap-up, Sign-off.',by:SOP_BY,
+  steps:[
+   {t:'Every station runs the C.L.E.W.S. lifecycle. C is Clock-in: credentials, physical check-in and the first briefing.',d:sopDraw('C.L.E.W.S.','Clock-in',['C  Clock-in','L  Lineup ready','E  Execution','W  Wrap-up','S  Sign-off'],false)},
+   {t:'L is Lineup: the red to green pre-flight. Patch your signal, verify sync, and turn your station green on the dashboard.',d:sopDraw('L: Lineup ready','Red to green pre-flight',['Signal patch','Sync verification','Station goes green'],true)},
+   {t:'E is Execution: live show calling, shading, switching and audio mixing.',d:sopDraw('E: Execution','Live show',['Show calling','Shading','Switching','Audio mixing'],false)},
+   {t:'W is Wrap-up: strike the station, coil cable and archive files. S is Sign-off: the final quality check, rack lock-down and release by the PM.',d:sopDraw('W and S','Wrap-up and sign-off',['Station strike','Cable coiling','File archiving','Final QC pass','Rack lock-down','PM release'],true)}],
+  drill:[{type:'order',chains:[{n:'C.L.E.W.S. in order',s:['Clock-in','Lineup ready','Execution','Wrap-up','Sign-off'],cap:'Tap the C.L.E.W.S. steps in order.',ok:'C.L.E.W.S. complete.'}]},{type:'quiz',qs:[{q:'What does red to green mean?',o:['Your station passed pre-flight and is ready','The show is over','You are on break','The light is broken'],a:0,why:'Green on the dashboard means ready.'},{q:'Who releases the crew at sign-off?',o:['The PM','Whoever leaves first','Camera 1','The client'],a:0,why:'PM release is the last step.'}]}]},
+ {id:'sop-strike',track:'sop',n:'1-hour QC and strike',ic:'🧳',stat:'TEC',xp:80,blurb:'Inspect, re-pack, fiber care, PM sign-off.',by:SOP_BY,
+  steps:[
+   {t:'After the program fades out, everyone enters the mandatory one hour quality control and strike window. Nobody leaves until it is done.',d:sopDraw('1-hour QC window','Release depends on it',['Step 1  Physical inspection','Step 2  Rack and case return','Step 3  Fiber integrity check','Step 4  C.L.E.W.S. sign-off'],false)},
+   {t:'Step one. Every station lead inspects their hardware for damage, heat problems and cable stress.',d:sopDraw('Step 1','Physical inspection',['Physical damage','Thermal issues','Cable stress'],true)},
+   {t:'Step two. Everything goes back to its flight case by the color-coded labels: cables, adapters, headsets and mounts.',d:sopDraw('Step 2','Rack and case return',['Cables','Adapters','Headsets','Mounting hardware','Match color-coded labels'],true)},
+   {t:'Step three. Inspect every SMPTE and tactical fiber, clean the tips with lint-free optical swabs, cap them with rubber dust caps and coil them into their trunks.',d:sopDraw('Step 3','Fiber integrity',['Inspect connections','Clean with lint-free swabs','Fit rubber dust caps','Coil into trunks'],true)},
+   {t:'Step four. The PM and the EIC inspect every station. The PM makes the final change on the dashboard. Crew release waits for the PM.',d:sopDraw('Step 4','C.L.E.W.S. sign-off',['PM and EIC inspect stations','PM sets final status','Crew released'],true)}],
+  drill:[{type:'order',chains:[{n:'Strike protocol',s:['Physical inspection','Rack and case return','Fiber integrity check','C.L.E.W.S. sign-off'],cap:'Tap the four strike steps in order.',ok:'Strike complete. You are released.'}]},{type:'quiz',qs:[{q:'What do you clean fiber tips with?',o:['Lint-free optical swabs','Your shirt','Water','Compressed air only'],a:0,why:'Lint-free optical swabs, then rubber dust caps.'},{q:'Who makes the final status change on the dashboard?',o:['The PM','The EIC','Any station lead','The client'],a:0,why:'The PM and EIC inspect, and the PM executes the final change.'}]}]},
+ ...SOP_STATIONS.map(sopCourse)];
+COURSES.push(...SOP_COURSES);
+/* the order drill was written for signal flow: let a chain carry its own instructions */
+/* ================= NEW SHOW POSITIONS =================
+   Each one is a live minigame: the better you play it, the better the show rates. */
+const SOPJOB={
+ shade(head,common,exit,label){const c=openMG(head('V1 · match every camera'));common();const n=G.gig.cams,st={sel:0,perf:.5,cam:[...Array(n)].map(()=>({e:.5+(Math.random()-.5)*.2,drift:0}))};
+  OV={live:true,exit,update(dt){if(just('left'))st.sel=(st.sel+n-1)%n;if(just('right'))st.sel=(st.sel+1)%n;st.cam[st.sel].e+=((K.up?1:0)-(K.down?1:0))*.006*dt/16;
+   st.cam.forEach((cm,i)=>{if(Math.random()<.004*(1+G.gig.diff*.3))cm.drift=(Math.random()-.5)*.004;cm.e=clamp(cm.e+cm.drift*dt/16+(Math.random()-.5)*.002,0,1)});
+   const ok=st.cam.filter(cm=>cm.e>.42&&cm.e<.6).length/n;st.perf+=(ok-st.perf)*.03;W.jobPerf=st.perf;
+   c.fillStyle='#0f1013';c.fillRect(0,0,320,180);const w=n>2?150:150,hgt=n>2?78:150;
+   st.cam.forEach((cm,i)=>{const x=8+(i%2)*156,y=8+Math.floor(i/2)*84,L=Math.round(cm.e*255);c.fillStyle=`rgb(${L*.55},${L*.75},${L*.5})`;c.fillRect(x,y,w,hgt-6);bigChar(c,x+75,y+hgt-16,'#d39a3a',2);
+    const ire=Math.round(cm.e*100);c.fillStyle='#000a';c.fillRect(x+w-22,y,22,hgt-6);c.fillStyle='rgba(130,173,139,.35)';c.fillRect(x+w-22,y+(hgt-6)*(1-.6),22,(hgt-6)*.18);c.fillStyle=cm.e>.42&&cm.e<.6?'#82ad8b':'#c8664a';c.fillRect(x+w-20,y+(hgt-6)*(1-cm.e)-2,18,3);
+    c.strokeStyle=i===st.sel?'#d9a04a':'#3a3b42';c.lineWidth=i===st.sel?3:1;c.strokeRect(x,y,w,hgt-6);c.fillStyle='#ecebe7';c.font='bold 10px system-ui';c.fillText('CAM '+(i+1)+' · '+ire+' IRE',x+5,y+13)});
+   label();$('#mgm').innerHTML+=' · ◀ ▶ pick a camera, ▲ ▼ ride the iris. Keep every camera in the green band'}};
+  $('#mgc').onpointerdown=e=>{const r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*320,y=(e.clientY-r.top)/r.height*180;const i=clamp((x>160?1:0)+(y>90&&n>2?2:0),0,n-1);st.sel=i;const yy=n>2?(y%84):y;st.cam[i].e=clamp(st.cam[i].e+(yy<(n>2?40:75)?.04:-.04),0,1)}},
+ replay(head,common,exit,label){const c=openMG(head('Replay · tag it, roll it on the call'));common();const st={perf:.5,ev:null,next:rnd(2500,5000),msg:'Watch the feed.',hits:0,tries:0,lastJump:0};
+  const press=()=>{const e=st.ev;if(!e){st.msg='Nothing to tag yet.';return}if(e.ph==='play'){e.ph='tagged';e.t=rnd(1200,2600);st.msg='Tagged. Stand by for the director.';beep(700,.06)}else if(e.ph==='roll'){st.hits++;st.tries++;st.perf+=(1-st.perf)*.4;st.msg='Rolling replay. Clean.';beep(990,.1);st.ev=null;st.next=rnd(4000,8000)}else if(e.ph==='tagged'){st.msg='Wait for the call.'}};
+  OV={live:true,exit,key:k=>{if(k===' ')press()},update(dt){if(just('a'))press();
+   if(W.jump>0&&!st.lastJump&&!st.ev)st.ev={ph:'play',t:2200};st.lastJump=W.jump>0?1:0;
+   if(!st.ev){st.next-=dt;if(st.next<=0)st.ev={ph:'play',t:2200-G.gig.diff*150}}
+   else{st.ev.t-=dt;if(st.ev.t<=0){if(st.ev.ph==='play'){st.tries++;st.perf+=(0-st.perf)*.3;st.msg='Missed the tag on that play.';st.ev=null;st.next=rnd(3000,6000)}else if(st.ev.ph==='tagged'){st.ev.ph='roll';st.ev.t=1700;st.msg='Director: ready replay... ROLL IT!';beep(500,.1)}else{st.tries++;st.perf+=(0-st.perf)*.3;st.msg='Too slow. The director went back to live.';st.ev=null;st.next=rnd(3000,6000)}}}
+   W.jobPerf=st.perf;c.fillStyle='#101114';c.fillRect(0,0,320,180);c.fillStyle=G.gig.venue==='stadium'?'#3f6a3d':'#1d1a22';c.fillRect(8,8,200,112);
+   const big=st.ev&&st.ev.ph==='play';bigChar(c,108+Math.sin(W.f/(big?6:20))*(big?40:15),100,'#d39a3a',3,true);if(big){c.fillStyle='#d9a04a';c.font='bold 16px system-ui';c.fillText('BIG PLAY! TAG IT',30,30)}
+   ['A','B','C','D'].forEach((ch,i)=>{c.fillStyle='#1d1e24';c.fillRect(216,8+i*28,96,24);c.fillStyle='#9b978f';c.font='10px system-ui';c.fillText('CH '+ch+(st.ev&&st.ev.ph!=='play'?' · clip':''),222,24+i*28)});
+   if(st.ev&&st.ev.ph==='roll'){c.fillStyle='#c8664a';c.fillRect(216,120,96,26);c.fillStyle='#111';c.font='bold 12px system-ui';c.fillText('ROLL (A)',236,138)}
+   c.fillStyle='#ecebe7';c.font='12px system-ui';c.fillText(st.msg,10,140);c.fillStyle='#9b978f';c.font='11px system-ui';c.fillText(`Replays rolled ${st.hits} of ${st.tries}`,10,160);
+   label();$('#mgm').innerHTML+=' · A or Space: tag a big play, then roll it on the call'}};
+  $('#mgc').onpointerdown=()=>press()},
+ gfx(head,common,exit,label){const c=openMG(head('Clips / CG · fire the right graphic'));common();const sports=G.gig.venue==='stadium',st={perf:.5,q:null,next:2000,score:[0,0],msg:'Stand by.',hits:0,tries:0};
+  const names=[['Coach Ramirez','Coach Ramierz','Coach Ramires'],['Keisha Okafor','Keisha Okafur','Kiesha Okafor'],['Mayor Lindqvist','Mayor Lindquist','Mayor Lindqvst'],['Pastor Nwosu','Pastor Nwosou','Pastor Nowsu'],['Dr. Ana Sutton','Dr. Anna Suton','Dr. Ana Suttom']];
+  const make=()=>{if(sports&&Math.random()<.55){const ev=pick([['TOUCHDOWN',6],['FIELD GOAL',3],['SAFETY',2]]),side=rnd(0,1);return {k:'score',txt:`${ev[0]}: ${side?'AWAY':'HOME'}`,o:['+6','+3','+2'],a:['+6','+3','+2'].indexOf('+'+ev[1]),side,pts:ev[1]}}
+   if(Math.random()<.35){const sp=pick(['Gaff Tape Galaxy','Big Rig Rentals','Dock Door Diner','Coil It Right Cable']);const o=[sp,pick(['Crew Fuel','Night Drive Motors']),'Lower third: Coach'].sort(()=>Math.random()-.5);return {k:'sp',txt:'Producer: fire the '+sp+' sponsor loop',o,a:o.indexOf(sp)}}
+   const nm=pick(names),o=[...nm].sort(()=>Math.random()-.5);return {k:'l3',txt:'Director: lower third for '+nm[0].split(' ').slice(-1)[0]+'. Check the spelling!',o,a:o.indexOf(nm[0])}};
+  const pickO=i=>{const q=st.q;if(!q)return;st.tries++;if(i===q.a){st.hits++;st.perf+=(1-st.perf)*.35;st.msg='On air. Clean.';beep(900,.08);if(q.k==='score')st.score[q.side]+=q.pts}else{st.perf+=(0-st.perf)*.35;st.msg=q.k==='l3'?'Misspelled name went to air.':'Wrong graphic went to air.';beep(220,.15)}st.q=null;st.next=rnd(2500,5000)-G.gig.diff*200};
+  OV={live:true,exit,key:k=>{if(/^[1-3]$/.test(k))pickO(+k-1)},update(dt){if(!st.q){st.next-=dt;if(st.next<=0){st.q=make();st.q.t=5200-G.gig.diff*500}}else{st.q.t-=dt;if(st.q.t<=0){st.tries++;st.perf+=(0-st.perf)*.3;st.msg='Too late. The moment passed.';st.q=null;st.next=rnd(2500,5000)}}
+   W.jobPerf=st.perf;c.fillStyle='#101114';c.fillRect(0,0,320,180);c.fillStyle=sports?'#3f6a3d':'#1d1a22';c.fillRect(8,8,304,90);
+   if(sports){c.fillStyle='#14151a';c.fillRect(14,74,150,18);c.fillStyle='#ecebe7';c.font='bold 11px system-ui';c.fillText(`HOME ${st.score[0]}   AWAY ${st.score[1]}   Q${1+Math.floor((W.showT||0)/45)%4}`,20,87)}
+   c.fillStyle='#ecebe7';c.font='12px system-ui';c.fillText(st.q?st.q.txt:st.msg,12,116);
+   if(st.q){st.q.o.forEach((o,i)=>{c.fillStyle='#2a2b31';c.fillRect(8+i*104,128,98,34);c.fillStyle='#ecebe7';c.font='11px system-ui';c.fillText((i+1)+'. '+o,14+i*104,149)});c.fillStyle='#d9a04a';c.fillRect(8,166,304*clamp(st.q.t/5200,0,1),4)}
+   c.fillStyle='#9b978f';c.font='10px system-ui';c.fillText(`Graphics fired ${st.hits} of ${st.tries}`,200,22);
+   label();$('#mgm').innerHTML+=' · press 1 to 3 or tap a graphic'}};
+  $('#mgc').onpointerdown=e=>{const r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*320,y=(e.clientY-r.top)/r.height*180;if(y>120)pickO(clamp(Math.floor((x-8)/104),0,2))}},
+ rf(head,common,exit,label){const c=openMG(head('A2 · keep every wireless clean'));common();const st={sel:0,perf:.5,mics:['Ref','Talent 1','Talent 2','Sideline'].map((n,i)=>({n,f:.15+i*.22,b:rnd(60,100)})),spk:[...Array(2+G.gig.diff)].map(()=>({f:Math.random(),v:(Math.random()-.5)*.0006}))};
+  const clean=m=>st.spk.every(s=>Math.abs(s.f-m.f)>.06);
+  OV={live:true,exit,update(dt){if(just('left'))st.sel=(st.sel+3)%4;if(just('right'))st.sel=(st.sel+1)%4;const m=st.mics[st.sel];m.f=clamp(m.f+((K.up?1:0)-(K.down?1:0))*.003*dt/16,.02,.98);if(just('a')){m.b=100;beep(760,.06)}
+   st.spk.forEach(s=>{s.f+=s.v*dt/16;if(s.f<0||s.f>1)s.v*=-1;if(Math.random()<.002)s.f=Math.random()});st.mics.forEach(x=>x.b=Math.max(0,x.b-dt/1000*(.9+G.gig.diff*.3)));
+   const ok=st.mics.filter(x=>clean(x)&&x.b>15).length/4;st.perf+=(ok-st.perf)*.03;W.jobPerf=st.perf;
+   c.fillStyle='#0f1013';c.fillRect(0,0,320,180);c.strokeStyle='#2a2b31';c.strokeRect(8,8,304,90);c.strokeStyle='#5b7fa8';c.beginPath();for(let x=0;x<=304;x+=2){const f=x/304;let v=4+Math.random()*3;st.spk.forEach(s=>v+=60*Math.exp(-((f-s.f)**2)/.0008));c.lineTo(8+x,98-v)}c.stroke();
+   st.mics.forEach((x,i)=>{const px=8+x.f*304,ok=clean(x);c.fillStyle=ok?'#82ad8b':'#c8664a';c.fillRect(px-1,8,2,90);c.fillStyle='#ecebe7';c.font='9px system-ui';c.fillText(x.n,px-12,8+10+i*10);
+    const bx=8+i*78;c.fillStyle=i===st.sel?'#2f3038':'#1d1e24';c.fillRect(bx,108,72,62);c.fillStyle='#ecebe7';c.font='bold 10px system-ui';c.fillText(x.n,bx+5,122);c.font='9px system-ui';c.fillText((470+x.f*138).toFixed(1)+' MHz',bx+5,136);c.fillStyle=x.b>30?'#82ad8b':x.b>15?'#d9a04a':'#c8664a';c.fillRect(bx+5,146,62*x.b/100,8);c.fillStyle=ok&&x.b>15?'#82ad8b':'#c8664a';c.fillText(x.b<=15?'DROPOUT':ok?'CLEAN':'HIT',bx+5,166)});
+   label();$('#mgm').innerHTML+=' · ◀ ▶ pick a mic, ▲ ▼ retune off the spikes, A swap batteries'}};
+  $('#mgc').onpointerdown=e=>{const r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*320,y=(e.clientY-r.top)/r.height*180;if(y>104){const i=clamp(Math.floor((x-8)/78),0,3);if(st.sel===i){st.mics[i].b=100;beep(760,.06)}st.sel=i}else st.mics[st.sel].f=clamp((x-8)/304,.02,.98)}},
+ reads(head,common,exit,label){const c=openMG(head('Producer · land every sponsor read'));common();const sp=['Gaff Tape Galaxy','Big Rig Rentals','Dock Door Diner','Coil It Right Cable','Crew Fuel'].sort(()=>Math.random()-.5).slice(0,3+Math.min(2,G.gig.diff));
+  const st={perf:.6,brk:false,t:rnd(6000,9000),q:sp.slice(),done:0,msg:'Live. Hold your reads for the break.'};
+  const fire=()=>{if(!st.q.length){st.msg='All reads done. Keep the timing tight.';return}if(st.brk){const s=st.q.shift();st.done++;st.perf+=(1-st.perf)*.35;st.msg='Talent read: '+s+'. Clean.';beep(900,.08)}else{st.perf+=(0-st.perf)*.35;st.msg='You stepped on the live play. Wait for the break.';beep(220,.15)}};
+  OV={live:true,exit,key:k=>{if(k===' ')fire()},update(dt){if(just('a'))fire();st.t-=dt;if(st.t<=0){if(st.brk&&st.q.length){st.perf+=(0-st.perf)*.15;st.msg='The break ended with reads still owed.'}st.brk=!st.brk;st.t=st.brk?rnd(4500,6500)-G.gig.diff*300:rnd(7000,11000)}
+   W.jobPerf=st.perf;c.fillStyle='#101114';c.fillRect(0,0,320,180);c.fillStyle=st.brk?'#d9a04a':'#82ad8b';c.fillRect(8,8,304,26);c.fillStyle='#111';c.font='bold 13px system-ui';c.fillText(st.brk?'BREAK · fire a read (A)':'LIVE PLAY · hold',16,26);
+   c.fillStyle='#2a2b31';c.fillRect(8,40,304*clamp(st.t/(st.brk?6500:11000),0,1),4);
+   sp.forEach((s,i)=>{const dn=!st.q.includes(s);c.fillStyle=dn?'#82ad8b':'#9b978f';c.font='12px system-ui';c.fillText((dn?'✓ ':'· ')+s,14,66+i*18)});
+   c.fillStyle='#ecebe7';c.font='12px system-ui';c.fillText(st.msg,10,165);c.fillStyle='#9b978f';c.font='10px system-ui';c.fillText(`Reads ${st.done} of ${sp.length}`,250,66);
+   label();$('#mgm').innerHTML+=' · A, Space or tap: fire the next read, only during a break'}};
+  $('#mgc').onpointerdown=()=>fire()},
+ cues(head,common,exit,label,deck){const c=openMG(head(deck?'Stage Manager · cue the deck':'Show Caller · call every cue on time'));common();const dept=deck?['DECK','TALENT','FLY','RESET']:['LX','SND','VID','GFX','DECK'];
+  const st={perf:.55,cue:null,next:1500,n:0,msg:'Stand by.',hits:0,tries:0};
+  const go=()=>{const q=st.cue;if(!q||q.ph!=='go'){st.msg='Not yet. Wait for the go point.';st.perf+=(.3-st.perf)*.1;beep(260,.1);return}const err=Math.abs(q.p-.8);st.tries++;if(err<.06){st.hits++;st.perf+=(1-st.perf)*.35;st.msg=q.name+'... GO. Right on it.';beep(990,.08)}else{st.perf+=(.4-st.perf)*.35;st.msg=q.p<.8?'Early. The cue fired before the moment.':'Late. Everyone felt that one.';beep(440,.1)}st.cue=null;st.next=rnd(1500,3000)};
+  OV={live:true,exit,key:k=>{if(k===' ')go()},update(dt){if(just('a'))go();
+   if(!st.cue){st.next-=dt;if(st.next<=0){st.n++;st.cue={name:pick(dept)+' '+(st.n*5+rnd(0,4)),ph:'stby',p:0,sp:(.00028+G.gig.diff*.00004)}}}
+   else{const q=st.cue;q.p+=q.sp*dt;if(q.p>.45)q.ph='go';if(q.p>1){st.tries++;st.perf+=(0-st.perf)*.3;st.msg='Missed cue: '+q.name;st.cue=null;st.next=rnd(1500,3000)}}
+   W.jobPerf=st.perf;c.fillStyle='#101114';c.fillRect(0,0,320,180);
+   if(st.cue){const q=st.cue;c.fillStyle='#ecebe7';c.font='bold 16px system-ui';c.fillText((q.ph==='stby'?'Standby ':'')+q.name,12,34);c.fillStyle='#1d1e24';c.fillRect(12,60,296,26);c.fillStyle='rgba(130,173,139,.4)';c.fillRect(12+296*.74,60,296*.12,26);c.fillStyle='#d9a04a';c.fillRect(12+296*q.p-2,56,4,34);
+    c.fillStyle='#9b978f';c.font='10px system-ui';c.fillText(deck?'Talent hits the mark':'Downbeat / moment',12+296*.66,102)}
+   c.fillStyle='#ecebe7';c.font='12px system-ui';c.fillText(st.msg,12,140);c.fillStyle='#9b978f';c.font='10px system-ui';c.fillText(`Cues on time ${st.hits} of ${st.tries}`,12,160);
+   label();$('#mgm').innerHTML+=' · say GO with A, Space or a tap when the bar hits the green'}};
+  $('#mgc').onpointerdown=()=>go()},
+ deck(head,common,exit,label){SOPJOB.cues(head,common,exit,label,true)}
+};
+/* setup tasks for the new roles */
+const SOP_TASKS={
+ A2:[{id:'rfwalk',t:'RF walk test at the stage',st:'stage',kind:'mg',mg:'RF walk test',stat:'AUD'},{id:'line',t:'Line check at the stage box',st:'stage',kind:'mg',mg:'Line check',stat:'AUD'}],
+ V1:[{id:'balance',t:'White and black balance the cameras',st:'ctrl',kind:'mg',mg:'Camera balance',stat:'CAM'}],
+ REPLAY:[{id:'replaymap',t:'Map replay inputs and test record',st:'ctrl',kind:'mg',mg:'Replay setup',stat:'VID'}],
+ GFX:[{id:'roster',t:'Load rosters and check spelling',st:'ctrl',kind:'mg',mg:'Roster check',stat:'VID'}],
+ SM:[{id:'deckwalk',t:'Walk the deck and set spike marks',st:'stage',kind:'sign'}],
+ PROD:[{id:'ros',t:'Review run of show with the director',st:'ctrl',kind:'mg',mg:'Run of show',stat:'PPL'}],
+ CALLER:[{id:'cuelist',t:'Cue to cue with every department',st:'ctrl',kind:'mg',mg:'Cue to cue',stat:'PPL'}]};
