@@ -530,11 +530,12 @@ function setTasks(){
  if(['loadin','setup','strike'].includes(ph)&&typeof gateTasks==='function')gateTasks(T);
  if(ph==='return')T.push({t:'Drive back to the shop and park at the dock',zone:VEN.shop.dock});
  if(ph==='train')trainTasks(T);
+ if(ph==='garden')gardenTasks(T);
  W.tasks=T;renderTasks();
 }
 const setTasksVenue=()=>setTasks();
 function bossFirst(){return G.boss?G.boss.name.split(' ')[0]:'the crew'}
-function renderTasks(){const T=W.tasks||[];const title={free:'Morning at the shop',prep:'Prep at the shop',drive:'On the road',loadin:'Load-in',setup:'Setup · doors 6:30 PM',show:'Show',strike:'Strike',return:'Heading home',train:'Academy training stage'}[W.phase]||'';
+function renderTasks(){const T=W.tasks||[];const title={free:'Morning at the shop',prep:'Prep at the shop',drive:'On the road',loadin:'Load-in',setup:'Setup · doors 6:30 PM',show:'Show',strike:'Strike',return:'Heading home',train:'Academy training stage',garden:'The Gardens'}[W.phase]||'';
  $('#obj').innerHTML=T.length?`<b>${title}</b>${T.map(t=>`<div class="${t.done?'d':''}">${t.done?'✓':'·'} ${esc(t.t)}${t.hint&&!t.done?`<div style="opacity:.6;font-size:12px;margin-left:10px">${esc(t.hint)}</div>`:''}</div>`).join('')}`:''}
 function myTasks(){
  const r=G.role,g=G.gig,cams=[...Array(g.cams).keys()],L=[];
@@ -584,7 +585,7 @@ function renderPhone(){
  let s='';
  const back='<button class="back" data-ph="home">‹ Home</button>';
  if(phoneView==='call'&&W.ringing){s=`<div class="call"><div style="font-size:13px;opacity:.7">Incoming call</div><div style="font-size:24px;font-weight:700">${esc(G.boss?G.boss.name:'Office')}</div><div style="font-size:40px">📞</div><button class="primary" data-ph="answer" style="width:80%">Answer</button><button data-ph="decline" style="width:80%">Decline</button></div>`}
- else if(phoneView==='home'){const apps=[['msg','💬','Messages',unread],['contacts','👥','Contacts'],['jobs','📋',G.mode==='owner'?'Bookings':'Call sheet'],['gps','🧭','GPS'],['radio','📻','Radio'],['academy','🎓','Academy'],['me','⭐','Profile']];if(G.mode==='owner')apps.push(['crew','🎧','Crew'],['money','💵','Finances'],['rivals','🏆','Standings']);apps.push(['settings','⚙️','Settings']);
+ else if(phoneView==='home'){const apps=[['msg','💬','Messages',unread],['contacts','👥','Contacts'],['jobs','📋',G.mode==='owner'?'Bookings':'Call sheet'],['gps','🧭','GPS'],['radio','📻','Radio'],['academy','🎓','Academy'],['garden','🌸','Gardens'],['me','⭐','Profile']];if(G.mode==='owner')apps.push(['crew','🎧','Crew'],['money','💵','Finances'],['rivals','🏆','Standings']);apps.push(['settings','⚙️','Settings']);
   s=`<div class="apps">${apps.map(([k,ic,n,b])=>`<button class="app" data-ph="${k}"><i>${ic}</i>${b?'<span class="dot"></span>':''}${n}</button>`).join('')}</div>`}
  else if(phoneView==='msg'){W.texts.forEach(t=>t.new=0);s=back+`<h3>Messages</h3>`+(W.texts.length?W.texts.map(t=>`<div class="it"><b>${esc(t.from)} · ${t.t}</b>${esc(t.text)}</div>`).join(''):'<p class="small muted">No messages.</p>')}
  else if(phoneView==='contacts'){const c=[];if(G.boss)c.push(['boss',G.boss.name,'Your EIC']);c.push(['rental','Rental house','Camera rentals']);c.push(['coffee','Coffee shop','Open until 10 PM']);s=back+`<h3>Contacts</h3>`+c.map(([k,n,d])=>`<div class="it"><b>${esc(n)}</b><span class="small muted">${d}</span>${k==='boss'?`<button data-ph="callboss">Call</button>`:`<button data-ph="gps:${k}">Get directions</button>`}</div>`).join('')}
@@ -601,13 +602,14 @@ function renderPhone(){
  else if(phoneView==='credits'){s=back+creditsHTML()}
  else if(phoneView==='academy'){s=academyPhone(back)}
  else if(phoneView==='rivals'){s=rivalsPhone(back)}
+ else if(phoneView==='garden'){s=gardenPhone(back)}
  else if(phoneView==='settings'){s=back+`<h3>Settings</h3><div class="it"><b>Graphics</b><button data-ph="gfx">${['Low: fastest, no shadows','High: shadows, bloom, color grade','Ultra: adds ambient occlusion'][GFX.q]}</button></div><div class="it"><button data-ph="mute">${muted?'Sound off':'Sound on'}</button></div><div class="it"><button data-ph="titlescreen">Save and go to title</button></div><div class="it"><button data-ph="credits">Credits</button></div>${installEvt?'<div class="it"><button data-ph="install">Install app</button></div>':''}<p class="small muted">Day rates for camera ops and A1s sit inside real posted ranges. Other rates, odds and skill effects are game estimates.</p>`}
  p.innerHTML=top+`<div class="scr">${s}</div>`;
  $('#phoneBtn').classList.toggle('ring',!!W.ringing);
 }
 $('#phone').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(!b)return;const [a,v]=b.dataset.ph.split(':');
  if(radioPhoneClick(a,v))return;
- if(['home','msg','contacts','jobs','gps','me','crew','money','settings','radio','credits','academy','rivals'].includes(a)){phoneView=a;renderPhone();return}
+ if(['home','msg','contacts','jobs','gps','me','crew','money','settings','radio','credits','academy','rivals','garden'].includes(a)){phoneView=a;renderPhone();return}
  if(a==='course'){startCourse(v);return}
  if(a==='train'){startTraining(v);return}
  if(a==='trainexit'){togglePhone(false);trainLeave();return}
@@ -616,6 +618,9 @@ $('#phone').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');i
  if(a==='callboss'){togglePhone(false);bossCall();return}
  if(a==='gps'){setGPS(v);renderPhone();return}
  if(a==='gpsoff'){W.gps=null;renderPhone();return}
+ if(a==='genter'){enterGarden();return}
+ if(a==='gleave'){togglePhone(false);leaveGarden();return}
+ if(a==='gdrift'){togglePhone(false);startDrift();return}
  if(a==='track'){const [t,r]=v.split('.');G.track=G.track||{};G.track[+t]=r;save();renderPhone();return}
  if(a==='bid'){const [i,lvl]=v.split('.');rivalBid(+i,+lvl);return}
  if(a==='book'){const o=W.offers[+v];o.crew=crewFor(o);W.offers=null;togglePhone(false);acceptGig(o);return}
@@ -710,6 +715,7 @@ function action(){
   if(ph==='return'&&inZone(VEN.shop.dock,TRUCK.x,TRUCK.z)&&Math.abs(TRUCK.v)<1.5)return {l:'Park and clock out',fn:clockOut};
   if(Math.abs(TRUCK.v)<2)return {l:'Get out',fn:exitTruck};return null}
  if(ph==='train')return trainAction();
+ if(ph==='garden')return {l:'Drift (ambient mode)',fn:startDrift};
  const st=nearStation(),npc=nearNPC();
  const prob=st&&W.problems.find(q=>!q.solved&&q.st===st&&!q.radioed);
  if(prob)return {l:'Fix: '+prob.def.t,fn:()=>encounter(prob)};
@@ -929,6 +935,7 @@ function render3d(dt){
  const cx=tx+Math.sin(CAM.yaw)*Math.cos(pitch)*dist,cz=tz+Math.cos(CAM.yaw)*Math.cos(pitch)*dist,cy=ty+Math.sin(pitch)*dist;
  let shx=0,shy=0;if(CAM.shake>0){CAM.shake-=dt;shx=(Math.random()-.5)*CAM.shake;shy=(Math.random()-.5)*CAM.shake}
  camera.position.set(cx+shx,Math.max(cy,1)+shy,cz);camera.lookAt(tx,ty,tz);
+ if(GD.on)gardenFrame(dt);
  ROOFS.forEach(r=>{r.m.visible=!(p.x>r.x0-2&&p.x<r.x1+2&&p.z>r.z0-2&&p.z<r.z1+2&&!p.inTruck)});
  // markers
  const marks=[];
@@ -3541,3 +3548,83 @@ TRAIN_JOBS.push(
 (()=>{const st=TRAIN_JOBS.find(j=>j.id==='rf').steps[1],sp=[[490,3],[512,2.5],[531,4],[548,2],[567,3],[590,4]];st.meter=MTR.rf(sp);st.target=[0,0];
  st.check=v=>sp.every(([m,w])=>Math.abs(v-m)>w*2.2);st.fb=v=>st.check(v)?'Clean. Nothing within range of you.':'You are sitting on interference.'})();
 Object.assign(ROLE_CERTS,{A2:[...ROLE_CERTS.A2,'hands-rf'],V1:[...ROLE_CERTS.V1,'hands-ccu'],EIC:[...ROLE_CERTS.EIC,'hands-fiber'],L2:[...ROLE_CERTS.L2,'hands-truss'],DIR:[...ROLE_CERTS.DIR,'hands-comms']});
+
+/* ================= PSYCHEDELIC GARDENS + AMBIENT DRIFT =================
+   A hidden garden west of the city. Only here does the music move the world:
+   bass pumps the flowers and sends rings across the ground, mids swing the colors, highs make the orbs sparkle. */
+const GD={on:false,drift:false,grp:null,an:null,buf:null,b:[0,0,0],avg:0,last:0,t:0,rings:[],prevSt:null,back:null,dt:0};
+const GC=[-240,260];
+function gardenAnalyser(){if(!AC||!radioBus())return null;if(!GD.an){GD.an=AC.createAnalyser();GD.an.fftSize=512;GD.an.smoothingTimeConstant=.72;RB.out.connect(GD.an);GD.buf=new Uint8Array(GD.an.frequencyBinCount)}return GD.an}
+function buildGarden(){if(GD.grp)return;const g=new THREE.Group();g.position.set(GC[0],0,GC[1]);scene.add(g);GD.grp=g;
+ /* sky dome: slow plasma that the music pushes around */
+ GD.dome=new THREE.Mesh(new THREE.SphereGeometry(190,48,24),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{t:{value:0},bass:{value:0},hue:{value:0}},
+  vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec3 vP;uniform float t,bass,hue;vec3 h2r(float h){return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);}
+   void main(){float a=atan(vP.z,vP.x),e=vP.y;float p=sin(a*3.+t*.2)+sin(e*7.-t*.35+sin(a*2.+t*.1)*2.)+sin((a+e)*5.+t*.27);
+   vec3 c=h2r(fract(hue+p*.09+e*.15));c=mix(vec3(.03,.01,.07),c,.35+.25*bass+.12*sin(p*2.));c*=.55+.45*smoothstep(-.2,.6,e);gl_FragColor=vec4(c*(.75+bass*.6),1.);}`}));g.add(GD.dome);
+ /* ground: dark moss with glowing rings */
+ const gm=new THREE.MeshStandardMaterial({color:0x140c1f,roughness:.9,emissive:0x1d0a33,emissiveIntensity:.6});const gr=new THREE.Mesh(new THREE.CircleGeometry(80,64).rotateX(-Math.PI/2),gm);gr.position.y=.21;gr.receiveShadow=true;g.add(gr);GD.gm=gm;
+ const rg=new THREE.RingGeometry(.96,1,96).rotateX(-Math.PI/2);for(let i=0;i<8;i++){const m=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));m.position.y=.25;g.add(m);GD.rings.push({m,r:0,life:0})}
+ /* pond in the middle */
+ const pond=new THREE.Mesh(new THREE.CircleGeometry(7,48).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x0a1630,metalness:1,roughness:.08,emissive:0x16306a,emissiveIntensity:.5}));pond.position.y=.23;g.add(pond);GD.pond=pond;
+ const D=new THREE.Object3D(),col=new THREE.Color();
+ /* flowers: stems + glowing blooms */
+ const N=220,petal=new THREE.LatheGeometry([[0,0],[.35,.08],[.62,.32],[.7,.55],[.55,.62],[.18,.3],[0,.28]].map(([x,y])=>new THREE.Vector2(x,y)),14);
+ GD.stems=new THREE.InstancedMesh(new THREE.CylinderGeometry(.05,.08,1,6).translate(0,.5,0),new THREE.MeshStandardMaterial({color:0x2f6b4f,roughness:.6,emissive:0x0b2a1c}),N);
+ GD.blooms=new THREE.InstancedMesh(petal,new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}),N);
+ GD.cores=new THREE.InstancedMesh(new THREE.SphereGeometry(.16,10,8),new THREE.MeshBasicMaterial({color:0xfff2c8,toneMapped:false}),N);
+ GD.fl=[];for(let i=0;i<N;i++){const r=9+Math.sqrt(Math.random())*58,a=Math.random()*Math.PI*2;GD.fl.push({x:Math.cos(a)*r,z:Math.sin(a)*r,h:1.2+Math.random()*3.8,s:.8+Math.random()*1.6,ph:Math.random()*6.3,hue:Math.random(),r})}
+ g.add(GD.stems,GD.blooms,GD.cores);
+ /* mushrooms */
+ const M2=70;GD.caps=new THREE.InstancedMesh(new THREE.SphereGeometry(1,16,10,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}),M2);
+ GD.mst=new THREE.InstancedMesh(new THREE.CylinderGeometry(.18,.26,1,8).translate(0,.5,0),new THREE.MeshStandardMaterial({color:0xe9e1d0,roughness:.8,emissive:0x3a2d4a}),M2);
+ GD.mu=[];for(let i=0;i<M2;i++){const r=8+Math.random()*60,a=Math.random()*Math.PI*2;GD.mu.push({x:Math.cos(a)*r,z:Math.sin(a)*r,h:.4+Math.random()*1.2,s:.3+Math.random()*.6,ph:Math.random()*6.3,hue:.75+Math.random()*.35})}
+ g.add(GD.caps,GD.mst);
+ /* spiral trees */
+ GD.trees=[];for(let i=0;i<10;i++){const a=i/10*Math.PI*2+.3,r=32+Math.random()*18,pts=[];for(let k=0;k<=60;k++){const t=k/60;pts.push(new THREE.Vector3(Math.cos(t*14)*(1.6-t*1.2),t*14,Math.sin(t*14)*(1.6-t*1.2)))}
+  const tm=new THREE.MeshStandardMaterial({color:0x2a1840,emissive:0x8a3cff,emissiveIntensity:.4,roughness:.5});const tr=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),160,.28,8),tm);tr.position.set(Math.cos(a)*r,0,Math.sin(a)*r);g.add(tr);
+  const orb=new THREE.Mesh(new THREE.SphereGeometry(1.3,24,16),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}));orb.position.set(tr.position.x,14.6,tr.position.z);g.add(orb);GD.trees.push({tr,tm,orb,ph:i})}
+ /* floating orbs */
+ const O=160;GD.orbs=new THREE.InstancedMesh(new THREE.SphereGeometry(.22,10,8),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}),O);
+ GD.ob=[];for(let i=0;i<O;i++){const r=4+Math.random()*60,a=Math.random()*Math.PI*2;GD.ob.push({x:Math.cos(a)*r,z:Math.sin(a)*r,y:1+Math.random()*12,ph:Math.random()*6.3,sp:.2+Math.random()*.6,hue:Math.random()})}g.add(GD.orbs);
+ GD.light=new THREE.PointLight(0xff66cc,0,60,1.5);GD.light.position.set(0,8,0);g.add(GD.light);
+ g.visible=false}
+/* read the music. Made-in-game stations are analysed live; anything else gets a slow built-in groove */
+function gardenBands(dt){const an=GD.an,st=RS.st;let b=0,m=0,h=0,live=false;
+ if(an&&st&&st.kind==='gen'){an.getByteFrequencyData(GD.buf);const B=GD.buf,avg=(a,z)=>{let s=0;for(let i=a;i<z;i++)s+=B[i];return s/(z-a)/255};b=avg(1,4);m=avg(4,40);h=avg(40,140);live=b+m+h>.02}
+ if(!live){const bp=GD.t*(96/60),ph=bp%1;b=Math.pow(1-ph,4)*.85+.1;m=.35+.25*Math.sin(GD.t*.7);h=.25+.25*Math.sin(GD.t*3.1)*Math.sin(GD.t*.9)}
+ const k=Math.min(1,dt*10);GD.b[0]+=(b-GD.b[0])*k;GD.b[1]+=(m-GD.b[1])*Math.min(1,dt*4);GD.b[2]+=(h-GD.b[2])*k;GD.avg+=(GD.b[0]-GD.avg)*Math.min(1,dt*.8);GD.live=live;
+ if(GD.b[0]>GD.avg*1.25+.08&&GD.t-GD.last>.28){GD.last=GD.t;const r=GD.rings.find(x=>x.life<=0)||GD.rings[0];r.r=7;r.life=1;r.hue=(GD.t*.05+Math.random()*.2)%1}}
+function gardenFrame(dt){if(!GD.on||!GD.grp)return;GD.t+=dt;gardenBands(dt);const [bs,md,hi]=GD.b,t=GD.t,hue=(t*.02+md*.25)%1,D=new THREE.Object3D(),col=new THREE.Color();
+ GD.dome.material.uniforms.t.value=t;GD.dome.material.uniforms.bass.value=bs;GD.dome.material.uniforms.hue.value=hue;
+ GD.gm.emissive.setHSL((hue+.7)%1,.8,.08+bs*.12);GD.pond.material.emissive.setHSL((hue+.55)%1,.9,.15+bs*.25);GD.light.intensity=40+bs*260;GD.light.color.setHSL(hue,.9,.6);
+ GD.rings.forEach(r=>{if(r.life<=0){r.m.material.opacity=0;return}r.r+=dt*(22+bs*18);r.life-=dt*.55;r.m.scale.setScalar(r.r);r.m.material.opacity=Math.max(0,r.life)*.8;r.m.material.color.setHSL(r.hue,.9,.6)});
+ GD.fl.forEach((f,i)=>{const wave=Math.sin(t*2.2-f.r*.18+f.ph*.2);const pump=1+bs*.55*(.6+.4*wave),sway=Math.sin(t*.8+f.ph)*.12*(1+md);
+  D.position.set(f.x,.2,f.z);D.rotation.set(sway,0,sway*.6);D.scale.set(1,f.h*(1+bs*.12*wave),1);D.updateMatrix();GD.stems.setMatrixAt(i,D.matrix);
+  const top=f.h*(1+bs*.12*wave);D.position.set(f.x+Math.sin(sway)*top*.5,.2+top,f.z+Math.sin(sway*.6)*top*.5);D.rotation.set(sway,t*(.2+md*.6)+f.ph,sway*.6);D.scale.setScalar(f.s*pump);D.updateMatrix();GD.blooms.setMatrixAt(i,D.matrix);
+  D.scale.setScalar(f.s*(1+hi*.8));D.position.y+=.18*f.s;D.updateMatrix();GD.cores.setMatrixAt(i,D.matrix);
+  col.setHSL((f.hue+hue+wave*.05)%1,.95,.45+bs*.2*Math.max(0,wave));GD.blooms.setColorAt(i,col)});
+ GD.stems.instanceMatrix.needsUpdate=GD.blooms.instanceMatrix.needsUpdate=GD.cores.instanceMatrix.needsUpdate=true;if(GD.blooms.instanceColor)GD.blooms.instanceColor.needsUpdate=true;
+ GD.mu.forEach((m,i)=>{const p=1+bs*.4*Math.max(0,Math.sin(t*3+m.ph));D.rotation.set(0,0,0);D.position.set(m.x,.2,m.z);D.scale.set(m.s,m.h,m.s);D.updateMatrix();GD.mst.setMatrixAt(i,D.matrix);
+  D.position.set(m.x,.2+m.h*m.s*.95,m.z);D.scale.set(m.s*1.6*p,m.s*.9*p,m.s*1.6*p);D.updateMatrix();GD.caps.setMatrixAt(i,D.matrix);col.setHSL((m.hue+hue*.5)%1,.9,.35+bs*.3);GD.caps.setColorAt(i,col)});
+ GD.mst.instanceMatrix.needsUpdate=GD.caps.instanceMatrix.needsUpdate=true;if(GD.caps.instanceColor)GD.caps.instanceColor.needsUpdate=true;
+ GD.trees.forEach((tr,i)=>{tr.tr.rotation.y=t*(.15+md*.4)*(i%2?1:-1);tr.tm.emissive.setHSL((hue+i*.1)%1,.9,.5);tr.tm.emissiveIntensity=.3+bs*1.4;tr.orb.scale.setScalar(1+bs*.7);tr.orb.material.color.setHSL((hue+i*.1+.5)%1,.9,.6);tr.orb.position.y=14.6+Math.sin(t+i)*.6});
+ GD.ob.forEach((o,i)=>{const y=o.y+Math.sin(t*o.sp+o.ph)*1.5;D.position.set(o.x+Math.sin(t*.3+o.ph)*2,y,o.z+Math.cos(t*.25+o.ph)*2);D.scale.setScalar(.6+hi*2.4*Math.max(0,Math.sin(t*6+o.ph)));D.updateMatrix();GD.orbs.setMatrixAt(i,D.matrix);col.setHSL((o.hue+hue)%1,1,.6);GD.orbs.setColorAt(i,col)});
+ GD.orbs.instanceMatrix.needsUpdate=true;if(GD.orbs.instanceColor)GD.orbs.instanceColor.needsUpdate=true;
+ SKY.visible=CLOUDS.visible=false;sun.intensity*=.12;hemi.intensity*=.3;scene.fog.color.setHSL((hue+.7)%1,.5,.06);
+ if(GD.drift){const a=t*.045,R=22+Math.sin(t*.07)*10,cx=GC[0]+Math.cos(a)*R,cz=GC[1]+Math.sin(a)*R,cy=6+Math.sin(t*.11)*2.5+bs*.5;
+  camera.position.set(cx,cy,cz);camera.lookAt(GC[0]+Math.cos(a+.9)*8,2+Math.sin(t*.13)*1.5,GC[1]+Math.sin(a+.9)*8);PLAYER.g.visible=false}else PLAYER.g.visible=true}
+function genIndex(id){return stations().findIndex(s=>s.kind==='gen'&&(!id||s.id===id))}
+function enterGarden(){if(!W||!G)return;if(W.p.inTruck){toast('Park and get out of the truck first.');return}if(W.phase!=='free'){toast('The gardens open on your days off. Finish the show first.');return}if(W.p.carry){toast('Put down what you are carrying first.');return}
+ togglePhone(false);audioInit();fadeTo('The Gardens',()=>{buildGarden();GD.back={x:W.p.x,z:W.p.z,yaw:W.p.yaw,ear:RADIO.ear,i:RADIO.i};W.phase='garden';GD.on=true;GD.grp.visible=true;W.p.x=GC[0];W.p.z=GC[1]+12;W.p.yaw=Math.PI;CAM.yaw=0;CAM.pitch=.32;W.camDist=0;
+  RADIO.ear=true;const cur=stations()[RADIO.i];if(!cur||cur.kind!=='gen'){const gi=genIndex('grn');if(gi>=0)radioSet(gi,true);toast('Tuned to The Green Room. The gardens dance to any made-in-game station.')}if(AC)radioBus();gardenAnalyser();setTasks();hud(true);banner('THE GARDENS')})}
+function leaveGarden(){if(!GD.on)return;stopDrift();fadeTo('Back to the city',()=>{GD.on=false;GD.grp.visible=false;const b=GD.back||{x:144,z:146,yaw:0};W.p.x=b.x;W.p.z=b.z;W.p.yaw=b.yaw;RADIO.ear=b.ear;if(b.i!=null&&b.i!==RADIO.i)radioSet(b.i,true);W.phase='free';PLAYER.g.visible=true;SKY.visible=CLOUDS.visible=true;setTasks();hud(true)})}
+function startDrift(){if(!GD.on)return;GD.drift=true;document.body.classList.add('drift');toast('Drift mode. Tap or press any key to come back.');
+ const off=e=>{if(!GD.drift)return;stopDrift();document.removeEventListener('pointerdown',off,true);document.removeEventListener('keydown',off,true);e.preventDefault&&e.preventDefault()};
+ setTimeout(()=>{document.addEventListener('pointerdown',off,true);document.addEventListener('keydown',off,true)},400);OV={live:false,update(){}}}
+function stopDrift(){if(!GD.drift)return;GD.drift=false;document.body.classList.remove('drift');OV=null;PLAYER.g.visible=true}
+function gardenTasks(T){T.push({t:'Wander, or press A to drift (ambient mode)'});T.push({t:GD.live?'The garden is listening to your station':'Tune a made-in-game station to make it dance'});T.push({t:'Leave from the Gardens app on your phone'})}
+function gardenPhone(back){const gens=stations().map((s,i)=>[s,i]).filter(([s])=>s.kind==='gen');
+ return back+`<h3>The Gardens</h3><p class="small muted">A garden west of the city where the music moves everything. Bass pumps the flowers and rolls rings across the ground. Drift mode hides the screen and floats the camera through it.</p>`+
+  (GD.on?`<div class="it"><button data-ph="gdrift" class="primary">Drift (ambient mode)</button></div><div class="it"><b>Station</b><span class="small muted">Made-in-game stations make the garden dance.</span><div style="display:flex;gap:6px;flex-wrap:wrap">${gens.map(([s,i])=>`<button data-ph="rst:${i}" style="${RADIO.i===i?'border-color:var(--accent)':''}">${esc(s.name)}</button>`).join('')}</div></div><div class="it"><button data-ph="gleave">Leave the gardens</button></div>`
+  :`<div class="it"><button data-ph="genter" class="primary">Go to the gardens</button><span class="small muted">Open on your days off.</span></div>`)}

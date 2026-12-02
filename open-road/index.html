@@ -127,6 +127,7 @@ body.bcon #obj,body.bcon #gps,body.bcon #topR,body.bcon #mini,body.bcon #speed,b
 .vfbot{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(transparent,rgba(0,0,0,.75))}
 #loading .bar{width:min(420px,80vw);height:6px;background:#2a2b31;border-radius:3px;overflow:hidden;margin-top:10px}#loading .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
 /* phone */
+body.drift #ui>*{opacity:0!important;pointer-events:none!important;transition:opacity .8s}
 #phoneBtn{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:54px;height:54px;border-radius:16px;font-size:24px;padding:0;background:rgba(27,28,33,.9)}
 #phoneBtn.ring{animation:ring .5s infinite alternate;border-color:var(--accent)}
 @keyframes ring{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
@@ -190,6 +191,6 @@ body.bcon #obj,body.bcon #gps,body.bcon #topR,body.bcon #mini,body.bcon #speed,b
 </div>
 <div id="title"></div>
 <div id="loading" hidden><div class="lin"><div class="small muted" style="letter-spacing:2px">ADV MEDIA ACADEMY</div><div class="lt">Show Day: Open Road HD</div><div class="bar"><i></i></div><div class="small" id="ltip">Loading the crew and building the city</div></div></div>
-<script type="module" src="game.js?v=radio2"></script>
+<script type="module" src="game.js?v=garden1"></script>
 </body>
 </html>
