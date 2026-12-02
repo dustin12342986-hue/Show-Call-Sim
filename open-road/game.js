@@ -1207,7 +1207,7 @@ function streamEl(){
  if(RS.volRO===null){a.volume=.5;RS.volRO=a.volume!==.5;a.volume=1} // iPhone ignores volume
  return RS.a=a;
 }
-function streamStart(st){const a=streamEl();st._u=0;RS.live='tuning';a.src=st.urls[0];a.volume=0;a.play().catch(e=>{if(e&&e.name==='NotAllowedError'){RS.live='tap';radioBanner()}});RS.meta='';somaMeta(st);radioBanner(true);setTimeout(()=>{if(RS.st===st&&RS.live!=='on'&&RS.live!=='down'&&RS.live!=='tap'){RS.live='down';radioBanner(true);toast(esc(st.name)+' is not reachable right now. Try another station.')}},20000)}
+function streamStart(st){const a=streamEl();st._u=0;RS.live='tuning';a.src=st.urls[0];a.volume=0;a.play().catch(e=>{if(e&&e.name==='NotAllowedError'){RS.live='tap';radioBanner()}});RS.meta='';somaMeta(st);radioBanner(true);setTimeout(()=>{if(RS.st===st&&RS.live!=='on'&&RS.live!=='down'&&RS.live!=='tap'){if(!a.error&&a.paused){RS.live='tap';radioBanner(true)}else{RS.live='down';radioBanner(true);toast(esc(st.name)+' is not reachable right now. Try another station.')}}},20000)}
 function streamStop(){if(!RS.a)return;RS.a.pause();RS.a.removeAttribute('src');RS.a.load();RS.live=''}
 function somaMeta(st){
  if(!st.soma||RS.metaTry.blocked)return;
@@ -1239,7 +1239,7 @@ function radioFrame(){
  else if(RS.st.kind==='gen'&&RB){genPump();RB.out.gain.setTargetAtTime(L,AC.currentTime,.15);if(out!==radioWasOut){RB.lp.frequency.setTargetAtTime(out?1400:20000,AC.currentTime,.2);radioWasOut=out}}
  else if(RS.a){if(RS.volRO){if(L<.15&&!RS.a.paused)RS.a.pause();else if(L>=.15&&RS.a.paused&&RS.live!=='down')RS.a.play().catch(()=>{})}else RS.a.volume=clamp(L,0,1)}
 }
-function radioSet(i,quiet){const n=stations().length;RADIO.i=i<-1?n-1:i>=n?-1:i;radioSave();if(!quiet)radioBanner(true);if(RADIO.i<0){radioStop();radioChip()}if(W&&!W.p.inTruck&&!RADIO.ear&&RADIO.i>=0&&!quiet)toast('Radio plays in the truck. Turn on earbuds in the Radio app to hear it anywhere.')}
+function radioSet(i,quiet){const n=stations().length;RADIO.i=i<-1?n-1:i>=n?-1:i;radioSave();if(!quiet)radioBanner(true);if(RADIO.i<0){radioStop();radioChip()}if(W&&!W.p.inTruck&&!RADIO.ear&&RADIO.i>=0&&!quiet)toast('Radio plays in the truck. Turn on earbuds in the Radio app to hear it anywhere.');if(!quiet)try{radioFrame()}catch(e){}}
 function radioNext(d=1){if(AC)radioBus();radioSet(RADIO.i+d)}
 
 /* ---------- HUD ---------- */
@@ -2984,8 +2984,18 @@ function certCheck(){const nx=nextRole();if(!nx||certsMissing(nx.r).length)retur
  else toast(`Certs done for ${ROLE[nx.r].n}. Now put in the hours: ${G.totalXp} of ${nx.xp} XP.`)}
 function academyNext(){if(!G)return '';const nx=nextRole();if(!nx)return '';const need=ROLE_CERTS[nx.r]||[];if(!need.length)return '';const A=G.academy||{};
  return `<div class="it" style="border-color:var(--accent)"><b>Next role: ${ROLE[nx.r].n}</b>${nx.opts&&nx.opts.length>1?`<span class="small muted">Pick your path:</span><div style="display:flex;gap:6px;flex-wrap:wrap">${nx.opts.map(r=>`<button data-ph="track:${nx.tier}.${r}" style="${r===nx.r?'border-color:var(--accent)':''}">${esc(ROLE[r].n)}</button>`).join('')}</div>`:''}<span class="small muted">You are working as ${ROLE[G.role].n}. To move up you need:</span>${need.map(id=>`<span class="small">${(A[id]||{}).done?'✓':'·'} ${esc(certName(id))}</span>`).join('')}${G.mode==='career'?`<span class="small">${G.totalXp>=nx.xp?'✓':'·'} Hours on shows: ${Math.min(G.totalXp,nx.xp)} of ${nx.xp} XP</span>`:''}</div>`}
-/* live radio: browsers block audio until the player touches the page, so start the stream on the first tap or key press */
-['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(RS.st&&RS.st.kind==='live'&&RS.a&&RS.live==='tap'){RS.a.play().then(()=>{RS.live='on';radioBanner(true)}).catch(()=>{})}},{passive:true}));
+/* live radio on phones: iOS and Android only let an <audio> element play after a real tap.
+   Unlock the stream element on the first touch, then retry any station waiting for a tap (or one marked down). */
+const SILENT='data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAACAAAA/oAR0dHR0dHR0dHR0dHYmJiYmJiYmJiYmJifHx8fHx8fHx8fHx8fJaWlpaWlpaWlpaWlrGxsbGxsbGxsbGxsbHLy8vLy8vLy8vLy8vl5eXl5eXl5eXl5eXl////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQC1AAAAAAAAAP6yysejgAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
+let radioUnlocked=false;
+function radioGesture(){
+ if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});
+ const a=streamEl();
+ if(!radioUnlocked&&!a.getAttribute('src')){radioUnlocked=true;a.src=SILENT;a.play().then(()=>{a.pause();a.removeAttribute('src');a.load()}).catch(()=>{});return}
+ radioUnlocked=true;
+ if(RS.st&&RS.st.kind==='live'&&(RS.live==='tap'||RS.live==='down'||(a.paused&&RS.live!=='on'))){const st=RS.st;if(RS.live==='down'){st._u=0;a.src=st.urls[0]}RS.live='tuning';radioBanner(true);a.play().then(()=>{RS.live='on';radioBanner(true)}).catch(()=>{RS.live='tap';radioBanner(true)})}
+}
+['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,radioGesture,{passive:true,capture:true}));
 
 /* ================= RIVAL COMPANIES (owner mode) =================
    Computer-run production companies bid against you for every booking, run their own shows,
