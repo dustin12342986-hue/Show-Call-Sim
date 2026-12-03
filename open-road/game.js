@@ -947,6 +947,8 @@ function render3d(dt){
  camera.position.set(cx+shx,Math.max(cy,1)+shy,cz);camera.lookAt(tx,ty,tz);
  if(GD.on)gardenFrame(dt);
  if(W&&W.inside)hangFrame(dt);
+ if(typeof LX!=='undefined'&&LX.built&&W&&W.phase==='train')lxFrame(dt);
+ if(typeof CO!=='undefined'&&CO.on)coFrame(dt);
  if(window.__CAMOVR){const o=window.__CAMOVR;camera.position.set(...o.p);camera.lookAt(...o.l)}
  ROOFS.forEach(r=>{r.m.visible=!(p.x>r.x0-2&&p.x<r.x1+2&&p.z>r.z0-2&&p.z<r.z1+2&&!p.inTruck)});
  // markers
@@ -2871,7 +2873,7 @@ function trBuild(){
  TR.spot=new THREE.SpotLight(0xfff0d8,0,45,.13,.45,0);TR.spot.position.set(TP.lk[0],groundY(...TP.lk)+2.1,TP.lk[1]);scene.add(TR.spot,TR.spot.target);
  TR.pool=new THREE.Mesh(new THREE.CircleGeometry(1,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe6b8,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));scene.add(TR.pool);
 }
-function trClear(){trPanelOff();if(TR.grp){scene.remove(TR.grp);TR.grp=null}if(TR.spot){scene.remove(TR.spot,TR.spot.target);TR.spot=null}if(TR.pool){scene.remove(TR.pool);TR.pool=null}TR.col.forEach(o=>{const i=COL.indexOf(o);if(i>=0)COL.splice(i,1)});TR.col=[];trHud('')}
+function trClear(){trPanelOff();if(typeof CO!=='undefined'){coClose();CO.peeps=null}if(typeof LX!=='undefined'){LX.built=false;LX.objs={};lxClose()}if(TR.grp){scene.remove(TR.grp);TR.grp=null}if(TR.spot){scene.remove(TR.spot,TR.spot.target);TR.spot=null}if(TR.pool){scene.remove(TR.pool);TR.pool=null}TR.col.forEach(o=>{const i=COL.indexOf(o);if(i>=0)COL.splice(i,1)});TR.col=[];trHud('')}
 function trMicAt(m,x,y,z,ry,rx){m=GEAR.bake(m);const g=trAt(x,z);m.position.y=y;m.rotation.set(rx||0,ry||0,0,'YXZ');g.add(m);return m}
 function trPut(key){if(!key||!TR.grp)return;
  if(key==='micPod'){const gn=GEAR.gooseneck(.42);trPlace(gn,TP.pod[0],TP.pod[1]-.1,Math.PI,1.17)}
@@ -2912,7 +2914,7 @@ function trainAction(){
   return near(s.to)?{l:`Connect the ${s.cab} at ${TPN[s.to]}`,fn:()=>trConnect(s)}:null}
  if(s.k==='walk'){const i=W.train.wi||0;return near(s.pts[i],1.6)?{l:s.l+' ('+s.pn[i]+')',fn:()=>trWalkPoint(s)}:null}
  if(!near(s.at))return null;
- return {l:s.l,fn:()=>{if(s.k==='get'){beep(740,.1);toast('Got it.');trNext()}else if(s.k==='ask')trAsk(s);else if(s.k==='focus')trFocus(s);else if(s.k==='dial')trDial(s);else if(s.k==='patch')trPatch(s);else if(s.k==='seq')trSeq(s);else if(s.k==='tool'){if(s.tool==='array')paArrayTool(s);else if(s.tool==='eq')paEqTool(s);else if(s.tool==='console')csOpen(miss=>{W.train.mist+=Math.min(miss,4);trOk(s,'Mix is built. '+s.why)})}}};
+ return {l:s.l,fn:()=>{if(s.k==='get'){beep(740,.1);toast('Got it.');trNext()}else if(s.k==='ask')trAsk(s);else if(s.k==='focus')trFocus(s);else if(s.k==='dial')trDial(s);else if(s.k==='patch')trPatch(s);else if(s.k==='seq')trSeq(s);else if(s.k==='tool'){if(s.tool==='array')paArrayTool(s);else if(s.tool==='eq')paEqTool(s);else if(s.tool==='camop')coOpen(miss=>{W.train.mist+=Math.min(miss,4);trOk(s,'That is a camera op. '+s.why)});else if(s.tool==='lxdesk')lxOpen(miss=>{W.train.mist+=Math.min(miss,4);trOk(s,'The show is programmed. '+s.why)});else if(s.tool==='console')csOpen(miss=>{W.train.mist+=Math.min(miss,4);trOk(s,'Mix is built. '+s.why)})}}};
 }
 function trAsk(s){const o=s.o.map((t,i)=>({t,i})).sort(()=>Math.random()-.5);
  say([{who:'Instructor',text:s.q,ch:o.map(x=>({t:x.t,fn:()=>{if(x.i===s.a){beep(880,.12);trSay('Right. '+s.why,()=>{trPut(s.put);trNext()})}else{W.train.mist++;beep(220,.2);setTasks();trSay('Not quite. '+s.why+' Try it again.')}}}))}]);acSpeak(s.q)}
@@ -3939,3 +3941,186 @@ TRAIN_JOBS.push({id:'console',n:'Mix a band on the console',ic:'🎛️',stat:'A
 
 window.__CS=CS;window.__csOpen=csOpen;
 ROLE_CERTS.A1=[...(ROLE_CERTS.A1||[]),'hands-console'];
+
+/* ================= LUMEN 24 LIGHTING CONSOLE (fictional model, real workflow) =================
+   Patch fixtures to DMX addresses from the plot, select fixtures, set intensity, color, position and gobo
+   in the programmer, record cues with fade times, and run the cue stack on the stage manager's calls.
+   Every fixture is a real light in the 3D theater. */
+const LX_TYPES={leko:{fp:1,n:'Ellipsoidal (dimmer)'},par:{fp:5,n:'LED wash RGBW, 5 ch'},mover:{fp:8,n:'Moving spot, 8 ch'}};
+const LX_FIX=[
+ ...[128,136,144,152,160].map((x,i)=>({id:i+1,t:'leko',n:'Front '+(i+1),pos:[x+(x<144?-6:x>144?6:0),9.2,428],aim:[x,1,410],plot:i+1})),
+ {id:6,t:'leko',n:'Center special',pos:[144,9.2,430],aim:[144,1,411],plot:6},
+ ...[126,138,150,162].map((x,i)=>({id:7+i,t:'par',n:'Back '+(i+1),pos:[x,8.2,402.6],aim:[x,1,410],plot:11+i*5})),
+ {id:11,t:'mover',n:'Spot L',pos:[134,8.2,406.5],plot:41},{id:12,t:'mover',n:'Spot R',pos:[154,8.2,406.5],plot:51}];
+const LX_GROUPS={Front:[1,2,3,4,5,6],Back:[7,8,9,10],Movers:[11,12],All:[1,2,3,4,5,6,7,8,9,10,11,12]};
+const LX_COLORS={White:[1,1,1],Amber:[1,.6,.15],Red:[1,.08,.05],Blue:[.1,.25,1],Lavender:[.65,.45,1],Green:[.15,1,.3],Congo:[.35,.05,.9],Cyan:[.1,.9,1]};
+const LX_POS={Podium:[154,409.2],Center:[144,409],Drums:[144,405],'Stage left':[128,410],'Stage right':[160,410]};
+const LX={on:false,built:false,addr:{},sel:[],prog:{},cues:[],cur:-1,fade:3,out:{},from:null,to:null,ft:0,fd:0,gm:1,bo:false,task:0,miss:0,objs:{}};
+function lxBlank(f){return f.t==='leko'?{i:0}:f.t==='par'?{i:0,c:[1,1,1]}:{i:0,c:[1,1,1],p:[144,409],g:0,z:.5}}
+function lxInit(){LX_FIX.forEach(f=>{LX.addr[f.id]=f.id<=3?f.id:0;LX.out[f.id]=lxBlank(f)});LX.addr[7]=0;}
+lxInit();
+/* ---------- 3D rig ---------- */
+function lxBuild3D(){if(LX.built||!TR.grp)return;LX.built=true;const g=new THREE.Group();TR.grp.add(g);LX.g=g;const M=GEAR.M;
+ const truss=(x0,x1,y,z)=>{[[-.15,-.15],[.15,-.15],[-.15,.15],[.15,.15]].forEach(([a,b])=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,x1-x0,6).rotateZ(Math.PI/2),M.alu);m.position.set((x0+x1)/2,y+a,z+b);g.add(m)});for(let x=x0;x<x1;x+=.6){const m=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.42,4),M.alu);m.position.set(x+.3,y,z+.15);m.rotation.z=.8;g.add(m)}};
+ truss(118,170,8.5,402.6);truss(118,170,8.5,406.5);truss(120,168,9.5,428);
+ LX_FIX.forEach(f=>{const o={};const tgt=f.aim||[f.pos[0],1,409];
+  const L=new THREE.SpotLight(0xffffff,0,60,f.t==='leko'?.17:f.t==='par'?.42:.12,f.t==='leko'?.25:.6,1.2);L.castShadow=false;L.position.set(...f.pos);L.target.position.set(...tgt);g.add(L,L.target);o.L=L;
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.08,1,1,24,1,true).translate(0,-.5,0).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));beam.position.set(...f.pos);g.add(beam);o.beam=beam;
+  const body=new THREE.Group();body.position.set(f.pos[0],f.pos[1]-.25,f.pos[2]);g.add(body);o.body=body;
+  if(f.t==='leko'){const lk=GEAR.bake(GEAR.leko().g);body.add(lk);body.lookAt(...tgt)}
+  else if(f.t==='par'){const c=new THREE.Mesh(new THREE.CylinderGeometry(.16,.13,.28,16).rotateX(Math.PI/2),M.blk);body.add(c);const lens=new THREE.Mesh(new THREE.CircleGeometry(.14,16),new THREE.MeshBasicMaterial({color:0x222222,toneMapped:false}));lens.position.z=.141;body.add(lens);o.lens=lens;body.lookAt(...tgt)}
+  else{const base=new THREE.Mesh(new THREE.BoxGeometry(.4,.16,.3),M.blk);base.position.y=.1;body.add(base);const yoke=new THREE.Group();body.add(yoke);[-.2,.2].forEach(x=>{const a=new THREE.Mesh(new THREE.BoxGeometry(.04,.36,.12),M.blk);a.position.set(x,-.15,0);yoke.add(a)});const head=new THREE.Group();head.position.y=-.3;yoke.add(head);const hd=new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,.42,16).rotateX(Math.PI/2),M.blk);head.add(hd);const lens=new THREE.Mesh(new THREE.CircleGeometry(.11,16),new THREE.MeshBasicMaterial({color:0x222222,toneMapped:false}));lens.position.z=.215;head.add(lens);o.lens=lens;o.head=head;o.yoke=yoke}
+  LX.objs[f.id]=o})}
+function lxAimOf(f,v){return f.t==='mover'?[v.p[0],1,v.p[1]]:(f.aim||[f.pos[0],1,409])}
+function lxRender(){if(!LX.built)return;const dark=LX.bo?0:LX.gm;
+ LX_FIX.forEach(f=>{const o=LX.objs[f.id],v=LX.out[f.id];if(!o||!v)return;const patched=lxPatchedOk(f.id);const I=patched?v.i*dark:0,c=v.c||[1,.82,.6];const tgt=lxAimOf(f,v);
+  const col=f.t==='leko'?new THREE.Color(1,.83,.62):new THREE.Color(c[0],c[1],c[2]);o.L.color.copy(col);o.L.intensity=I*(f.t==='leko'?140:f.t==='par'?110:180);o.L.target.position.set(...tgt);
+  if(f.t==='mover'){o.L.angle=.06+(v.z||.5)*.16;o.body.lookAt(tgt[0],o.body.position.y,tgt[2]);o.head.lookAt(...tgt);o.yoke.rotation.set(0,0,0)}
+  const from=new THREE.Vector3(...f.pos),to=new THREE.Vector3(...tgt),d=from.distanceTo(to),r=Math.tan(o.L.angle)*d;o.beam.position.copy(from);o.beam.lookAt(to);o.beam.scale.set(r,r,d);o.beam.material.color.copy(col);o.beam.material.opacity=I*(f.t==='mover'?.09:f.t==='par'?.05:.035);
+  if(o.lens)o.lens.material.color.copy(col).multiplyScalar(.15+I*1.2)})}
+/* ---------- patch ---------- */
+function lxRange(id){const f=LX_FIX.find(x=>x.id===id),a=LX.addr[id];return a?[a,a+LX_TYPES[f.t].fp-1]:null}
+function lxOverlaps(){const bad=new Set();LX_FIX.forEach(a=>LX_FIX.forEach(b=>{if(a.id>=b.id)return;const A=lxRange(a.id),B=lxRange(b.id);if(A&&B&&A[0]<=B[1]&&B[0]<=A[1]){bad.add(a.id);bad.add(b.id)}}));return bad}
+function lxPatchedOk(id){const f=LX_FIX.find(x=>x.id===id);return LX.addr[id]===f.plot}
+/* ---------- programmer and playback ---------- */
+function lxLive(id){const base=LX.out[id];const p=LX.prog[id];return p?{...base,...p,c:p.c||base.c,p:p.p||base.p}:base}
+function lxSet(fn){LX.sel.forEach(id=>{const f=LX_FIX.find(x=>x.id===id);const cur=lxLive(id);LX.prog[id]={...(LX.prog[id]||{}),...fn(f,cur)}});lxApplyProg()}
+function lxApplyProg(){Object.keys(LX.prog).forEach(id=>{LX.out[id]={...lxLive(+id)}})}
+function lxSnapshot(){const s={};LX_FIX.forEach(f=>{s[f.id]=JSON.parse(JSON.stringify(lxLive(f.id)))});return s}
+function lxRecord(){const n=LX.cues.length+1;LX.cues.push({n,fade:LX.fade,s:lxSnapshot(),label:LX.nextLabel||''});LX.prog={};LX.cur=LX.cues.length-1;LX.base=LX.cues[LX.cur].s;toast(`Recorded cue ${n} (${LX.fade}s fade)`);beep(880,.08)}
+function lxGo(idx){const q=LX.cues[idx];if(!q)return;LX.from=JSON.parse(JSON.stringify(LX.out));LX.to=q.s;LX.ft=0;LX.fd=Math.max(.05,q.fade);LX.cur=idx;LX.prog={}}
+function lxTick(dt){if(LX.to){LX.ft+=dt;const k=Math.min(1,LX.ft/LX.fd),e=k*k*(3-2*k);LX_FIX.forEach(f=>{const a=LX.from[f.id],b=LX.to[f.id];const o={...b,i:a.i+(b.i-a.i)*e};if(a.c&&b.c)o.c=a.c.map((v,j)=>v+(b.c[j]-v)*e);if(a.p&&b.p)o.p=a.p.map((v,j)=>v+(b.p[j]-v)*e);LX.out[f.id]=o});if(k>=1)LX.to=null}
+ lxRender()}
+/* ---------- lessons ---------- */
+const lxCue=n=>LX.cues[n-1];
+const LX_TASKS=[
+ {t:'Patch the rig',d:'Open Patch. Set every fixture to the start address on the light plot. Each fixture takes as many channels as its footprint, and nothing can overlap.',ck:()=>{const off=LX_FIX.filter(f=>!lxPatchedOk(f.id));const ov=lxOverlaps();return off.length?'Not on the plot yet: '+off.map(f=>f.n+' (plot '+f.plot+')').join(', ')+(ov.size?'. Overlapping addresses!':''):''}},
+ {t:'Front wash, cue 1',d:'Select the Front group, bring intensity to 70 to 90 percent, then Record. That is cue 1.',ck:()=>{const q=lxCue(1);if(!q)return 'Record cue 1.';const bad=LX_GROUPS.Front.filter(id=>q.s[id].i<.7||q.s[id].i>.9);return bad.length?'Cue 1 front levels should be 70 to 90 percent.':''}},
+ {t:'Blue backlight, cue 2',d:'Keep the front wash. Select the Back group, pick a blue, bring them to at least 60 percent, then Record cue 2.',ck:()=>{const q=lxCue(2);if(!q)return 'Record cue 2.';const bad=LX_GROUPS.Back.filter(id=>{const v=q.s[id];return v.i<.6||v.c[2]<.7||v.c[0]>.35});if(bad.length)return 'Back pars in cue 2 need to be blue and at least 60 percent.';return LX_GROUPS.Front.some(id=>q.s[id].i<.5)?'The front wash dropped out of cue 2.':''}},
+ {t:'Podium special, cue 3',d:'Select the Movers. Set them white, full, and aim both at the podium. Then Record cue 3.',ck:()=>{const q=lxCue(3);if(!q)return 'Record cue 3.';const bad=LX_GROUPS.Movers.filter(id=>{const v=q.s[id];return v.i<.8||Math.hypot(v.p[0]-154,v.p[1]-409.2)>1.6||v.c[2]<.8||v.c[0]<.8||v.c[1]<.8});return bad.length?'Both movers: white, 80 percent or more, aimed at the podium.':''}},
+ {t:'Blackout, cue 4',d:'Set the fade time to 4 seconds. Select All, take intensity to zero, and Record cue 4.',ck:()=>{const q=lxCue(4);if(!q)return 'Record cue 4.';if(LX_FIX.some(f=>q.s[f.id].i>.02))return 'Something is still on in cue 4.';return q.fade>=3&&q.fade<=5?'':'Cue 4 needs about a 4 second fade.'}},
+ {t:'Run the show',d:'The stage manager calls the cues. Wait for the standby, then press GO exactly on "go". Four cues.',run:true}];
+/* ---------- UI ---------- */
+function lxHTML(){const T=LX_TASKS[LX.task],tab=LX.tab||'prog';
+ const sel=LX.sel,one=sel.length?LX_FIX.find(f=>f.id===sel[0]):null,v=one?lxLive(one.id):null;
+ const top=`<div class="cs-top"><b>LUMEN 24</b><span class="small muted">lighting console</span><span style="flex:1"></span>${['patch','prog','cues'].map(t=>`<button data-tab="${t}" class="${tab===t?'on':''}">${{patch:'Patch',prog:'Programmer',cues:'Cue list'}[t]}</button>`).join('')}<button id="lxx">Close</button></div>
+ <div class="cs-task">${T?`<b>${LX.task+1}/${LX_TASKS.length} · ${esc(T.t)}</b><span>${esc(T.d)}</span><span id="lxhint" class="small" style="color:var(--accent)"></span>${T.run?`<button id="lxrun" class="primary">Start the calls</button>`:`<button id="lxck" class="primary">Check</button>`}`:`<b>Lighting lessons done.</b><span>Build your own looks. The rig is yours.</span>`}</div>`;
+ let body='';
+ if(tab==='patch'){const ov=lxOverlaps();body=`<div class="lx-patch"><div class="lx-plot"><b>Light plot</b>${LX_FIX.map(f=>`<div class="small">${f.id}. ${esc(f.n)} · ${LX_TYPES[f.t].n} · addr <b>${f.plot}</b></div>`).join('')}</div><div class="lx-plist">${LX_FIX.map(f=>{const r=lxRange(f.id);return `<div class="lx-prow ${ov.has(f.id)?'bad':lxPatchedOk(f.id)?'ok':''}"><span>${f.id}. ${esc(f.n)}</span><span class="muted small">${LX_TYPES[f.t].fp} ch</span><span><button data-pa="${f.id}:-10">−10</button><button data-pa="${f.id}:-1">−</button><b>${LX.addr[f.id]||'—'}</b><button data-pa="${f.id}:1">+</button><button data-pa="${f.id}:10">+10</button></span><span class="small muted">${r?r[0]+'–'+r[1]:'unpatched'}</span></div>`}).join('')}</div></div>`}
+ else if(tab==='cues'){body=`<div class="lx-cues"><div class="lx-qlist">${LX.cues.length?LX.cues.map((q,i)=>`<div class="lx-q ${i===LX.cur?'cur':''}"><b>Q${q.n}</b><span class="small muted">fade ${q.fade}s</span><span class="small">${LX_FIX.filter(f=>q.s[f.id].i>.02).length} fixtures on</span></div>`).join(''):'<div class="muted small">No cues recorded yet.</div>'}</div><div class="lx-play"><button id="lxback">BACK</button><button id="lxgo" class="primary lx-big">GO</button><div class="small muted">Next: Q${Math.min(LX.cur+2,LX.cues.length)||'-'}</div></div></div>`}
+ else{body=`<div class="lx-prog"><div class="lx-fix"><div class="small muted">Fixtures</div><div class="lx-grid">${LX_FIX.map(f=>`<button data-fx="${f.id}" class="${sel.includes(f.id)?'on':''}">${f.id}<br><span class="small">${esc(f.n)}</span></button>`).join('')}</div><div class="small muted" style="margin-top:6px">Groups</div><div>${Object.keys(LX_GROUPS).map(g=>`<button data-gr="${g}">${g}</button>`).join('')}<button data-gr="">Clear</button></div></div>
+  <div class="lx-attr">${one?`<div class="cs-sec"><h4>Intensity</h4><input type="range" id="lxint" min="0" max="100" value="${Math.round(v.i*100)}" style="flex:1;accent-color:#d9a04a"><b id="lxiv">${Math.round(v.i*100)}%</b><button data-iv="0">0</button><button data-iv="50">50</button><button data-iv="80">80</button><button data-iv="100">Full</button></div>
+   ${one.t!=='leko'?`<div class="cs-sec"><h4>Color</h4>${Object.entries(LX_COLORS).map(([n,c])=>`<button data-col="${n}" style="border-color:rgb(${c.map(x=>Math.round(x*255)).join(',')})">${n}</button>`).join('')}</div>`:''}
+   ${one.t==='mover'?`<div class="cs-sec"><h4>Position</h4><canvas id="lxpad" width="240" height="120" style="border-radius:6px;background:#0f1013;touch-action:none"></canvas><div>${Object.keys(LX_POS).map(n=>`<button data-pos="${n}">${n}</button>`).join('')}</div></div><div class="cs-sec"><h4>Beam</h4><span class="small muted">Gobo</span>${['Open','Dots','Breakup'].map((n,i)=>`<button data-gobo="${i}" class="${v.g===i?'on':''}">${n}</button>`).join('')}<span class="small muted">Zoom</span><button data-zm="-1">Narrow</button><button data-zm="1">Wide</button></div>`:''}`:'<div class="muted small">Select a fixture or a group to start programming.</div>'}
+  <div class="cs-sec"><h4>Record</h4><span class="small muted">Fade</span><button data-fd="-1">−</button><b>${LX.fade}s</b><button data-fd="1">+</button><button id="lxrec" class="primary">Record Q${LX.cues.length+1}</button><button id="lxclr">Release programmer</button><span class="small muted">Grand master</span><input type="range" id="lxgm" min="0" max="100" value="${Math.round(LX.gm*100)}" style="width:90px;accent-color:#d9a04a"><button id="lxbo" class="${LX.bo?'mute':''}">Blackout</button></div></div></div>`}
+ return top+body}
+function lxUI(){const R=$('#lxroot');if(!R)return;R.innerHTML=lxHTML();const q=(s)=>R.querySelectorAll(s);
+ q('[data-tab]').forEach(b=>b.onclick=()=>{LX.tab=b.dataset.tab;lxUI()});$('#lxx').onclick=lxClose;
+ q('[data-pa]').forEach(b=>b.onclick=()=>{const [id,d]=b.dataset.pa.split(':').map(Number);LX.addr[id]=clamp((LX.addr[id]||0)+d,0,512);lxUI()});
+ q('[data-fx]').forEach(b=>b.onclick=()=>{const id=+b.dataset.fx;LX.sel=LX.sel.includes(id)?LX.sel.filter(x=>x!==id):[...LX.sel,id];lxUI()});
+ q('[data-gr]').forEach(b=>b.onclick=()=>{LX.sel=b.dataset.gr?LX_GROUPS[b.dataset.gr].slice():[];lxUI()});
+ const it=$('#lxint');if(it)it.oninput=()=>{lxSet(()=>({i:it.value/100}));$('#lxiv').textContent=it.value+'%'};
+ q('[data-iv]').forEach(b=>b.onclick=()=>{lxSet(()=>({i:b.dataset.iv/100}));lxUI()});
+ q('[data-col]').forEach(b=>b.onclick=()=>{lxSet(f=>f.t==='leko'?{}:{c:LX_COLORS[b.dataset.col].slice()});lxUI()});
+ q('[data-pos]').forEach(b=>b.onclick=()=>{lxSet(f=>f.t==='mover'?{p:LX_POS[b.dataset.pos].slice()}:{});lxUI()});
+ q('[data-gobo]').forEach(b=>b.onclick=()=>{lxSet(f=>f.t==='mover'?{g:+b.dataset.gobo}:{});lxUI()});
+ q('[data-zm]').forEach(b=>b.onclick=()=>{lxSet((f,c)=>f.t==='mover'?{z:clamp((c.z||.5)+b.dataset.zm*.2,0,1)}:{})});
+ q('[data-fd]').forEach(b=>b.onclick=()=>{LX.fade=clamp(LX.fade+ +b.dataset.fd,0,20);lxUI()});
+ const rec=$('#lxrec');if(rec)rec.onclick=()=>{lxRecord();lxUI()};const cl=$('#lxclr');if(cl)cl.onclick=()=>{LX.prog={};if(LX.cur>=0)LX.out=JSON.parse(JSON.stringify(LX.cues[LX.cur].s));toast('Programmer released.');lxUI()};
+ const gm=$('#lxgm');if(gm)gm.oninput=()=>{LX.gm=gm.value/100};const bo=$('#lxbo');if(bo)bo.onclick=()=>{LX.bo=!LX.bo;lxUI()};
+ const go=$('#lxgo');if(go)go.onclick=()=>{lxGo(LX.cur+1);lxUI()};const bk=$('#lxback');if(bk)bk.onclick=()=>{lxGo(Math.max(0,LX.cur-1));lxUI()};
+ const ck=$('#lxck');if(ck)ck.onclick=lxCheck;const rn=$('#lxrun');if(rn)rn.onclick=lxRunShow;
+ const pad=$('#lxpad');if(pad){const draw=()=>{const x=pad.getContext('2d'),sx=v=>(v-118)/52*240,sz=v=>(v-400)/16*120;x.fillStyle='#0f1013';x.fillRect(0,0,240,120);x.fillStyle='#2a2b31';x.fillRect(sx(120),sz(402),sx(168)-sx(120),sz(414)-sz(402));x.fillStyle='#9b978f';x.font='10px system-ui';x.fillText('stage (audience at bottom)',6,12);Object.entries(LX_POS).forEach(([n,p])=>{x.fillStyle='#55575f';x.beginPath();x.arc(sx(p[0]),sz(p[1]),3,0,7);x.fill()});
+   LX.sel.forEach(id=>{const f=LX_FIX.find(z=>z.id===id);if(f.t!=='mover')return;const p=lxLive(id).p;x.fillStyle='#d9a04a';x.beginPath();x.arc(sx(p[0]),sz(p[1]),6,0,7);x.fill()})};
+  const mv=e=>{const r=pad.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*240,pz=(e.clientY-r.top)/r.height*120;lxSet(f=>f.t==='mover'?{p:[118+px/240*52,400+pz/120*16]}:{});draw()};pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);mv(e);pad.onpointermove=mv};pad.onpointerup=()=>{pad.onpointermove=null};draw()}}
+function lxCheck(){const T=LX_TASKS[LX.task];const h=T.ck();if(h){$('#lxhint').textContent=h;LX.miss++;beep(260,.12);return}beep(990,.12);toast('Done: '+T.t);LX.task++;lxUI()}
+/* the stage manager calls the cue stack: standby, then go */
+function lxRunShow(){if(LX.cues.length<4){$('#lxhint').textContent='Record cues 1 to 4 first.';return}LX.tab='cues';LX.to=null;LX.cur=-1;LX.out=JSON.parse(JSON.stringify(LX.cues[3].s));lxUI();let n=0,score=0;
+ const call=()=>{if(n>=4){const ok=score>=3;toast(ok?'Clean show. Every cue on time.':`You hit ${score} of 4 cues on time.`);if(ok){LX.task++;lxUI();if(LX.onDone){const f=LX.onDone;LX.onDone=null;setTimeout(()=>f(LX.miss),500)}}else lxUI();return}
+  const q=n+1;const sb=`Standby lighting cue ${q}.`;$('#lxhint').textContent='SM: '+sb;speakLine(sb,{voice:hostVoice('sm',0)},()=>{});
+  const wait=2500+Math.random()*2500;LX.window=null;setTimeout(()=>{const g=`Lighting cue ${q}, go.`;$('#lxhint').textContent='SM: '+g;speakLine(g,{voice:hostVoice('sm',0)},()=>{});LX.window=performance.now()+300},wait);
+  const go=$('#lxgo');if(go)go.onclick=()=>{const now=performance.now();if(!LX.window){toast('Early. Wait for the go.');beep(260,.1)}else if(now<LX.window+1600){score++;beep(990,.08);toast('Cue '+q+': on time.')}else{toast('Cue '+q+': late.');beep(440,.1)}lxGo(n);LX.window=null;n++;setTimeout(call,1800)}};
+ call()}
+function lxOpen(onDone){lxBuild3D();LX.on=true;LX.onDone=onDone||null;let R=$('#lxroot');if(!R){R=document.createElement('div');R.id='lxroot';document.body.appendChild(R)}R.hidden=false;LX.tab=LX.tab||(LX.task===0?'patch':'prog');lxUI();OV={live:false,update(){if(just('b'))lxClose()}}}
+function lxClose(){LX.on=false;const R=$('#lxroot');if(R)R.hidden=true;OV=null}
+/* view from the house while the console is up; house lights down */
+function lxFrame(dt){if(!LX.built)return;lxTick(dt);if(!LX.on)return;THEATER_LIGHTS.forEach(l=>l.intensity*=.08);sun.intensity*=.1;hemi.intensity*=.15;camera.position.set(144,6.2,450);camera.lookAt(144,-1.5,409)}
+TRAIN_JOBS.push({id:'lightdesk',n:'Program the lighting console',ic:'🎚️',stat:'LGT',xp:80,blurb:'Patch the rig, program looks, record cues with fades, run the show on calls.',
+ intro:'The rig is hung: six front lights, four LED backlights and two moving spots. Sit at the lighting console at front of house and program tonight\'s show.',
+ steps:[{k:'get',at:'foh',l:'Sit down at the lighting console',t:'Get to the lighting console at front of house'},{k:'tool',tool:'lxdesk',at:'foh',l:'Program the show',t:'Patch, program and run the cues',why:'Patch to the plot, build looks in the programmer, record cues with fades, and take them on the call.'}]});
+
+window.__LX=LX;window.__lxOpen=lxOpen;Object.assign(ROLE_CERTS,{L1:[...(ROLE_CERTS.L1||[]),'hands-lightdesk']});
+
+/* ================= CAMERA OPERATING: a real broadcast camera on a fluid head =================
+   2/3-inch sensor and a 20x zoom (8.5 to 170 mm). Zoom sets the field of view from real optics,
+   focus uses a real depth-of-field calculation, and iris, ND, gain and shutter set exposure in stops. */
+const CO={on:false,yaw:0,pitch:0,vy:0,vp:0,f:8.5,focus:6,N:11,nd:2,gain:0,shut:60,K:5600,task:0,miss:0,tally:0,call:null,fov0:null,pos:[135,2.15,447],peeps:null,t:0,bf:false,stopsCache:0,blur:0};
+const CO_SENSOR=[9.59,5.39],CO_NDS=[0,2,4,6],CO_SHUT=[30,50,60,100,120,250,500,1000];
+const coVfov=f=>2*Math.atan(CO_SENSOR[1]/(2*f))*180/Math.PI;
+function coStops(){return (CO.ext?-2:0)+Math.log2(16/(CO.N*CO.N))+Math.log2(60/CO.shut)+CO.gain/6-CO_NDS[CO.nd]}
+function coSubDist(p){return Math.hypot(p[0]-CO.pos[0],p[1]-CO.pos[1],p[2]-CO.pos[2])}
+function coBlurPx(dist){const f=CO.f,s=dist*1000,sf=Math.max(CO.focus*1000,f*1.5);const c=(f*f/(CO.N*(sf-f)))*Math.abs(s-sf)/s;return clamp(c/CO_SENSOR[0]*innerWidth*.5,0,14)}
+/* performers on stage */
+function coPeople(){if(CO.peeps)return;const mk=(x,z,yaw,shirt)=>{const P_=person(hgLook(shirt),{keep:true});scene.remove(P_.g);TR.grp.add(P_.g);P_.g.position.set(x,1,z);P_.g.rotation.y=yaw;return P_};
+ CO.peeps={singer:mk(144,410.6,0,'#7a2f4a'),gtr:mk(151,408.6,-.3,'#2f4a6b'),drum:mk(144,404.4,0,'#3a3a3a')};
+ const d=CO.peeps.drum;d.g.position.y=1.3-.47;d.hipL.rotation.x=d.hipR.rotation.x=-1.45;d.kneeL.rotation.x=d.kneeR.rotation.x=1.5;
+ const gt=CO.peeps.gtr;const body=new THREE.Mesh(new THREE.BoxGeometry(.38,.12,.05),mc('#8a4b22',.5));body.position.set(.05,1.05,.22);body.rotation.z=.4;gt.g.add(body);const neck=new THREE.Mesh(new THREE.BoxGeometry(.5,.04,.03),mc('#3b2a1e',.6));neck.position.set(-.3,1.2,.22);neck.rotation.z=.4;gt.g.add(neck)}
+function coSinger(){return CO.peeps&&CO.peeps.singer.g.position}
+function coAnimPeople(dt){if(!CO.peeps)return;const s=CO.peeps.singer,t=CO.t;let vx=0;if(CO.walk){const nx=144+Math.sin((t-CO.walk)*.32)*6;vx=nx-s.g.position.x;s.g.position.x=nx;s.g.rotation.y=vx>0?.9:-.9}else{s.g.rotation.y=Math.sin(t*.4)*.25}
+ const sw=Math.abs(vx)>.001?Math.sin(t*7)*.5:0;s.hipL.rotation.x=sw;s.hipR.rotation.x=-sw;s.shR.rotation.x=-1.1+Math.sin(t*1.3)*.1;s.elR.rotation.x=-1.2;
+ const g=CO.peeps.gtr;g.shL.rotation.x=-.9;g.shR.rotation.x=-.6+Math.sin(t*9)*.15;const d=CO.peeps.drum;d.shL.rotation.x=-.8+Math.abs(Math.sin(t*6.3))*.5;d.shR.rotation.x=-.8+Math.abs(Math.sin(t*3.1))*.5}
+/* framing: where a subject lands in the frame */
+function coProj(x,y,z){const v=new THREE.Vector3(x,y,z).project(camera);return v}
+function coFrameOf(P_){const p=P_.g.position,feet=coProj(p.x,p.y,p.z),head=coProj(p.x,p.y+1.78,p.z),eye=coProj(p.x,p.y+1.62,p.z);return {hf:(head.y-feet.y)/2,cx:(head.x+feet.x)/2,top:head.y,eye:eye.y,inFront:head.z<1}}
+const CO_SHOTS={
+ wide:{call:'Camera 2, give me a wide of the whole stage.',ck:()=>{const a=coProj(131,1.5,410),b=coProj(157,1.5,410);return Math.abs(a.x)<.98&&Math.abs(b.x)<.98&&(b.x-a.x)>1.15?'':'Get both ends of the stage in, and fill the frame.'}},
+ med:{call:'Camera 2, medium shot on the singer. Waist up.',who:'singer',ck:()=>{const r=coFrameOf(CO.peeps.singer);if(Math.abs(r.cx)>.25)return 'Center the singer.';if(r.hf<1.1)return 'Too wide. Waist up.';if(r.hf>2.4)return 'Too tight for a medium.';return r.top<.4||r.top>1.05?'Watch the headroom.':''}},
+ tight:{call:'Camera 2, tight on the singer. Head and shoulders.',who:'singer',ck:()=>{const r=coFrameOf(CO.peeps.singer);if(Math.abs(r.cx)>.2)return 'Center her.';if(r.hf<2.3)return 'Tighter. Head and shoulders. Use the 2x extender if you run out of zoom.';if(r.hf>6)return 'Too tight. You cut off her chin.';return r.eye<.05||r.eye>.75?'Put her eyes in the upper third.':''}},
+ gtr:{call:'Camera 2, find the guitar player. Medium shot.',who:'gtr',ck:()=>{const r=coFrameOf(CO.peeps.gtr);if(Math.abs(r.cx)>.25)return 'Center the guitar player.';if(r.hf<1)return 'Too wide. Waist up.';return r.hf>2.6?'Too tight for a medium.':''}}};
+const CO_TASKS=[
+ {t:'White balance',d:'The stage is lit with tungsten. Set the color temperature to match the light (around 3200 K) so skin looks right.',ck:()=>CO.K>=3000&&CO.K<=3400?'':'Set color temperature between 3000 K and 3400 K.'},
+ {t:'Expose the shot',d:'Get the exposure meter to zero (within half a stop). Keep the shutter at 1/60 for this 30p show and gain at 6 dB or less. Use iris and ND.',ck:()=>{const s=coStops();if(CO.shut<50||CO.shut>100)return 'Shutter should be 1/60 (1/50 to 1/100 is acceptable).';if(CO.gain>6)return 'Too much gain. You are adding noise. Open the iris or drop ND instead.';return Math.abs(s)<=.5?'':`Exposure is ${s>0?'+':''}${s.toFixed(1)} stops.`}},
+ {t:'Set focus the broadcast way',d:'Zoom all the way in on the singer\'s face (at least 120 mm), focus sharp on her eyes, then zoom back out. A good lens holds focus through the zoom.',ck:()=>CO.bf?'':(CO.f<120?'Zoom in to at least 120 mm first.':'Focus sharp on her, then press Check.'),hook:()=>{if(CO.f>=120&&coBlurPx(coSubDist([coSinger().x,coSinger().y+1.6,coSinger().z]))<1.2)CO.bf=true}},
+ {t:'Take the calls',d:'The director calls shots. You are 37 m from the stage, so tight shots need the 2x extender (it costs 2 stops of light). Frame it, press Ready, and when your tally goes red you are on air. Hold it steady and in focus until the director moves on.',calls:['wide','med','tight','gtr']},
+ {t:'Follow the singer',d:'She is going to walk the stage. Stay with her in a medium shot, smooth and centered, while you are on air.',follow:true}];
+/* ---------- UI ---------- */
+function coHTML(){const T=CO_TASKS[CO.task];return `<div id="covf"><div class="co-safe"></div><div class="co-cross"></div><div id="cotally"></div><div id="cocall"></div><div id="conoise"></div><div id="cotint"></div></div>
+ <div class="co-bar"><span id="coinfo"></span><span class="co-meter"><i id="coexp"></i></span><span id="cozeb"></span></div>
+ <div class="co-task">${T?`<b>${CO.task+1}/${CO_TASKS.length} · ${esc(T.t)}</b><span>${esc(T.d)}</span><span id="cohint" style="color:var(--accent)"></span>${T.calls||T.follow?`<button id="costart" class="primary">${T.follow?'Start':'Start the calls'}</button><button id="coready">Ready</button>`:`<button id="cock" class="primary">Check</button>`}`:'<b>Camera lessons done.</b><span>Practice your shots.</span>'}<button id="cox">Close</button></div>
+ <div class="co-ctl">${[['Zoom','zw','W','zt','T'],['Focus','fn','Near','ff','Far'],['Iris','io','Open','ic','Close'],['Gain','g-','−','g+','+'],['WB','k-','Cooler K−','k+','K+']].map(([n,a,al,b,bl])=>`<div class="co-g"><span>${n}</span><button data-c="${a}">${al}</button><button data-c="${b}">${bl}</button></div>`).join('')}
+ <div class="co-g"><span>EXT</span><button data-c="ext">2x extender</button></div><div class="co-g"><span>ND</span><button data-c="nd">Cycle ND</button></div><div class="co-g"><span>Shutter</span><button data-c="sh">Cycle</button></div><div class="small muted">Drag the picture or use WASD / arrows to pan and tilt</div></div>`}
+function coUI(){let R=$('#coroot');if(!R){R=document.createElement('div');R.id='coroot';document.body.appendChild(R)}R.hidden=false;R.innerHTML=coHTML();
+ const rep=(el,fn)=>{let t=null;const go=()=>{fn();t=setTimeout(go,t?45:300)};el.onpointerdown=e=>{e.preventDefault();go()};el.onpointerup=el.onpointerleave=el.onpointercancel=()=>{clearTimeout(t);t=null}};
+ R.querySelectorAll('[data-c]').forEach(b=>{const c=b.dataset.c;const fn=()=>{if(c==='zw')CO.f=Math.max(8.5,CO.f/1.05);if(c==='zt')CO.f=Math.min(CO.ext?340:170,CO.f*1.05);if(c==='ext'){CO.ext=!CO.ext;CO.f=CO.ext?Math.min(340,CO.f*2):Math.max(8.5,CO.f/2)}if(c==='fn')CO.focus=Math.max(.8,CO.focus/1.04);if(c==='ff')CO.focus=Math.min(120,CO.focus*1.04);
+  const NS=[1.8,2,2.8,4,5.6,8,11,16,22];if(c==='io')CO.N=NS[Math.max(0,NS.indexOf(CO.N)-1)];if(c==='ic')CO.N=NS[Math.min(NS.length-1,NS.indexOf(CO.N)+1)];if(c==='g-')CO.gain=Math.max(-3,CO.gain-3);if(c==='g+')CO.gain=Math.min(36,CO.gain+3);if(c==='k-')CO.K=Math.max(2000,CO.K-100);if(c==='k+')CO.K=Math.min(9000,CO.K+100);
+  if(c==='nd')CO.nd=(CO.nd+1)%4;if(c==='sh')CO.shut=CO_SHUT[(CO_SHUT.indexOf(CO.shut)+1)%CO_SHUT.length]};
+  if(['zw','zt','fn','ff','k-','k+'].includes(c))rep(b,fn);else b.onclick=fn});
+ const vf=$('#covf');vf.onpointerdown=e=>{vf.setPointerCapture(e.pointerId);let lx=e.clientX,ly=e.clientY;vf.onpointermove=m=>{const k=coVfov(CO.f)/innerHeight*Math.PI/180;CO.vy-=(m.clientX-lx)*k*.9/Math.max(.016,CO.dt||.016)*.06;CO.vp-=(m.clientY-ly)*k*.9/Math.max(.016,CO.dt||.016)*.06;lx=m.clientX;ly=m.clientY}};vf.onpointerup=()=>{vf.onpointermove=null};
+ const ck=$('#cock');if(ck)ck.onclick=coCheck;const st=$('#costart');if(st)st.onclick=coStartCalls;const rd=$('#coready');if(rd)rd.onclick=coReady;$('#cox').onclick=coClose}
+function coCheck(){const T=CO_TASKS[CO.task];const h=T.ck();if(h){$('#cohint').textContent=h;CO.miss++;beep(260,.12);return}beep(990,.12);toast('Done: '+T.t);CO.task++;coUI()}
+function coSay(t){$('#cocall').textContent='Director: '+t;speakLine(t,{voice:hostVoice('director',1)},()=>{})}
+function coStartCalls(){const T=CO_TASKS[CO.task];if(T.follow){CO.walk=CO.t;CO.tally=2;CO.follow={on:0,tot:0,start:CO.t};coSay('Stay with her. You are on air.');return}CO.queue=T.calls.slice();CO.score=0;coNext()}
+function coNext(){const k=CO.queue&&CO.queue.shift();CO.tally=0;if(!k){const ok=CO.score>=3;coSay(ok?'Nice work, camera 2. Clear.':'Clear. Let\'s run those again.');if(ok){CO.task++;setTimeout(coUI,1200)}else setTimeout(()=>{CO.queue=null;coUI()},1500);return}CO.call=k;CO.tally=1;coSay(CO_SHOTS[k].call)}
+function coReady(){if(!CO.call)return;const h=CO_SHOTS[CO.call].ck();const who=CO_SHOTS[CO.call].who;const sharp=who?coBlurPx(coSubDist(coSubPos(who)))<1.6:true;if(h||!sharp){$('#cohint').textContent=h||'It is soft. Fix your focus.';CO.miss++;beep(260,.1);return}
+ coSay('Take two.');CO.tally=2;CO.hold={t:0,bad:0};$('#cohint').textContent='You are on air. Hold it steady.'}
+function coSubPos(who){const p=CO.peeps[who].g.position;return [p.x,p.y+1.6,p.z]}
+function coFrame(dt){if(!CO.on)return;CO.t+=dt;CO.dt=dt;coAnimPeople(dt);const ax=axes();const sl=Math.max(.15,Math.min(1,20/CO.f));CO.vy+=(-ax.x)*dt*1.6*sl;CO.vp+=(-ax.y)*dt*1.1*sl;
+ CO.vy*=Math.pow(.02,dt);CO.vp*=Math.pow(.02,dt);CO.yaw+=CO.vy*dt;CO.pitch=clamp(CO.pitch+CO.vp*dt,-.6,.4);
+ const fv=coVfov(CO.f);if(CO.fov0==null)CO.fov0=camera.fov;camera.fov=fv;camera.updateProjectionMatrix();camera.position.set(...CO.pos);camera.rotation.set(CO.pitch,CO.yaw,0,'YXZ');
+ const stops=coStops();renderer.toneMappingExposure*=Math.pow(2,clamp(stops,-4,4)*.85);
+ const sp=coSinger();const target=CO.call&&CO_SHOTS[CO.call].who?coSubPos(CO_SHOTS[CO.call].who):sp?[sp.x,sp.y+1.6,sp.z]:[144,2.6,410];const blur=coBlurPx(coSubDist(target));renderer.domElement.style.filter=blur>.3?`blur(${blur.toFixed(1)}px)`:'';
+ const T=CO_TASKS[CO.task];if(T&&T.hook)T.hook();
+ const tint=$('#cotint');if(tint){const dK=(CO.K-3200)/2400;tint.style.background=dK>0?'#ff8a1f':'#3a7bff';tint.style.opacity=clamp(Math.abs(dK)*.28,0,.32)}const nz=$('#conoise');if(nz)nz.style.opacity=clamp(CO.gain/36,0,.5);
+ const info=$('#coinfo');if(info)info.textContent=`${Math.round(CO.f)} mm  ·  F${CO.N}  ·  ND ${['CLEAR','1/4','1/16','1/64'][CO.nd]}${CO.ext?'  ·  EXT 2x':''}  ·  ${CO.gain>=0?'+':''}${CO.gain} dB  ·  1/${CO.shut}  ·  ${CO.K} K  ·  focus ${CO.focus<10?CO.focus.toFixed(1):Math.round(CO.focus)} m`;
+ const em=$('#coexp');if(em){em.style.left=(50+clamp(stops,-3,3)/3*48)+'%';em.style.background=Math.abs(stops)<=.5?'#82ad8b':'#d9a04a'}const zb=$('#cozeb');if(zb)zb.textContent=stops>1?'ZEBRA: highlights clipping':stops<-1.5?'UNDER':'';
+ const tl=$('#cotally');if(tl)tl.style.borderColor=CO.tally===2?'#e0463a':CO.tally===1?'#5fae6c':'transparent';
+ if(CO.tally===2&&CO.hold&&CO.call){CO.hold.t+=dt;const mv=Math.abs(CO.vy)+Math.abs(CO.vp);const bad=CO_SHOTS[CO.call].ck()||mv>.06*sl;if(bad)CO.hold.bad+=dt;if(CO.hold.t>3.2){if(CO.hold.bad<.8){CO.score++;beep(990,.08)}else{CO.miss++;toast('That shot drifted on air.')}CO.hold=null;CO.call=null;$('#cohint').textContent='';setTimeout(coNext,900)}}
+ if(CO.follow){const r=coFrameOf(CO.peeps.singer);CO.follow.tot+=dt;if(Math.abs(r.cx)<.25&&r.hf>1&&r.hf<2.8&&coBlurPx(coSubDist(coSubPos('singer')))<2.2)CO.follow.on+=dt;$('#cohint').textContent=`On her ${Math.round(100*CO.follow.on/Math.max(.1,CO.follow.tot))}% of the time`;
+  if(CO.t-CO.follow.start>14){const pct=CO.follow.on/CO.follow.tot;CO.walk=null;CO.tally=0;const f=CO.follow;CO.follow=null;if(pct>=.7){coSay('Beautiful. Clear.');CO.task++;setTimeout(()=>{coUI();if(CO.onDone){const d=CO.onDone;CO.onDone=null;d(CO.miss)}},1200)}else{coSay(`You were on her ${Math.round(pct*100)} percent of the time. Again.`);CO.miss++}}}}
+function coOpen(onDone){coPeople();CO.on=true;CO.onDone=onDone||null;if(CO.task===0){CO.yaw=Math.atan2(-(144-CO.pos[0]),-(410-CO.pos[2]));CO.pitch=-.03}coUI();OV={live:false,update(){if(just('b'))coClose()}};toast('You are on Camera 2. Wear the headset: the director calls your shots.')}
+function coClose(){CO.on=false;CO.tally=0;CO.walk=null;CO.follow=null;const R=$('#coroot');if(R)R.hidden=true;renderer.domElement.style.filter='';if(CO.fov0!=null){camera.fov=CO.fov0;camera.updateProjectionMatrix()}OV=null}
+TRAIN_JOBS.push({id:'camop',n:'Operate a broadcast camera',ic:'📹',stat:'CAM',xp:80,blurb:'White balance, exposure, focus, framing on the director\'s calls, following talent.',
+ intro:'You are Camera 2 tonight, on the riser in the house. The band is on stage. Set up your camera, then take the director\'s calls.',
+ steps:[{k:'get',at:'cam',l:'Get on the camera',t:'Get on Camera 2 in the house'},{k:'tool',tool:'camop',at:'cam',l:'Run Camera 2',t:'Set up the camera and take the calls',why:'Balance, expose and focus before the show. Then frame fast, hold steady on air, and stay with the talent.'}]});
+
+window.__CO=CO;Object.assign(ROLE_CERTS,{CAM:[...(ROLE_CERTS.CAM||[]),'hands-camop']});
