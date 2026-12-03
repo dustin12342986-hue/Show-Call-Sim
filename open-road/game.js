@@ -938,6 +938,7 @@ function render3d(dt){
  let shx=0,shy=0;if(CAM.shake>0){CAM.shake-=dt;shx=(Math.random()-.5)*CAM.shake;shy=(Math.random()-.5)*CAM.shake}
  camera.position.set(cx+shx,Math.max(cy,1)+shy,cz);camera.lookAt(tx,ty,tz);
  if(GD.on)gardenFrame(dt);
+ if(window.__CAMOVR){const o=window.__CAMOVR;camera.position.set(...o.p);camera.lookAt(...o.l)}
  ROOFS.forEach(r=>{r.m.visible=!(p.x>r.x0-2&&p.x<r.x1+2&&p.z>r.z0-2&&p.z<r.z1+2&&!p.inTruck)});
  // markers
  const marks=[];
@@ -2840,6 +2841,7 @@ function trSpeaker(x,z,ry){const g=trAt(x,z);trCyl(g,.03,1.6,0,.8,0,'#1d1e22',0,
 function trPlace(obj,x,z,ry=0,yo=0,live){if(!live)obj=GEAR.bake(obj);const g=trAt(x,z);g.add(obj);obj.rotation.y=ry;obj.position.y=yo;return obj}
 function trBuild(){
  trClear();TR.grp=new THREE.Group();scene.add(TR.grp);
+ const ceil=new THREE.Mesh(new THREE.BoxGeometry(64,.4,60),mc('#1b1a1f',.95));ceil.position.set(144,14.1,430);TR.grp.add(ceil);
  trPlace(GEAR.roadCase(1.2,.7,.7,'#d9a04a'),...TP.case);
  trPlace(GEAR.stageBox(),...TP.sbox,0);
  trPlace(GEAR.podium(),...TP.pod,0);
@@ -2872,6 +2874,7 @@ function trPut(key){if(!key||!TR.grp)return;
  if(key==='safety'&&TR.leko){const s=new THREE.Mesh(new THREE.TorusGeometry(.07,.004,6,20),GEAR.M.steel);s.position.set(0,.3,-.08);s.rotation.y=Math.PI/2;TR.leko.add(s)}
  if(key==='tripod'){const r=GEAR.camRig();trPlace(r.g,...TP.cam,0,0,true);r.cam.visible=false;TR.rig=r;const dx=152-TP.cam[0],dz=409-TP.cam[1];r.head.rotation.y=Math.atan2(dx,dz)}
  if(key==='camera'&&TR.rig)TR.rig.cam.visible=true;
+ if(key==='arrays'||key==='delays')paBuild3D(key);
 }
 function trHud(t){let h=$('#trainhud');if(!h){h=document.createElement('div');h.id='trainhud';h.style.cssText='position:absolute;left:50%;bottom:calc(178px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(14,15,18,.88);border-radius:10px;padding:8px 14px;font-size:15px;pointer-events:none;max-width:90vw;text-align:center;z-index:5';(($('#ui')||document.body)).appendChild(h)}h.innerHTML=t;h.style.display=t?'block':'none'}
 function trSay(text,done){say([{who:'Instructor',text}],done);acSpeak(text)}
@@ -2898,7 +2901,7 @@ function trainAction(){
   return near(s.to)?{l:`Connect the ${s.cab} at ${TPN[s.to]}`,fn:()=>trConnect(s)}:null}
  if(s.k==='walk'){const i=W.train.wi||0;return near(s.pts[i],1.6)?{l:s.l+' ('+s.pn[i]+')',fn:()=>trWalkPoint(s)}:null}
  if(!near(s.at))return null;
- return {l:s.l,fn:()=>{if(s.k==='get'){beep(740,.1);toast('Got it.');trNext()}else if(s.k==='ask')trAsk(s);else if(s.k==='focus')trFocus(s);else if(s.k==='dial')trDial(s);else if(s.k==='patch')trPatch(s);else if(s.k==='seq')trSeq(s)}};
+ return {l:s.l,fn:()=>{if(s.k==='get'){beep(740,.1);toast('Got it.');trNext()}else if(s.k==='ask')trAsk(s);else if(s.k==='focus')trFocus(s);else if(s.k==='dial')trDial(s);else if(s.k==='patch')trPatch(s);else if(s.k==='seq')trSeq(s);else if(s.k==='tool'){if(s.tool==='array')paArrayTool(s);else if(s.tool==='eq')paEqTool(s)}}};
 }
 function trAsk(s){const o=s.o.map((t,i)=>({t,i})).sort(()=>Math.random()-.5);
  say([{who:'Instructor',text:s.q,ch:o.map(x=>({t:x.t,fn:()=>{if(x.i===s.a){beep(880,.12);trSay('Right. '+s.why,()=>{trPut(s.put);trNext()})}else{W.train.mist++;beep(220,.2);setTasks();trSay('Not quite. '+s.why+' Try it again.')}}}))}]);acSpeak(s.q)}
@@ -3319,7 +3322,7 @@ function meterScale(c,s,v){const W_=c.canvas.width,H=c.canvas.height,f=x=>12+(x-
  c.fillStyle='#22242b';c.fillRect(12,H/2-8,W_-24,16);c.fillStyle='rgba(130,173,139,.55)';c.fillRect(f(s.target[0]),H/2-8,f(s.target[1])-f(s.target[0]),16);
  const ok=v>=s.target[0]&&v<=s.target[1];c.fillStyle=ok?'#82ad8b':'#d9a04a';c.fillRect(f(v)-2,H/2-16,4,32);
  c.fillStyle='#9b978f';c.font='11px system-ui';c.textAlign='left';c.fillText(s.min+(s.unit||''),12,H-6);c.textAlign='right';c.fillText(s.max+(s.unit||''),W_-12,H-6);c.textAlign='left'}
-function trDial(s){const st={v:s.start!=null?s.start:s.min,hold:0},fmt=v=>(s.fmt?s.fmt(v):(Math.round(v*100)/100)+(s.unit||''));
+function trDial(s){if(s.pre)s.pre(s);const st={v:s.start!=null?s.start:s.min,hold:0},fmt=v=>(s.fmt?s.fmt(v):(Math.round(v*100)/100)+(s.unit||''));
  const draw=()=>{const c=$('#trm').getContext('2d');(s.meter||meterScale)(c,s,st.v);$('#trv').textContent=fmt(st.v);$('#trf').textContent=s.fb?s.fb(st.v):''};
  trPanel(`<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="color:var(--accent)">${esc(s.title||s.t)}</b><span id="trv" style="font-size:20px;font-weight:700"></span></div>
   <div class="small muted" style="margin:4px 0 6px">${esc(s.q)}</div><canvas id="trm" width="520" height="90" style="width:100%;height:auto;border-radius:8px;display:block"></canvas>
@@ -3373,7 +3376,7 @@ const MTR={
   c.fillStyle='#9fd29a';for(let x=12;x<W_-12;x+=3){const base=v*(.6+.5*Math.abs(Math.sin(x*.05)))+Math.random()*6;c.fillRect(x,y(Math.min(109,base)),2,2)}c.strokeStyle='#c8664a';c.beginPath();c.moveTo(12,y(100));c.lineTo(W_-12,y(100));c.stroke();c.fillStyle='#9b978f';c.font='11px system-ui';c.fillText('100 IRE',W_-60,y(100)-3);c.fillText('skin 60 to 75',W_-90,y(60)+12)}
 };
 /* ---------- walk test: visit points and read the meter ---------- */
-function trWalkPoint(s){const T=W.train,i=T.wi||0,rd=s.read[i];beep(rd<30?260:720,.1);toast(`${s.pn[i]}: ${s.unitTxt.replace('{v}',rd)}${rd<30?' · <b style="color:#c8664a">weak</b>':''}`);T.reads=(T.reads||[]).concat([[s.pn[i],rd]]);T.wi=i+1;if(T.wi>=s.pts.length){T.wi=0;trSay(s.done,trNext)}else setTasks()}
+function trWalkPoint(s){const T=W.train,i=T.wi||0;if(i===0&&T.job.id==='pa')s.read=paWalkReads();const rd=s.read[i];beep(rd<30?260:720,.1);toast(`${s.pn[i]}: ${s.unitTxt.replace('{v}',rd)}${rd<30?' · <b style="color:#c8664a">weak</b>':''}`);T.reads=(T.reads||[]).concat([[s.pn[i],rd]]);T.wi=i+1;if(T.wi>=s.pts.length){T.wi=0;trSay(s.done,trNext)}else setTasks()}
 /* ---------- rebuilt and new hands-on jobs ---------- */
 const RING_F=[630,1250,2500,3150][rnd(0,3)];
 function jobSteps(id){return TRAIN_JOBS.find(j=>j.id===id).steps}
@@ -3569,3 +3572,95 @@ function advWire(){if(ADV.state==='signin')advGsi();const f=$('#advfile');if(f)f
 /* returning crew: reconnect quietly */
 try{if(localStorage.getItem('sd_adv')==='1')setTimeout(advInit,2500)}catch(e){}
 window.__TR.applyPack=p=>{advApply(p);ADV.state='on';ADV.user={email:'test@x'};};
+
+/* ================= PA SYSTEM: FLY A LINE ARRAY, TIME DELAYS, TUNE THE ROOM =================
+   Generic gear with real behavior. The array model is a side section of the theater in meters:
+   each box is a narrow source (about 7 degrees to -6 dB), levels fall 6 dB per doubling of distance,
+   and the balcony slab shadows the seats under it. */
+const PAR={floorX:[2,22],balcX:[17,30],balcEar:[5.5,8.5],slab:[4.5,5],box:.35,boxLb:128,bumperLb:90};
+const PA={cfg:{H:9,tilt:0,splays:Array(9).fill(2)},delayMs:0,eq:null};
+function paSeats(){const s=[];for(let x=2;x<=22;x++)s.push({x,y:1.2,zone:x>=16?'under':'floor'});for(let x=17;x<=30;x++)s.push({x,y:5.5+(x-17)/13*3,zone:'balc'});return s}
+function paSpl(cfg,p,withDelay){const {H,tilt,splays}=cfg;let e=0,ang=-tilt;const n=splays.length+1;
+ for(let i=0;i<n;i++){if(i>0)ang-=splays[i-1];const by=H-(i+.5)*PAR.box,dx=p.x,dy=p.y-by,d=Math.hypot(dx,dy),th=Math.atan2(dy,dx)*180/Math.PI,da=th-ang;
+  let g=Math.abs(da)<35?-6*(da/7)**2:-60;g=Math.max(g,-30);let sh=0;if(p.zone==='under'){const yAt=by+dy*(16/dx);if(yAt>PAR.slab[1]+.3)sh=-14}
+  e+=Math.pow(10,(120-20*Math.log10(Math.max(d,1))+g+sh)/10)}
+ if(withDelay&&p.zone==='under'){const d=Math.hypot(p.x-16,p.y-4.2);e+=Math.pow(10,(111-20*Math.log10(Math.max(d,1)))/10)}
+ return 10*Math.log10(e)}
+function paEval(cfg){const S=paSeats().map(p=>({...p,db:paSpl(cfg,p)})),m=S.filter(p=>p.zone!=='under'),mx=Math.max(...m.map(p=>p.db)),mn=Math.min(...m.map(p=>p.db));
+ const toRear=Math.atan2(8.5-(cfg.H-.17),30)*180/Math.PI;return {S,mx,mn,spread:mx-mn,spill:-cfg.tilt-toRear}}
+function paArrayTool(s){const C=PA.cfg;
+ const ui=()=>{const n=C.splays.length+1,w=C.splays.length;
+  trPanel(`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="color:var(--accent)">Line array design · side view</b><span id="paSpread" style="font-weight:700"></span></div>
+  <canvas id="pac" width="540" height="230" style="width:100%;height:auto;border-radius:8px;display:block;margin:6px 0;background:#14151a"></canvas>
+  <div class="small" id="paFb" style="min-height:1.3em"></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0" class="small">
+   <span>Trim <button data-pa="H:-.5">−</button> <b id="paH"></b> <button data-pa="H:.5">+</button></span>
+   <span>Top tilt <button data-pa="tilt:-1">−</button> <b id="paT"></b> <button data-pa="tilt:1">+</button></span>
+   <span>Boxes <button data-pa="n:-1">−</button> <b id="paN"></b> <button data-pa="n:1">+</button></span></div>
+  <div class="small muted">Splay between boxes, top to bottom (0° to 10°)</div>
+  <div style="display:flex;gap:3px;flex-wrap:wrap;margin:4px 0 8px">${C.splays.map((v,i)=>`<span style="display:inline-flex;flex-direction:column;align-items:center"><button data-pa="s${i}:1" style="padding:0 8px">▲</button><b>${v}°</b><button data-pa="s${i}:-1" style="padding:0 8px">▼</button></span>`).join('')}</div>
+  <button id="paLock" class="primary" style="width:100%">Lock in the design (${TOUCH?'A':'E'})</button>`);
+  document.querySelectorAll('#trpanel [data-pa]').forEach(b=>b.onclick=()=>{const [k,d]=b.dataset.pa.split(':'),v=+d;
+   if(k==='H')C.H=clamp(C.H+v,6,12);else if(k==='tilt')C.tilt=clamp(C.tilt+v,-4,10);else if(k==='n'){const n=clamp(C.splays.length+1+v,6,12);while(C.splays.length+1<n)C.splays.push(C.splays[C.splays.length-1]||2);while(C.splays.length+1>n)C.splays.pop();ui();return}
+   else{const i=+k.slice(1);C.splays[i]=clamp(C.splays[i]+v,0,10);ui();return}draw()});
+  $('#paLock').onclick=lock;draw()};
+ const draw=()=>{const c=$('#pac');if(!c)return;const x=c.getContext('2d'),W_=540,H_=230,sx=v=>14+v/31*(W_-28),sy=v=>H_-14-v/13*(H_-28),r=paEval(C);
+  x.fillStyle='#14151a';x.fillRect(0,0,W_,H_);x.strokeStyle='#3a3b42';x.lineWidth=1;x.beginPath();x.moveTo(sx(0),sy(0));x.lineTo(sx(31),sy(0));x.lineTo(sx(31),sy(12));x.lineTo(sx(0),sy(12));x.stroke();
+  x.fillStyle='#2a2b31';x.fillRect(sx(16),sy(5),sx(31)-sx(16),sy(4.5)-sy(5));x.beginPath();x.moveTo(sx(16),sy(5));x.lineTo(sx(30),sy(8.1));x.lineTo(sx(31),sy(8.1));x.lineTo(sx(31),sy(5));x.closePath();x.fill();
+  // rays
+  let ang=-C.tilt;for(let i=0;i<C.splays.length+1;i++){if(i>0)ang-=C.splays[i-1];const by=C.H-(i+.5)*PAR.box,a=ang*Math.PI/180,L=34;x.strokeStyle=`hsla(${200+i*14},70%,60%,.45)`;x.beginPath();x.moveTo(sx(0),sy(by));x.lineTo(sx(L*Math.cos(a)),sy(by+L*Math.sin(a)));x.stroke();
+   x.fillStyle='#d9d4c7';x.save();x.translate(sx(0),sy(by));x.rotate(-a);x.fillRect(-6,-3,12,6);x.restore()}
+  x.fillStyle='#9b978f';x.fillRect(sx(0)-6,sy(C.H)-4,14,3);
+  // seat levels as colored dots
+  r.S.forEach(p=>{const rel=p.db-r.mx;x.fillStyle=p.zone==='under'?'#555':rel>-3?'#82ad8b':rel>-6?'#b9c46a':rel>-9?'#d9a04a':'#c8664a';x.beginPath();x.arc(sx(p.x),sy(p.y),3.2,0,7);x.fill()});
+  x.fillStyle='#9b978f';x.font='11px system-ui';x.fillText('stage',sx(0)+4,sy(0)-4);x.fillText('balcony',sx(24),sy(8.6)-4);x.fillText('under balcony',sx(16.5),sy(1.2)+12);
+  $('#paSpread').textContent=`Coverage spread ${r.spread.toFixed(1)} dB`;$('#paH').textContent=C.H.toFixed(1)+' m';$('#paT').textContent=C.tilt+'° down';$('#paN').textContent=(C.splays.length+1)+' boxes';
+  const fb=r.spill>3?'The top box is aiming over the last row. That energy hits the back wall and ceiling.':r.spread>9?(r.S[0].db-r.mn>9?'Front rows are blasted and the back is starving. Tighten the top angles, open up the bottom.':'Coverage is uneven. Tight angles at the top throw far; wide angles at the bottom cover the front.'):'Even coverage. Front to back is within '+r.spread.toFixed(1)+' dB.';
+  $('#paFb').textContent=fb+' Seats under the balcony stay gray: the slab shadows them.'};
+ const lock=()=>{const r=paEval(C);if(r.spread<=9&&r.spill<=3){trOk(s,`Locked in at ${r.spread.toFixed(1)} dB spread. ${s.why}`)}else trMiss(r.spill>3?'Too much energy over the last row. Bring the top box down.':`Spread is ${r.spread.toFixed(1)} dB. Get it to 9 or less.`)};
+ ui();OV={live:false,update(){if(!$('#pac')){OV=null;return}if(just('a'))lock();if(just('b')){trPanelOff();OV=null}}}}
+/* graphic EQ against pink noise on an RTA */
+const PA_BANDS=['31','63','125','250','500','1k','2k','4k','8k','16k'],PA_ROOM=[2,4,7,1,0,-1,4,1,-3,-5],PA_TARGET=[3,2,1,0,0,0,0,0,-1,-2];
+function paEqTool(s){const eq=PA.eq||(PA.eq=Array(10).fill(0));
+ const ui=()=>{trPanel(`<b style="color:var(--accent)">System EQ · pink noise on the RTA</b><div class="small muted" style="margin:4px 0">Pull the room response onto the target curve (the white line). Cut before you boost.</div>
+  <canvas id="eqc" width="540" height="160" style="width:100%;height:auto;border-radius:8px;display:block;background:#14151a"></canvas><div class="small" id="eqFb" style="min-height:1.3em;margin:4px 0"></div>
+  <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:3px;text-align:center" class="small">${PA_BANDS.map((b,i)=>`<div><button data-eq="${i}:1" style="width:100%;padding:2px 0">▲</button><div><b>${eq[i]>0?'+':''}${eq[i]}</b></div><button data-eq="${i}:-1" style="width:100%;padding:2px 0">▼</button><div class="muted">${b}</div></div>`).join('')}</div>
+  <button id="eqLock" class="primary" style="width:100%;margin-top:8px">Lock in the EQ (${TOUCH?'A':'E'})</button>`);
+  document.querySelectorAll('#trpanel [data-eq]').forEach(b=>b.onclick=()=>{const [i,d]=b.dataset.eq.split(':').map(Number);eq[i]=clamp(eq[i]+d,-12,6);ui()});$('#eqLock').onclick=lock;draw()};
+ const draw=()=>{const c=$('#eqc');if(!c)return;const x=c.getContext('2d'),W_=540,H_=160,bw=(W_-20)/10,y=v=>H_/2-v*6;x.fillStyle='#14151a';x.fillRect(0,0,W_,H_);x.strokeStyle='#2a2b31';[-6,0,6].forEach(v=>{x.beginPath();x.moveTo(10,y(v));x.lineTo(W_-10,y(v));x.stroke()});
+  PA_BANDS.forEach((b,i)=>{const m=PA_ROOM[i]+eq[i]+(Math.random()-.5)*.8,ok=Math.abs(PA_ROOM[i]+eq[i]-PA_TARGET[i])<=2;x.fillStyle=ok?'#82ad8b':'#d9a04a';x.fillRect(12+i*bw,Math.min(y(m),y(-10)),bw-6,Math.abs(y(m)-y(-10)))});
+  x.strokeStyle='#ecebe7';x.lineWidth=2;x.beginPath();PA_TARGET.forEach((t,i)=>{const px=12+i*bw+(bw-6)/2;i?x.lineTo(px,y(t)):x.moveTo(px,y(t))});x.stroke();x.lineWidth=1;
+  const off=PA_BANDS.filter((b,i)=>Math.abs(PA_ROOM[i]+eq[i]-PA_TARGET[i])>2);$('#eqFb').textContent=off.length?'Still off: '+off.join(', ')+' Hz.':'Response matches the target.'+(eq.some(v=>v>3)?' Watch those big boosts.':'')};
+ const lock=()=>{const off=PA_BANDS.filter((b,i)=>Math.abs(PA_ROOM[i]+eq[i]-PA_TARGET[i])>2);if(!off.length&&!eq.some(v=>v>6)){trOk(s,'The room is tuned. '+s.why)}else trMiss('Still off at '+off.join(', ')+' Hz.')};
+ ui();OV={live:false,update(){if(!$('#eqc')){OV=null;return}if(W.f%4===0)draw();if(just('a'))lock();if(just('b')){trPanelOff();OV=null}}}}
+/* delay time from the actual array the player flew */
+function paDelayPre(s){const Hc=PA.cfg.H-(PA.cfg.splays.length+1)*PAR.box/2,seat={x:20,y:1.2},dm=Math.hypot(seat.x,seat.y-Hc),dd=Math.hypot(seat.x-16,seat.y-4.2),ms=(dm-dd)/343*1000;
+ s.base=ms;s.q=`Seats under the balcony are ${dm.toFixed(1)} m from your main array and ${dd.toFixed(1)} m from the delay speaker. Sound travels about 343 m per second. Set the delay so the mains arrive first, then add a few milliseconds so the sound still seems to come from the stage.`;
+ s.target=[Math.round(ms+3),Math.round(ms+15)];s.fb=v=>v<ms?'The delay speaker arrives before the mains. People will hear the sound coming from the balcony.':v>ms+20?'Too late. You will hear an echo.':v<ms+3?'Lined up, but add a few ms so the image stays on stage.':'Delay speaker lands just after the mains. The image stays on stage.';PA.delayMs=0}
+/* walk the room with an SPL meter: readings come from the array the player flew */
+function paWalkReads(){const r=paEval(PA.cfg),norm=102-r.mx,at=x=>{const p={x,y:1.2,zone:x>=16?'under':'floor'};return Math.round(paSpl(PA.cfg,p,true)+norm)};return [at(3),at(11),at(20)]}
+/* 3D: truss, motors, the two hangs and the delays */
+function paBuild3D(kind){if(!TR.grp)return;const M=GEAR.M;
+ const truss=(x0,x1,y,z)=>{const g=new THREE.Group(),L=x1-x0,e=.15;[[-e,-e],[e,-e],[-e,e],[e,e]].forEach(([a,b])=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,L,6).rotateZ(Math.PI/2),M.alu);m.position.set((x0+x1)/2,y+a,z+b);g.add(m)});
+  for(let x=x0;x<x1;x+=.5){[[-e,-e,e,-e],[-e,e,e,e]].forEach(([a,b,c,d])=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.62,4),M.alu);m.position.set(x+.25,y+(a+c)/2,z+(b+d)/2);m.rotation.z=.8;g.add(m)})}TR.grp.add(g)};
+ if(kind==='arrays'){truss(118,170,11.6,415);const C=PA.cfg;
+  [122.5,165.5].forEach(px=>{const g=new THREE.Group();g.position.set(px,11.1,415.3);TR.grp.add(g);
+   const bump=new THREE.Mesh(new THREE.BoxGeometry(1.0,.08,.7),M.steel);g.add(bump);[[-.4],[.4]].forEach(([dx])=>{const ch=new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,.5,6),M.steel);ch.position.set(dx,.25,0);g.add(ch);const mo=new THREE.Mesh(new THREE.BoxGeometry(.25,.3,.25),M.blk);mo.position.set(dx,.5,0);g.add(mo)});
+   let y=-.06,ang=C.tilt*Math.PI/180;const n=C.splays.length+1;for(let i=0;i<n;i++){if(i>0)ang+=C.splays[i-1]*Math.PI/180;const b=new THREE.Group();b.position.set(0,y-.17,Math.sin(ang)*.0);b.rotation.x=ang;
+    const cab=new THREE.Mesh(roundedBox(.95,.32,.55,.03,2),M.plast);b.add(cab);const gr=new THREE.Mesh(new THREE.BoxGeometry(.9,.27,.01),M.grilleDk);gr.position.z=.28;b.add(gr);[-.47,.47].forEach(dx=>{const r=new THREE.Mesh(new THREE.BoxGeometry(.03,.3,.5),M.steel);r.position.set(dx,0,0);b.add(r)});
+    g.add(b);y-=.35*Math.cos(ang*.5)}})}
+ if(kind==='delays'){const sl=new THREE.Mesh(new THREE.BoxGeometry(56,.5,14),mc('#5b4b40',.85));sl.position.set(144,4.75,451);TR.grp.add(sl);const rail=new THREE.Mesh(new THREE.BoxGeometry(56,1,.12),mc('#3a2f28',.8));rail.position.set(144,5.5,444.1);TR.grp.add(rail);
+  [130,158].forEach(px=>{const g=new THREE.Group();g.position.set(px,4.15,444.6);g.rotation.x=.25;TR.grp.add(g);const c=new THREE.Mesh(roundedBox(.45,.6,.38,.03,2),M.plast);g.add(c);const f=new THREE.Mesh(new THREE.BoxGeometry(.4,.55,.01),M.grilleDk);f.position.z=.2;g.add(f)})}}
+TP.pa1=[144,426];TP.pa2=[144,436];TP.pa3=[144,446.5];TP.rig=[144,416];TPN.rig='the rigging points';
+TRAIN_JOBS.push({id:'pa',n:'Fly and tune the PA',ic:'🔊',stat:'AUD',xp:70,blurb:'Rig a line array, design the angles, time the delays, tune the room.',
+ intro:'Tonight is a full concert in the theater. Fly the left and right line arrays, time the under-balcony delays, and tune the room before soundcheck.',
+ steps:[
+ {k:'ask',at:'rig',l:'Plan the pickup',t:'Plan the array pickup with the rigger',q:'How does a line array get flown?',o:['Two chain motors on the bumper, rated above the load, with a secondary safety, and the rigger signs off','One motor in the middle of the bumper','Rope it from the catwalk','Stack it on the stage and tilt it up'],a:0,why:'Two motors let you set the tilt. Rated loads, safeties, and the rigger has the final say.'},
+ {k:'dial',at:'rig',l:'Add up the weight',t:'Total weight per hang',title:'Weight per hang',q:'Each box weighs 128 lb and the bumper weighs 90 lb. You plan 10 boxes per side. What does each hang weigh?',min:0,max:2400,step:10,start:600,unit:' lb',target:[1370,1370],fb:v=>v===1370?'1,370 lb per side. Two 1-ton motors carry it with room to spare.':'Check it: 10 × 128 + 90.',why:'Know the weight before anything leaves the floor.'},
+ {k:'tool',tool:'array',at:'rig',l:'Design the array',t:'Design the array angles for even coverage',why:'Tight angles at the top throw to the back. Wider angles at the bottom cover the front rows.',put:'arrays'},
+ {k:'ask',at:'rig',l:'Fly it',t:'Fly the arrays',q:'The motors are about to bring the arrays to trim. Who is allowed under them?',o:['Nobody. Clear the area until they are at trim and the safeties are on','Only the audio crew','Anyone in a hard hat','The rigger only, standing under it'],a:0,why:'Nobody stands under a moving load. Clear it, fly it, safety it.'},
+ {k:'dial',at:'pa3',l:'Time the delays',t:'Set the under-balcony delay time',title:'Delay time',q:'',pre:paDelayPre,min:0,max:120,step:.5,unit:' ms',target:[40,60],fb:v=>'',why:'Mains first, then the delay a few ms later. The audience hears it from the stage.',put:'delays'},
+ {k:'tool',tool:'eq',at:'foh',l:'Tune the room',t:'Tune the room with pink noise and the system EQ',why:'Tune the system first. Then every input you mix sounds the same as it did in your headphones.'},
+ {k:'walk',pts:['pa1','pa2','pa3'],pn:['Front row','Mid house','Under the balcony'],read:[0,0,0],unitTxt:'{v} dBA',l:'Take an SPL reading',t:'Walk the room with the SPL meter',done:'Walk test done.'},
+ {k:'ask',at:'foh',l:'Read the room',t:'Check the readings',q:'Your readings should be within a few dB front to back. If the room is even, what is the last check before soundcheck?',o:['Play a reference track and listen from several seats','Turn it all up 6 dB','Unplug the delays','Nothing, it is done'],a:0,why:'Numbers get you close. Your ears finish it.'}]});
+window.__TR.PA=PA;
