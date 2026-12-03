@@ -178,6 +178,7 @@ body.drift #ui>*{opacity:0!important;pointer-events:none!important;transition:op
 #csroot button.on{background:#3a3222;border-color:#d9a04a;color:#f0c27a}#csroot button.mute{background:#4a2420;border-color:#c8664a}#csroot button.primary{background:#d9a04a;color:#111;border-color:#d9a04a}
 #csroot .muted{color:#9b978f}#csroot .small{font-size:12px}
 .cs-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.cs-song{display:flex;gap:4px;align-items:center}.cs-song select{background:#1b1c21;color:#ecebe7;border:1px solid #3a3b42;border-radius:6px;padding:4px 6px;font:inherit;font-size:13px;max-width:62vw}.cs-cred{padding:2px 8px}
 .cs-task{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#1b1c21;border:1px solid #3a3b42;border-radius:8px;padding:8px 10px}.cs-task span{flex:1 1 260px;min-width:0}
 .cs-body{flex:1;display:flex;gap:8px;min-height:0}
 .cs-sel{width:min(460px,46vw);overflow:auto;background:#17181c;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:8px}
@@ -239,6 +240,6 @@ window.addEventListener('error',function(e){show((e.message||'error')+' @ '+Stri
 window.addEventListener('unhandledrejection',function(e){show('promise: '+(e.reason&&(e.reason.message||e.reason)))});
 setTimeout(function(){if(!window.__g)show('Game script did not start after 20 s. '+navigator.userAgent)},20000)})();
 </script>
-<script type="module" src="game.js?v=cam1"></script>
+<script type="module" src="game.js?v=mus1"></script>
 </body>
 </html>
