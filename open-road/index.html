@@ -191,6 +191,13 @@ body.drift #ui>*{opacity:0!important;pointer-events:none!important;transition:op
 </div>
 <div id="title"></div>
 <div id="loading" hidden><div class="lin"><div class="small muted" style="letter-spacing:2px">ADV MEDIA ACADEMY</div><div class="lt">Show Day: Open Road HD</div><div class="bar"><i></i></div><div class="small" id="ltip">Loading the crew and building the city</div></div></div>
-<script type="module" src="game.js?v=pa1"></script>
+<script>
+/* startup check: if anything stops the game from starting, show the reason on screen so it can be screenshotted */
+(function(){var shown=0;function show(msg){if(shown++>3)return;var d=document.getElementById('bootErr');if(!d){d=document.createElement('div');d.id='bootErr';d.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;background:#1d1e24;color:#ecebe7;border:1px solid #d9a04a;border-radius:10px;padding:12px;font:13px system-ui;white-space:pre-wrap;max-height:45vh;overflow:auto';document.body.appendChild(d);d.textContent='The game hit a problem while starting. Please screenshot this:\n'}d.textContent+='\n• '+msg}
+window.addEventListener('error',function(e){show((e.message||'error')+' @ '+String(e.filename||'').split('/').pop()+':'+(e.lineno||'')+':'+(e.colno||''))},true);
+window.addEventListener('unhandledrejection',function(e){show('promise: '+(e.reason&&(e.reason.message||e.reason)))});
+setTimeout(function(){if(!window.__g)show('Game script did not start after 20 s. '+navigator.userAgent)},20000)})();
+</script>
+<script type="module" src="game.js?v=pa2"></script>
 </body>
 </html>
