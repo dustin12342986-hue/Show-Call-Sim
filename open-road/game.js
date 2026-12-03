@@ -968,7 +968,7 @@ const LOOKS=[['ch31','Production blacks'],['remy','Tee and cargo shorts'],['ch08
 function renderTitle(){
  const has=!!G;$('#title').hidden=false;
  $('#title').innerHTML=`<div class="in"><div class="small muted" style="letter-spacing:1px;text-transform:uppercase">ADV Media Academy · Version 4</div><h1>Show Day: Open Road HD</h1><p class="muted">Get the call on your phone. Load the truck. Drive it across the city. Run the show. Get everyone home.</p>
- ${has?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button class="primary" data-t="cont">Continue as ${esc(G.name)} · ${ROLE[G.role].n}, level ${G.level}</button><button data-t="fresh">New game</button></div>`:''}
+ ${has?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button class="primary" data-t="cont">Continue as ${esc(G.name)} · ${esc((ROLE[G.role]||{n:G.role}).n)}, level ${G.level}</button><button data-t="fresh">New game</button></div>`:''}
  <div id="creator" ${has?'hidden':''}>
  <h3 style="margin:18px 0 0">How do you want to play?</h3>
  <div class="modes">
@@ -1004,7 +1004,9 @@ queueMicrotask(applyGfx);
 let installEvt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
 bindTouch();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-load();if(G&&G.gig){G.gig=null;save()}renderTitle();
+load();if(G&&G.gig){G.gig=null;save()}
+/* draw the title only after every section of this file has run, so roles and courses added further down exist */
+setTimeout(renderTitle,0);
 window.__g={get R(){return renderer},get S(){return scene},get W(){return W},get G(){return G},get TRUCK(){return TRUCK},action:()=>action(),interact:()=>{const a=action();if(a)a.fn()},stPos,acceptGig,crewOffers,enterTruck,exitTruck,startLoadin,doorsOpen,chooseDlg:i=>chooseDlg(i),advanceDlg:()=>advanceDlg(),get DLG(){return DLG},get OV(){return OV},KP,K,myTasks,setupReady,closeOV:()=>closeOV(),truckRear,truckDoor,clockOut,togglePhone,setGPS,CAM,route,renderer};
 
 /* ================= RADIO =================
