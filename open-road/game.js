@@ -99,10 +99,11 @@ const VEN={
  stadium:{name:'the stadium',dock:[298,396,332,436],center:[384,384],st:{power:[330,396],foh:[404,355],stage:[364,412],client:[412,413],craft:[310,372],cam0:[384,354],cam1:[328,384],cam2:[440,384],cam3:[388,413]}},
  theater:{name:'the performing arts center',dock:[110,461,144,490],center:[144,432],st:{power:[128,455],foh:[144,452],stage:[144,418],client:[160,419],craft:[171,457],cam0:[153,452],cam1:[116,432],cam2:[172,432],cam3:[117,408],spot:[163,454]}},
  rental:{name:'the rental house',st:{rental:[432,183]}},
- coffee:{name:'the coffee shop',st:{coffee:[240,183]}}
+ coffee:{name:'the coffee shop',st:{coffee:[240,183]}},
+ diner:{name:'the Sunrise Diner',st:{diner:[336,183]}}
 };
-Object.assign(STLABEL,{rental:'Rental house counter',coffee:'Coffee shop',cage:'Gear cage',ramp:'Back of the truck',ctrl:'Truck side door'});
-const GPSLIST=[['shop','The shop',[144,170]],['stadium','Stadium',[315,415]],['theater','Performing arts center',[127,472]],['rental','Rental house',[432,186]],['coffee','Coffee shop',[240,186]]];
+Object.assign(STLABEL,{rental:'Rental house counter',coffee:'Coffee shop',diner:'Sunrise Diner',cage:'Gear cage',ramp:'Back of the truck',ctrl:'Truck side door'});
+const GPSLIST=[['shop','The shop',[144,170]],['stadium','Stadium',[315,415]],['theater','Performing arts center',[127,472]],['rental','Rental house',[432,186]],['coffee','Coffee shop',[240,186]],['diner','Sunrise Diner',[336,186]]];
 
 /* ================= STATE ================= */
 let G=null,W=null,OV=null,DLG=null;
@@ -263,6 +264,7 @@ function buildCity(){
   let lots=[[-20,-20],[20,-20],[-20,20],[20,20]];
   if(key==='2,1'){buildStore(cx,cz+21,'COFFEE','#6b4a32');lots=[[-20,-20],[20,-20]]}
   if(key==='4,1'){buildStore(cx,cz+21,'RENTALS','#3d4a63',30);lots=[[-20,-20],[20,-20]]}
+  if(key==='3,1'){buildStore(cx,cz+21,'DINER','#2f6f73',24);lots=[[-20,-20],[20,-20]]}
   if(Math.random()<.25&&lots.length===4){const h=rnd(40,110),w=rnd(56,66);tower(cx,cz,w,w,h);continue}
   lots.forEach(([ox,oz])=>{const w=rnd(24,34),d=rnd(24,34),dist=Math.hypot(cx-288,cz-288),h=Math.max(10,rnd(12,64)-dist*.05);tower(cx+ox,cz+oz,w,d,h)});
   [[-36.5,-36.5],[36.5,36.5],[-36.5,36.5],[36.5,-36.5],[0,-36.5],[0,36.5]].forEach(([ox,oz])=>{if(Math.random()<.7)tree(cx+ox,cz+oz,.8)});
@@ -531,6 +533,7 @@ function setTasks(){
  if(ph==='return')T.push({t:'Drive back to the shop and park at the dock',zone:VEN.shop.dock});
  if(ph==='train')trainTasks(T);
  if(ph==='garden')gardenTasks(T);
+ if(W.inside){T.length=0;hangTasks(T)}
  W.tasks=T;renderTasks();
 }
 const setTasksVenue=()=>setTasks();
@@ -659,7 +662,7 @@ function drawMinimap(px,pz,heading){
  mx.fillStyle='#24252a';NODES.forEach(n=>{n.n.forEach(k=>{const o=NODES.get(k);mx.fillRect(Math.min(n.x,o.x)-RW/2,Math.min(n.z,o.z)-RW/2,Math.abs(o.x-n.x)+RW,Math.abs(o.z-n.z)+RW)})});
  if(W.routePts){mx.strokeStyle='#d9a04a';mx.lineWidth=6;mx.lineJoin='round';mx.beginPath();W.routePts.forEach(([x,z],i)=>i?mx.lineTo(x,z):mx.moveTo(x,z));mx.stroke()}
  const blip=(x,z,t,c)=>{mx.save();mx.translate(x,z);mx.rotate(-(heading+Math.PI));mx.fillStyle=c;mx.beginPath();mx.arc(0,0,11,0,7);mx.fill();mx.fillStyle='#111';mx.font='bold 14px system-ui';mx.textAlign='center';mx.fillText(t,0,5);mx.restore()};
- blip(144,150,'S','#e9e5dc');blip(432,183,'R','#a6a0c4');blip(240,183,'C','#c9a865');blip(384,384,'⚑','#82ad8b');blip(144,432,'T','#b07a6a');
+ blip(144,150,'S','#e9e5dc');blip(432,183,'R','#a6a0c4');blip(240,183,'C','#c9a865');blip(336,183,'D','#e3a35a');blip(384,384,'⚑','#82ad8b');blip(144,432,'T','#b07a6a');
  if(W.gps)blip(W.gps.x,W.gps.z,'●','#d9a04a');
  if(!W.p.inTruck){mx.save();mx.translate(TRUCK.x,TRUCK.z);mx.rotate(-TRUCK.yaw);mx.fillStyle='#e6e3db';mx.fillRect(-2.5,-5,5,10);mx.restore()}
  mx.restore();
@@ -709,13 +712,14 @@ function npcArrive(n,afterWait){
 /* ================= ACTIONS ================= */
 function near(id,r=2.8){const p=stPos(id);return p&&dist2(p,W.p.x,W.p.z)<r}
 function nearNPC(){let best=null,bd=1e9;W.npcs.forEach(n=>{if(n.gone)return;let d=Math.hypot(n.x-W.p.x,n.z-W.p.z);if(d>2.6)return;if(W.phase==='setup'&&!n.client&&!W.done['c_'+n.name])d-=3;if(d<bd){bd=d;best=n}});return best}
-function nearStation(){let best=null,bd=2.8;const ids=Object.keys(VEN[W.ven]?.st||{}).concat(['ramp','ctrl','cage','rental','coffee']);ids.forEach(id=>{const p=stPos(id);if(!p)return;const d=dist2(p,W.p.x,W.p.z);if(d<bd){bd=d;best=id}});return best}
+function nearStation(){let best=null,bd=2.8;const ids=Object.keys(VEN[W.ven]?.st||{}).concat(['ramp','ctrl','cage','rental','coffee','diner']);ids.forEach(id=>{const p=stPos(id);if(!p)return;const d=dist2(p,W.p.x,W.p.z);if(d<bd){bd=d;best=id}});return best}
 function action(){
  const p=W.p,ph=W.phase,g=G.gig;
  if(p.inTruck){
   if(ph==='drive'&&inZone(VEN[g.venue].dock,TRUCK.x,TRUCK.z)&&Math.abs(TRUCK.v)<1.5)return {l:'Park here and start load-in',fn:startLoadin};
   if(ph==='return'&&inZone(VEN.shop.dock,TRUCK.x,TRUCK.z)&&Math.abs(TRUCK.v)<1.5)return {l:'Park and clock out',fn:clockOut};
   if(Math.abs(TRUCK.v)<2)return {l:'Get out',fn:exitTruck};return null}
+ if(W.inside)return hangAction();
  if(ph==='train')return trainAction();
  if(ph==='garden')return {l:'Drift (ambient mode)',fn:startDrift};
  const st=nearStation(),npc=nearNPC();
@@ -723,6 +727,8 @@ function action(){
  if(prob)return {l:'Fix: '+prob.def.t,fn:()=>encounter(prob)};
  if(typeof gateAction==='function'&&['loadin','setup','strike'].includes(ph)){const ga=gateAction(st);if(ga)return ga}
  if(dist2(truckDoor(),p.x,p.z)<3.2&&['free','prep','drive','return'].includes(ph))return {l:'Get in the truck',fn:enterTruck};
+ if(st==='coffee'&&!p.inTruck)return {l:'Go inside the coffee shop',fn:()=>hangEnter('coffee')};
+ if(st==='diner'&&!p.inTruck)return {l:'Go inside the Sunrise Diner',fn:()=>hangEnter('diner')};
  if(st==='coffee')return {l:'Grab a coffee',fn:()=>{if(W.clock>22*60){toast('The coffee shop is closed.');return}p.energy=Math.min(100,p.energy+40);toast('Large coffee. Energy up.');beep(660,.15)}};
  if(st==='rental'&&g&&g.rent&&!W.rented&&ph==='drive')return {l:`Pick up ${g.rent} rental camera${g.rent>1?'s':''}`,fn:pickupRental};
  if(ph==='prep'){
@@ -876,7 +882,7 @@ function walk(dt,ax){
   const nx=p.x+mx*p.v*dt,nz=p.z+mz*p.v*dt;
   if(!blocked(nx,p.z,.35)&&!truckHit(nx,p.z))p.x=nx;if(!blocked(p.x,nz,.35)&&!truckHit(p.x,nz))p.z=nz;
   const ty=Math.atan2(mx,mz);let d=ty-p.yaw;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;p.yaw+=d*Math.min(1,dt*12);
-  p.energy=Math.max(0,p.energy-(p.carry?.5:run?.6:.12)*dt);
+  p.energy=Math.max(0,p.energy-(p.carry?.5:run?.6:.12)*dt*((p.fed||0)>0?.5:1));if(p.fed>0)p.fed-=dt;
   if(p.cable){const L=p.cable.pts,lp=L[L.length-1];if(Math.hypot(lp[0]-p.x,lp[1]-p.z)>1.2)L.push([p.x,p.z]);if(W.f%6===0)drawLiveCable()}
  }
  animP(PLAYER,p.v,dt,!!p.carry);
@@ -938,6 +944,7 @@ function render3d(dt){
  let shx=0,shy=0;if(CAM.shake>0){CAM.shake-=dt;shx=(Math.random()-.5)*CAM.shake;shy=(Math.random()-.5)*CAM.shake}
  camera.position.set(cx+shx,Math.max(cy,1)+shy,cz);camera.lookAt(tx,ty,tz);
  if(GD.on)gardenFrame(dt);
+ if(W&&W.inside)hangFrame(dt);
  if(window.__CAMOVR){const o=window.__CAMOVR;camera.position.set(...o.p);camera.lookAt(...o.l)}
  ROOFS.forEach(r=>{r.m.visible=!(p.x>r.x0-2&&p.x<r.x1+2&&p.z>r.z0-2&&p.z<r.z1+2&&!p.inTruck)});
  // markers
@@ -3666,3 +3673,132 @@ TRAIN_JOBS.push({id:'pa',n:'Fly and tune the PA',ic:'🔊',stat:'AUD',xp:70,blur
  {k:'walk',pts:['pa1','pa2','pa3'],pn:['Front row','Mid house','Under the balcony'],read:[0,0,0],unitTxt:'{v} dBA',l:'Take an SPL reading',t:'Walk the room with the SPL meter',done:'Walk test done.'},
  {k:'ask',at:'foh',l:'Read the room',t:'Check the readings',q:'Your readings should be within a few dB front to back. If the room is even, what is the last check before soundcheck?',o:['Play a reference track and listen from several seats','Turn it all up 6 dB','Unplug the delays','Nothing, it is done'],a:0,why:'Numbers get you close. Your ears finish it.'}]});
 window.__TR.PA=PA;
+
+/* ================= HANGOUTS: the coffee shop and the Sunrise Diner =================
+   Walk in from the street. Order at the counter, sit and unwind, listen to the jukebox,
+   and swap stories with crew in the diner booths after a late strike. */
+const hgLook=(shirt)=>({skin:pick(SKINS),hair:pick(HAIRS),style:rnd(0,3),shirt:shirt||pick(['#5b7fa8','#7f9a7a','#b07a6a','#c9a865','#6b5b8a','#3d4a63','#a8a39a'])});
+const HG={built:{},inside:null,col:[],back:null,cozy:false,t:0,lights:[],peeps:[],seen:{}};
+const HANG={
+ coffee:{name:'Grounded Coffee',o:[-240,440],door:[240,183],open:[6*60,22*60],
+  menu:[['Drip coffee',3,35,0],['Latte',5,45,0],['Cold brew',5,50,0],['Breakfast taco',6,30,1],['Blueberry muffin',4,20,0]]},
+ diner:{name:'Sunrise Diner',o:[-240,520],door:[336,183],open:[0,24*60],
+  menu:[['Waffle plate',9,40,1],['Two eggs and bacon',8,35,1],['Hash browns',4,20,0],['Coffee, bottomless',2,25,0],['Pecan pie slice',5,20,0],['The crew special',12,60,1]]}};
+const DINER_STORIES=[
+ ['Rosa','First broadcast I ever worked, the director said ready two and I punched two. Live. Ten minutes early. Learn the difference between ready and take before anything else.'],
+ ['Marcus','We lost all power at a graduation once. Whole stadium. The EIC had a UPS on the switcher and a battery on the camera, so the stream stayed up for four minutes on one shot. Always ask where the UPS is.'],
+ ['Keisha','Best advice I ever got: label both ends. Every cable. Every time. Future you will thank you at eleven at night.'],
+ ['Dev','Never walk under a moving load. I watched a motor slip once. Nobody was under it because the rigger cleared the area. That is why the rule exists.'],
+ ['Tasha','If the talent mic sounds bad, check the pack before the console. Ninety percent of the time it is a dead battery or a bad lav cable.'],
+ ['Big Lou','Rain sleeves live in every case, even in August. The one time you leave them home, the sky opens up.'],
+ ['Rosa','Over under. Not elbow wraps. You can tell who came up right by how their cables come off the truck.'],
+ ['Marcus','When something breaks on a show, say it on comms once, calm, with your position first. Then fix it. Panic on comms spreads faster than the problem.']];
+const COFFEE_BOARD=['WANTED: weekend stagehands for a concert series. Call the labor coordinator.','Camera ops: the rental house has two new zoom lenses in. Ask for a demo.','Tip: arrive 15 minutes before call. On time is late.','Free class Saturday: coiling cable the right way. Bring a cable.','Lost: one Sharpie, silver. Belongs to every A2 ever.','Lighting crew needed for the holiday show at the performing arts center.'];
+function hgMat(c,r=.7,m=0){return mc(c,r,m)}
+function hgBox(g,w,h,d,x,y,z,mat,ry=0){const m=new THREE.Mesh(BOXU,typeof mat==='string'?hgMat(mat):mat);m.scale.set(w,h,d);m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=m.receiveShadow=true;g.add(m);return m}
+function hgCyl(g,r1,r2,h,x,y,z,mat,seg=16){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg),typeof mat==='string'?hgMat(mat):mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;g.add(m);return m}
+function hgText(lines,w,h,bg,fg,font){return canvasTex(w,h,(c)=>{c.fillStyle=bg;c.fillRect(0,0,w,h);c.fillStyle=fg;c.textBaseline='top';lines.forEach((l,i)=>{c.font=l[1]||font;c.fillText(l[0],l[2]||20,l[3]!=null?l[3]:20+i*Math.round(h/(lines.length+1)))})})}
+function hgLight(g,x,y,z,col,int,dist){const l=new THREE.PointLight(col,int,dist,1.6);l.position.set(x,y,z);g.add(l);HG.lights.push(l);
+ const cord=hgCyl(g,.008,.008,.9,x,y+.6,z,'#111');const shade=hgCyl(g,.05,.22,.22,x,y+.12,z,hgMat('#2a2420',.5,.4),20);const bulb=new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),new THREE.MeshBasicMaterial({color:0xffe2a8,toneMapped:false}));bulb.position.set(x,y,z);g.add(bulb);return l}
+function hgSit(g,x,y,z,yaw,look,extra){const P_=person(look||hgLook(),{keep:true,pants:pick(['#2b3140','#3a3026','#26272d','#4a4f5a'])});scene.remove(P_.g);g.add(P_.g);P_.g.position.set(x,y-.47,z);P_.g.rotation.y=yaw;
+ P_.hipL.rotation.x=P_.hipR.rotation.x=-1.45;P_.kneeL.rotation.x=P_.kneeR.rotation.x=1.5;P_.shL.rotation.x=P_.shR.rotation.x=-.7;P_.elL.rotation.x=P_.elR.rotation.x=-.9;HG.peeps.push(P_);return P_}
+function hgStand(g,x,z,yaw,look,opt={}){const P_=person(look||hgLook(),{keep:true,...opt});scene.remove(P_.g);g.add(P_.g);P_.g.position.set(x,.25,z);P_.g.rotation.y=yaw;HG.peeps.push(P_);return P_}
+const HG_STREET=()=>HG.street||(HG.street=canvasTex(512,256,(c)=>{const gr=c.createLinearGradient(0,0,0,170);gr.addColorStop(0,'#9cc3e0');gr.addColorStop(1,'#e8eef2');c.fillStyle=gr;c.fillRect(0,0,512,256);for(let i=0;i<14;i++){const w=30+Math.random()*50,h=60+Math.random()*110,x=i*38-10;c.fillStyle=['#6b7280','#8a8f99','#a39a8e','#5d6470'][i%4];c.fillRect(x,170-h,w,h);c.fillStyle='rgba(255,236,190,.55)';for(let y=170-h+8;y<165;y+=14)for(let k=x+5;k<x+w-8;k+=12)if(Math.random()<.5)c.fillRect(k,y,6,7)}c.fillStyle='#55585e';c.fillRect(0,170,512,86);c.fillStyle='#e9e2c8';for(let x=0;x<512;x+=40)c.fillRect(x,212,22,4);c.fillStyle='#8a8f99';c.fillRect(0,166,512,8);[['#5b7fa8',60],['#b07a6a',260],['#d9d4c7',400]].forEach(([col,x])=>{c.fillStyle=col;c.beginPath();c.roundRect(x,190,70,24,6);c.fill();c.fillStyle='#111';c.beginPath();c.arc(x+14,214,7,0,7);c.arc(x+56,214,7,0,7);c.fill()})}));
+function hgWindow(g,w,h,x,y,z,ry){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:HG_STREET(),color:0xffffff,toneMapped:false}));m.position.set(x,y,z);m.rotation.y=ry;g.add(m);(HG.wins=HG.wins||[]).push(m);
+ [-1,1].forEach(s=>hgBox(g,.08,h+.1,.12,x+Math.cos(ry)*s*w/2,y,z-Math.sin(ry)*s*w/2,'#2a2a2e',ry));hgBox(g,w,.1,.16,x,y-h/2,z,'#2a2a2e',ry);hgBox(g,w,.08,.12,x,y+h/2,z,'#2a2a2e',ry);return m}
+function hgRoom(g,O,W_,D,H,floorMat,wallCol,id){const [ox,oz]=O;
+ const fl=new THREE.Mesh(new THREE.PlaneGeometry(W_,D).rotateX(-Math.PI/2),floorMat);fl.position.set(ox,.27,oz);fl.receiveShadow=true;g.add(fl);
+ const wm=hgMat(wallCol,.92);[[W_,H,.3,ox,H/2,oz-D/2],[.3,H,D,ox-W_/2,H/2,oz],[.3,H,D,ox+W_/2,H/2,oz]].forEach(([a,b,c,x,y,z])=>hgBox(g,a,b,c,x,y,z,wm));
+ const glass=new THREE.MeshPhysicalMaterial({color:0xcfe0ea,transparent:true,opacity:.12,roughness:.05,metalness:0,depthWrite:false});
+ [-1,1].forEach(sd=>{const cx=ox+sd*(W_/4+.5),w=W_/2-1;hgBox(g,w,.9,.3,cx,.72,oz+D/2,wm);const gp=new THREE.Mesh(new THREE.PlaneGeometry(w,H-1.2),glass);gp.position.set(cx,1.17+(H-1.2)/2,oz+D/2);g.add(gp);for(let k=0;k<=3;k++)hgBox(g,.08,H-1.2,.1,cx-w/2+k*w/3,1.17+(H-1.2)/2,oz+D/2,'#2a2a2e')});
+ [-1,1].forEach(sd=>hgBox(g,.14,H,.14,ox+sd*1,H/2,oz+D/2,'#2a2a2e'));
+ const roof=new THREE.Mesh(BOXG,hgMat('#2b2621',.9));roof.scale.set(W_+.6,.3,D+.6);roof.position.set(ox,H+.15,oz);g.add(roof);ROOFS.push({m:roof,x0:ox-W_/2,z0:oz-D/2,x1:ox+W_/2,z1:oz+D/2,hang:id});
+ const add=(x0,z0,x1,z1)=>{const c={x0,z0,x1,z1};HG.col.push(c)};add(ox-W_/2-.3,oz-D/2-.3,ox+W_/2+.3,oz-D/2+.15);add(ox-W_/2-.3,oz-D/2,ox-W_/2+.15,oz+D/2);add(ox+W_/2-.15,oz-D/2,ox+W_/2+.3,oz+D/2);
+ add(ox-W_/2,oz+D/2-.15,ox-1,oz+D/2+.3);add(ox+1,oz+D/2-.15,ox+W_/2,oz+D/2+.3)}
+function buildCoffee(){const g=new THREE.Group(),[ox,oz]=HANG.coffee.o;scene.add(g);
+ const wood=new THREE.MeshStandardMaterial({map:TX.wood,color:0x9a7650,roughness:.6});hgRoom(g,HANG.coffee.o,16,12,4.2,wood,'#d9cbb5','coffee');
+ hgBox(g,16,4.2,.12,ox,2.1,oz-5.84,M.brick);
+ // counter along the back, pastry case, espresso machine, grinder, register
+ hgBox(g,7,1.05,.8,ox-2,.8,oz-3.6,'#5d4330');hgBox(g,7.2,.06,.95,ox-2,1.35,oz-3.6,hgMat('#cfc9bf',.3,.1));HG.col.push({x0:ox-5.6,z0:oz-4.1,x1:ox+1.6,z1:oz-3.1});
+ const em=hgBox(g,.75,.5,.5,ox-3.6,1.63,oz-3.75,hgMat('#bfc3c9',.25,.9));hgBox(g,.6,.08,.12,ox-3.6,1.48,oz-3.48,'#222');[-.18,.18].forEach(d=>hgCyl(g,.04,.04,.1,ox-3.6+d,1.42,oz-3.45,hgMat('#d8dbe0',.2,1)));
+ hgCyl(g,.08,.1,.35,ox-2.6,1.55,oz-3.8,'#1c1c1e');hgCyl(g,.1,.06,.14,ox-2.6,1.8,oz-3.8,hgMat('#3b3326',.3,.1));
+ const pc=hgBox(g,1.8,.7,.6,ox,1.7,oz-3.55,new THREE.MeshPhysicalMaterial({color:0xffffff,transmission:.9,roughness:.05,transparent:true,opacity:.35}));
+ const pl=new THREE.PointLight(0xffe0b0,.8,2.5);pl.position.set(ox,1.85,oz-3.55);g.add(pl);HG.lights.push(pl);
+ for(let i=0;i<8;i++)hgCyl(g,.07,.08,.07,ox-.7+(i%4)*.45,1.45+Math.floor(i/4)*.28,oz-3.55,pick(['#b9864f','#7a4a2a','#d6b073','#5a3a22']),10);
+ hgBox(g,.35,.25,.3,ox+1.2,1.5,oz-3.6,'#222');
+ for(let i=0;i<5;i++)hgCyl(g,.045,.04,.1,ox-1.4+i*.11,1.43,oz-3.3,'#efeae0',10);
+ // chalk menu board
+ const menu=new THREE.Mesh(new THREE.PlaneGeometry(3.4,1.5),new THREE.MeshStandardMaterial({map:hgText([['GROUNDED COFFEE','bold 30px Georgia',20,14],['Drip  3   ·   Latte  5','24px Georgia',20,62],['Cold brew  5   ·   Muffin  4','24px Georgia',20,98],['Breakfast taco  6','24px Georgia',20,134],['Ask about the crew discount','italic 20px Georgia',20,176]],512,226,'#1e2420','#eeeae0'),roughness:.9}));menu.position.set(ox-2,3.05,oz-5.76);g.add(menu);
+ // tables and chairs
+ [[-4.5,1],[-1.5,1.5],[1.5,1],[4.5,1.6],[-4,3.6]].forEach(([dx,dz],i)=>{const x=ox+dx,z=oz+dz;hgCyl(g,.38,.38,.04,x,1.02,z,hgMat('#3b2a1e',.45));hgCyl(g,.04,.04,.75,x,.65,z,'#1d1d1f');hgCyl(g,.22,.25,.03,x,.28,z,'#1d1d1f');
+  [[.62,0],[-.62,0]].forEach(([cx,cz])=>{hgBox(g,.42,.05,.42,x+cx,.72,z+cz,'#6b4a32');hgBox(g,.04,.42,.42,x+cx+(cx>0?.2:-.2),.95,z+cz,'#6b4a32');[[-.17,-.17],[.17,-.17],[-.17,.17],[.17,.17]].forEach(([a,b])=>hgCyl(g,.018,.018,.45,x+cx+a,.5,z+cz+b,'#1d1d1f',6))});
+  HG.col.push({x0:x-.4,z0:z-.4,x1:x+.4,z1:z+.4});hgCyl(g,.05,.04,.1,x+.1,1.09,z,'#efeae0',10);
+  if(i<3)hgSit(g,x+(i%2?.62:-.62),.72,z,i%2?-Math.PI/2:Math.PI/2)});
+ hgBox(g,.32,.02,.22,ox-1.5+.05,1.05,oz+1.5,'#2b2d33');const lap=hgBox(g,.32,.2,.01,ox-1.5+.05,1.15,oz+1.4,'#2b2d33');
+ // window bar
+ hgWindow(g,4,2,ox-7.83,2.2,oz+2,Math.PI/2);hgBox(g,6,.06,.45,ox+4.5,1.05,oz+5.5,'#5d4330');[3,4,5,6].forEach(d=>{hgCyl(g,.2,.2,.05,ox+d+.1-1,.78,oz+5.05,'#2a2a2e');hgCyl(g,.03,.03,.5,ox+d+.1-1,.5,oz+5.05,'#888',6)});
+ // plants, shelf, rug, board, door mat
+ [[-7.2,-5.2],[7.2,-5.2],[7.2,3]].forEach(([dx,dz])=>{hgCyl(g,.25,.2,.45,ox+dx,.5,oz+dz,'#c9b79c');const lf=new THREE.Mesh(new THREE.SphereGeometry(.45,10,8),hgMat('#3f6b3a',.8));lf.position.set(ox+dx,1.1,oz+dz);lf.scale.y=1.3;g.add(lf)});
+ hgBox(g,2.2,.05,.35,ox+4.5,2.2,oz-5.6,'#5d4330');for(let i=0;i<6;i++)hgBox(g,.22,.3,.12,ox+3.6+i*.35,2.38,oz-5.6,pick(['#8a6a4a','#c9a865','#3b3f4a','#6b2f2a']));
+ const rug=new THREE.Mesh(new THREE.PlaneGeometry(4,2.6).rotateX(-Math.PI/2),hgMat('#7a4a3a',.95));rug.position.set(ox+1,.28,oz+1.2);g.add(rug);
+ const board=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1.1),new THREE.MeshStandardMaterial({map:canvasTex(256,176,(c)=>{c.fillStyle='#a07a52';c.fillRect(0,0,256,176);for(let i=0;i<7;i++){c.save();c.translate(20+(i%4)*58,18+Math.floor(i/4)*80);c.rotate((Math.random()-.5)*.2);c.fillStyle=pick(['#f4efe1','#fff3a8','#cfe3f0','#f6d4d4']);c.fillRect(0,0,48,62);c.fillStyle='#555';for(let k=0;k<5;k++)c.fillRect(6,10+k*9,30+Math.random()*8,2);c.fillStyle='#c33';c.beginPath();c.arc(24,4,3,0,7);c.fill();c.restore()}}),roughness:.9}));board.position.set(ox+7.83,1.9,oz+.5);board.rotation.y=-Math.PI/2;g.add(board);
+ hgStand(g,ox-2,oz-4.6,0,hgLook('#3b2a1e'));
+ [[-4,0],[0,-1],[4,0]].forEach(([dx,dz])=>hgLight(g,ox+dx,3.2,oz+dz,0xffc98a,12,9));
+ HG.st=HG.st||{};HG.st.coffee={counter:[ox-2,oz-2.7],seat:[ox+4.5,oz+4.7],board:[ox+7,oz+.5],door:[ox,oz+5.4]};return g}
+function buildDiner(){const g=new THREE.Group(),[ox,oz]=HANG.diner.o;scene.add(g);
+ const chk=new THREE.MeshStandardMaterial({map:canvasTex(256,256,(c)=>{for(let y=0;y<8;y++)for(let x=0;x<8;x++){c.fillStyle=(x+y)%2?'#efebe3':'#1f2024';c.fillRect(x*32,y*32,32,32)}},true),roughness:.35});chk.map.repeat.set(5,4);
+ hgRoom(g,HANG.diner.o,18,12,4,chk,'#e9dcc2','diner');
+ hgBox(g,18,1.1,.1,ox,.85,oz-5.8,'#2f6f73');hgBox(g,.1,1.1,12,ox-8.9,.85,oz,'#2f6f73');
+ // long counter with stools
+ hgBox(g,10,1.0,.7,ox-1,.78,oz-2,'#c9c3b8');hgBox(g,10.2,.07,.9,ox-1,1.31,oz-2,hgMat('#d4d7db',.25,.6));hgBox(g,10,.12,.72,ox-1,.33,oz-1.98,hgMat('#b8bcc2',.3,.9));HG.col.push({x0:ox-6.1,z0:oz-2.45,x1:ox+4.1,z1:oz-1.55});
+ const stools=[];for(let i=0;i<8;i++){const x=ox-5.4+i*1.25,z=oz-1.1;hgCyl(g,.2,.2,.09,x,.8,z,hgMat('#2f6f73',.45));hgCyl(g,.04,.04,.5,x,.52,z,hgMat('#d4d7db',.25,.9),8);hgCyl(g,.18,.2,.03,x,.28,z,hgMat('#d4d7db',.25,.9));stools.push(x)}
+ [1,4,6].forEach(i=>hgSit(g,stools[i],.85,oz-1.0,Math.PI));
+ // kitchen line: griddle, waffle irons, coffee station, pie case, menu boards
+ hgBox(g,3,.95,.8,ox-3,.75,oz-5.1,hgMat('#b8bcc2',.3,.8));hgBox(g,2.6,.05,.65,ox-3,1.25,oz-5.1,hgMat('#222',.4,.6));for(let i=0;i<3;i++){hgBox(g,.35,.18,.35,ox-.9+i*.45,1.35,oz-5.1,hgMat('#3a3b3f',.35,.8))}
+ hgBox(g,1.4,1.2,.6,ox+2.3,.85,oz-5.1,hgMat('#b8bcc2',.3,.8));[0,.45].forEach(d=>{hgCyl(g,.1,.09,.2,ox+2+d,1.55,oz-5.1,new THREE.MeshPhysicalMaterial({color:0x2a1a10,transmission:.3,roughness:.1}));});
+ const pie=hgBox(g,1,.6,.5,ox+3.4,1.65,oz-2,new THREE.MeshPhysicalMaterial({color:0xffffff,transmission:.9,transparent:true,opacity:.35,roughness:.05}));for(let i=0;i<3;i++)hgCyl(g,.18,.18,.07,ox+3.4,1.42+i*.0+.0,oz-2,'#b4793b',18);
+ const menu=new THREE.Mesh(new THREE.PlaneGeometry(6,1.3),new THREE.MeshBasicMaterial({map:hgText([['SUNRISE DINER · OPEN 24 HOURS','bold 34px Arial',24,10],['Waffle plate 9   ·   Eggs & bacon 8   ·   Hash browns 4','25px Arial',24,62],['Bottomless coffee 2   ·   Pecan pie 5   ·   Crew special 12','25px Arial',24,100]],1024,160,'#202226','#f3e7c7'),toneMapped:false}));menu.position.set(ox-1.5,3.2,oz-5.78);g.add(menu);
+ // booths along the window wall
+ for(let i=0;i<4;i++){const x=ox-6+i*3.8,z=oz+4.2;hgBox(g,1.4,.06,.8,x,1.0,z,hgMat('#e9e4da',.35));hgCyl(g,.05,.05,.7,x,.64,z,hgMat('#bbb',.3,.9),8);
+  [-.85,.85].forEach(d=>{hgBox(g,1.5,.45,.55,x,.5,z+d,hgMat('#2f6f73',.45));hgBox(g,1.5,.8,.15,x,1.05,z+d+(d>0?.22:-.22),hgMat('#2f6f73',.45))});HG.col.push({x0:x-.8,z0:z-1.2,x1:x+.8,z1:z+1.2});
+  if(i===2){HG.crewBooth=[x,z];hgSit(g,x-.3,.75,z-.82,0);hgSit(g,x+.35,.75,z+.82,Math.PI);hgSit(g,x+.35,.75,z-.82,0);for(let k=0;k<3;k++)hgCyl(g,.13,.13,.02,x-.4+k*.4,1.04,z,'#f2efe8',14)}
+  if(i===0)hgSit(g,x,.75,z+.82,Math.PI)}
+ hgWindow(g,6,1.6,ox-8.83,2.4,oz+1,Math.PI/2);
+ const neon=new THREE.Mesh(new THREE.PlaneGeometry(2.6,.6),new THREE.MeshBasicMaterial({map:hgText([['OPEN 24 HRS','bold 54px Arial',16,10]],400,92,'#000','#ff9a3c'),transparent:true,blending:THREE.AdditiveBlending,toneMapped:false}));neon.position.set(ox+5,2.6,oz+5.7);neon.rotation.y=Math.PI;g.add(neon);HG.neon=neon;
+ // jukebox
+ const jb=new THREE.Group();jb.position.set(ox+8.3,.27,oz-4.2);jb.rotation.y=-Math.PI/2;g.add(jb);hgBox(jb,1,1.3,.6,0,.65,0,'#5b2c1e');const arch=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.6,24,1,false,0,Math.PI).rotateZ(Math.PI/2).rotateY(Math.PI/2),new THREE.MeshBasicMaterial({color:0xffb75e,toneMapped:false}));arch.position.y=1.3;jb.add(arch);HG.jukeArch=arch;
+ hgBox(jb,.7,.4,.02,0,.95,.31,new THREE.MeshBasicMaterial({color:0x8fd3ff,toneMapped:false}));HG.col.push({x0:ox+7.8,z0:oz-4.8,x1:ox+8.9,z1:oz-3.6});
+ hgStand(g,ox-3,oz-4.4,Math.PI,hgLook('#f2efe8'));hgStand(g,ox+1.5,oz-3.2,0,hgLook('#2f6f73'));
+ [[-6,0],[-2,1],[2,0],[6,1],[0,-3.5]].forEach(([dx,dz])=>hgLight(g,ox+dx,3,oz+dz,0xffd9a0,10,8));
+ HG.st.diner={counter:[ox-1,oz-.5],booth:[HG.crewBooth[0],HG.crewBooth[1]-1.8],jukebox:[ox+7.3,oz-4.2],door:[ox,oz+5.4]};return g}
+function hangEnter(id){const H=HANG[id];if(!W||!H)return;if(W.p.inTruck)return;const c=W.clock%1440;if(c<H.open[0]||c>H.open[1]){toast(H.name+' is closed right now.');return}
+ fadeTo(H.name,()=>{HG.st=HG.st||{};if(!HG.built[id])HG.built[id]=id==='coffee'?buildCoffee():buildDiner();HG.built[id].visible=true;HG.col.forEach(c=>COL.push(c));
+  HG.cam=null;HG.back={x:W.p.x,z:W.p.z,yaw:W.p.yaw,ear:RADIO.ear};HG.inside=id;W.inside=id;const d=HG.st[id].door;W.p.x=d[0];W.p.z=d[1]-.6;W.p.yaw=Math.PI;CAM.yaw=0;
+  if(id==='diner')RADIO.ear=true;setTasks();hud(true);toast(id==='diner'?'Smells like coffee and waffles. The crew booth is in the back.':'Warm in here. Order at the counter or grab a seat by the window.')})}
+function hangLeave(){const id=HG.inside;if(!id)return;stopCozy();fadeTo('Back outside',()=>{HG.built[id].visible=false;HG.col.forEach(c=>{const i=COL.indexOf(c);if(i>=0)COL.splice(i,1)});const b=HG.back;W.p.x=b.x;W.p.z=b.z+1.2;W.p.yaw=0;RADIO.ear=b.ear;HG.inside=null;W.inside=null;setTasks();hud(true)})}
+function hangPay(cost){const k=G.mode==='owner'?'cash':'money';if((G[k]||0)<cost){const day=Math.floor(W.clock/1440)+':'+(G.day||0);if(HG.comp!==day){HG.comp=day;toast('Short on cash? This one is on the house.');return true}toast('Not enough cash for that.');return false}G[k]-=cost;save();hud(true);return true}
+function hangOrder(id){const H=HANG[id];say([{who:id==='diner'?'Server':'Barista',text:id==='diner'?'What can I get you, hon?':'Hey! What are we having?',ch:H.menu.map(([n,c,e,fed])=>({t:`${n} · $${c}`,fn:()=>{if(!hangPay(c))return;W.p.energy=Math.min(100,W.p.energy+e);if(fed){W.p.fed=Math.max(W.p.fed||0,900);}beep(660,.12);toast(`${n}. Energy +${e}${fed?'. Well fed: you tire out slower for a while.':''}`)}})).concat([{t:'Just looking',fn:()=>{}}])}])}
+function hangStory(){const s=DINER_STORIES[(HG.si=(HG.si||0)+1)%DINER_STORIES.length];const first=!HG.seen[s[1]];HG.seen[s[1]]=1;say([{who:s[0]+' · crew booth',text:s[1]}],()=>{if(first){xp(5,'Crew stories');}})}
+function hangBoard(){say([{who:'Corkboard',text:COFFEE_BOARD.slice().sort(()=>Math.random()-.5).slice(0,3).join('   •   ')}])}
+function hangJuke(){const gens=stations().map((s,i)=>[s,i]).filter(([s])=>s.kind==='gen'||s.kind==='talk');const cur=gens.findIndex(([s,i])=>i===RADIO.i);const nx=gens[(cur+1)%gens.length];if(!nx)return;radioSet(nx[1]);beep(880,.08);toast('Jukebox: '+esc(nx[0].name))}
+/* sit and unwind: the camera drifts around the room, half an hour passes */
+function startCozy(){HG.cozy=true;HG.t=0;document.body.classList.add('drift');const tip=pick(['Coil it over under.','Label both ends.','On time is late.','Say your position first on comms.','Check the pack before the console.','Rain sleeves in every case.']);toast('Taking a breather. Tap to get up. Crew tip: '+tip);
+ W.clock+=30;W.p.energy=Math.min(100,W.p.energy+15);const off=e=>{if(!HG.cozy)return;stopCozy();document.removeEventListener('pointerdown',off,true);document.removeEventListener('keydown',off,true)};setTimeout(()=>{document.addEventListener('pointerdown',off,true);document.addEventListener('keydown',off,true)},400);OV={live:false,update(){}}}
+function stopCozy(){if(!HG.cozy)return;HG.cozy=false;document.body.classList.remove('drift');OV=null}
+function hangFrame(dt){const id=HG.inside;if(!id)return;HG.t+=dt;const night=W.clock%1440<6*60||W.clock%1440>19.5*60;
+ sun.intensity*=.25;hemi.intensity*=.55;(HG.wins||[]).forEach(w=>w.material.color.setHex(night?0x27324a:0xffffff));
+ if(HG.jukeArch)HG.jukeArch.material.color.setHSL((HG.t*.05)%1,.8,.6);if(HG.neon)HG.neon.material.opacity=.85+.15*Math.sin(HG.t*9)*Math.sin(HG.t*1.3);
+ HG.peeps.forEach((p,i)=>{p.shL.rotation.z=Math.sin(HG.t*1.2+i)*.06;p.g.rotation.y+=Math.sin(HG.t*.5+i)*.0006});
+ if(!HG.cozy){const [ox,oz]=HANG[id].o,p=W.p,tx=p.x*.75+ox*.25,tz=Math.min(p.z,oz+3);HG.cam=HG.cam||[tx,tz];HG.cam[0]+=(tx-HG.cam[0])*Math.min(1,dt*3);HG.cam[1]+=(tz-HG.cam[1])*Math.min(1,dt*3);camera.position.set(HG.cam[0],6.8,HG.cam[1]+8.2);camera.lookAt(HG.cam[0],1.1,HG.cam[1]-.6)}
+ if(HG.cozy){const [ox,oz]=HANG[id].o,a=HG.t*.06;camera.position.set(ox+Math.cos(a)*5,2.4+Math.sin(HG.t*.2)*.3,oz+Math.sin(a)*3.5);camera.lookAt(ox+Math.cos(a+1.6)*2,1.2,oz+Math.sin(a+1.6)*1.5);PLAYER.g.visible=false}else if(PLAYER)PLAYER.g.visible=true}
+function hangAction(){const id=HG.inside,S=HG.st[id],p=W.p,near=(q,r=1.6)=>q&&Math.hypot(q[0]-p.x,q[1]-p.z)<r;
+ if(near(S.door,1.3))return {l:'Head back outside',fn:hangLeave};
+ if(near(S.counter,2))return {l:id==='diner'?'Order at the counter':'Order at the counter',fn:()=>hangOrder(id)};
+ if(id==='coffee'&&near(S.seat,1.8))return {l:'Sit by the window and unwind',fn:startCozy};
+ if(id==='coffee'&&near(S.board,1.6))return {l:'Read the corkboard',fn:hangBoard};
+ if(id==='diner'&&near(S.booth,1.8))return {l:'Slide into the crew booth',fn:hangStory};
+ if(id==='diner'&&near(S.jukebox,1.6))return {l:'Play the jukebox',fn:hangJuke};
+ return null}
+function hangTasks(T){const id=HG.inside,H=HANG[id];T.push({t:H.name});T.push({t:'Order at the counter'});
+ if(id==='coffee'){T.push({t:'Sit by the window to unwind'});T.push({t:'Read the corkboard'})}else{T.push({t:'Swap stories in the crew booth'});T.push({t:'Play the jukebox'})}
+ T.push({t:'Leave through the front door'})}
