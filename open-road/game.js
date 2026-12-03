@@ -618,6 +618,8 @@ $('#phone').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');i
  if(a==='callboss'){togglePhone(false);bossCall();return}
  if(a==='gps'){setGPS(v);renderPhone();return}
  if(a==='gpsoff'){W.gps=null;renderPhone();return}
+ if(a==='advsign'){advInit();return}
+ if(a==='advout'){advSignOut();return}
  if(a==='genter'){enterGarden();return}
  if(a==='gleave'){togglePhone(false);leaveGarden();return}
  if(a==='gdrift'){togglePhone(false);startDrift();return}
@@ -2636,7 +2638,7 @@ function academyPhone(back){
   academyNext()+`<h3 style="margin-top:10px">Level 1 · Know Your Connections</h3><p class="small muted">By Aracely Valencia · ${k} of ${KYC.length} done</p>`+KYC.map(row).join('')+
   `<div class="it" style="opacity:.55"><b>${KYC_NEXT.ic} Level 2 · ${esc(KYC_NEXT.n)}</b><span class="small muted">${esc(KYC_NEXT.blurb)}</span></div>`+
   `<h3 style="margin-top:10px">Hands-on · Training stage</h3><p class="small muted">Walk the stage at the performing arts center and do the work for real. Every mistake costs 10%. Pass with 70%.</p>`+(W&&W.phase==='train'?`<div class="it"><button data-ph="trainexit">Leave the training stage</button></div>`:'')+TRAIN_JOBS.map(j=>{const r=A['hands-'+j.id]||{};return `<div class="it"><b>${j.ic} ${esc(j.n)}${r.done?' · ✓':''}</b><span class="small muted">${esc(j.blurb)}</span>${r.best!=null?`<span class="small muted">Best ${Math.round(r.best*100)}%</span>`:''}<button data-ph="train:${j.id}">${r.done?'Run it again':'Start'}</button></div>`}).join('')+
-  `<h3 style="margin-top:10px">Level 2 · Station SOPs</h3><p class="small muted">From the ADV Media Live Production Roles and Station Breakdown SOP v5.0 · ${SOP_COURSES.filter(isDone).length} of ${SOP_COURSES.length} done</p>`+SOP_COURSES.map(row).join('')+
+  advCard()+(SOP_COURSES.length?`<h3 style="margin-top:10px">ADV Media crew · procedures and station SOPs</h3><p class="small muted">ADV Media crew only · ${SOP_COURSES.filter(isDone).length} of ${SOP_COURSES.length} done</p>`+SOP_COURSES.map(row).join(''):'')+
   `<h3 style="margin-top:10px">Level 2 · Theater and corporate seats</h3><p class="small muted">Load-in, show and strike for every seat · ${SEAT_COURSES.filter(isDone).length} of ${SEAT_COURSES.length} done</p>`+SEAT_COURSES.map(row).join('')+
   `<h3 style="margin-top:10px">Safety and handoffs</h3>`+SAFETY_COURSES.map(row).join('')+
   `<h3 style="margin-top:10px">Crew skills</h3><p class="small muted">${cr} of ${CREW_COURSES.length} done</p>`+CREW_COURSES.map(row).join('')+
@@ -3043,8 +3045,7 @@ function rivalsPhone(back){if(G.mode!=='owner')return back+'<h3>Standings</h3><p
   ((G.trophies||[]).length?`<h3>Trophy case</h3>`+G.trophies.map(t=>`<div class="it"><b>Season ${t.season}: #${t.place}</b><span class="small muted">${t.won.length?t.won.join(', '):'No trophies'}</span></div>`).join(''):'')+
   `<p class="small muted">Rivals are computer run for now. The league is built so real players can join later.</p>`}
 
-/* ================= ADV MEDIA SOP v5.0: ROLES, STATIONS AND COURSES =================
-   Source: ADV Media Live Production Roles & Station Breakdown SOP, v5.0 (Operations & Fleet Management). */
+/* ================= CREW ROLES, LADDER AND SHOW POSITIONS ================= */
 Object.assign(ROLE,{
  LOAD:{n:'Truck Loader',job:null,st:null},GAV:{n:'GAV Labor',job:null,st:null},
  A2:{n:'A2 Engineer Assist',job:'rf',st:'stage'},GFX:{n:'Clips / CG',job:'gfx',st:'ctrl'},REPLAY:{n:'Replay Operator',job:'replay',st:'ctrl'},
@@ -3054,122 +3055,14 @@ ROLE.UTIL.n='Stagehand';ROLE.DIR.n='Director / TD';
 Object.assign(RATE,{LOAD:200,GAV:300,A2:350,GFX:450,REPLAY:500,V1:550,SM:600,PROD:650,CALLER:700});
 const SOP_LADDER=[{r:'LOAD',xp:0},{r:'UTIL',xp:100},{r:'GAV',xp:250},{r:'A2',xp:450},{r:'CAM',xp:700},{r:'GFX',xp:950},{r:'REPLAY',xp:1200},{r:'V1',xp:1500},{r:'A1',xp:1850},{r:'SM',xp:2200},{r:'DIR',xp:2550},{r:'PROD',xp:2900},{r:'CALLER',xp:3300},{r:'EIC',xp:3800},{r:'OWNER',xp:4500}];
 LADDER.length=0;LADDER.push(...SOP_LADDER);
-Object.assign(ROLE_CERTS,{UTIL:['sop-clews','wrap'],GAV:['run','hands-xlr'],A2:['kyc-audio','sop-a2','hands-podium'],CAM:['kyc-video','sop-cams','hands-camera'],GFX:['sop-cg','flow'],REPLAY:['sop-replay'],V1:['sop-v1','kyc-video'],
- A1:['kyc-audio','sop-a1','hands-drums','hands-speakers'],SM:['sop-roles','sop-strike'],DIR:['sop-td','flow'],PROD:['sop-prod'],CALLER:['sop-roles','sop-td','kyc-light'],EIC:['sop-eic','kyc-power','hands-xlr','sop-strike']});
-const SOP_BY='ADV Media SOP v5.0';
-/* a station lesson frame: hardware or checklist rows that flip from red to green as the narration plays */
+Object.assign(ROLE_CERTS,{UTIL:['wrap'],GAV:['run','hands-xlr'],A2:['kyc-audio','hands-podium'],CAM:['kyc-video','hands-camera'],GFX:['flow'],REPLAY:['kyc-video'],V1:['kyc-video'],
+ A1:['kyc-audio','hands-drums','hands-speakers'],SM:[],DIR:['flow'],PROD:[],CALLER:['kyc-light'],EIC:['kyc-power','hands-xlr']});
 function sopDraw(title,sub,rows,green){return (c,k)=>{AK.title(c,title,sub);const n=rows.length,col=n>5?2:1,per=Math.ceil(n/col),w=col===2?290:560;
  rows.forEach((r,i)=>{const cx=col===2?(i<per?30:330):40,y=104+(i%per)*Math.min(46,220/per),on=k*(n+1)>i+.6;c.globalAlpha=on?1:.35;
   c.fillStyle='#1d1e24';c.beginPath();c.roundRect(cx,y-20,w,36,8);c.fill();
   AK.ring(c,cx+18,y-2,7,green&&on?'#82ad8b':on?'#c8664a':'#3a3b42');AK.label(c,r,cx+34,y+3,{s:14,a:'left'});c.globalAlpha=1});
  if(green){const all=k>.95;c.fillStyle=all?'#82ad8b':'#c8664a';c.beginPath();c.roundRect(AC_W-150,AC_H-40,130,26,6);c.fill();AK.label(c,all?'GREEN':'RED',AC_W-85,AC_H-21,{b:1,s:14,col:'#111'})}}}
-function sopCourse(o){const steps=[
-  {t:o.what,d:sopDraw(o.n,'Hardware and control surface',o.hw,false)},
-  {t:'Pre-show, red to green. '+o.preT,d:sopDraw(o.n,'Pre-show: red to green',o.pre,true)},
-  {t:'Live execution. '+o.live,d:sopDraw(o.n,'Live execution',o.liveR,false)},
-  {t:'Post-show. '+o.postT,d:sopDraw(o.n,'Post-show protocol',o.post,true)}];
- return {id:o.id,track:'sop',n:o.n,ic:o.ic,stat:o.stat,xp:o.xp||80,blurb:o.blurb,by:SOP_BY,steps,
-  drill:[{type:'order',chains:[{n:'Pre-show order',s:o.pre,cap:'Tap the pre-show steps in order, first to last.',ok:'Pre-show is green.'}]},{type:'quiz',qs:o.qs}]}}
-const SOP_STATIONS=[
- {id:'sop-eic',n:'Station 1: Engineer in Charge',ic:'🧰',stat:'TEC',blurb:'Master rack, sync, fiber, routers, encoders.',
-  what:'The EIC is the top technical authority. The station runs the master engineering rack, fiber converters, AJA KUMO SDI routers, AJA HELO encoders, waveform monitors and the master sync generator.',
-  hw:['Master engineering rack','Blackmagic Studio Fiber converters','AJA KUMO 6464 SDI router','AJA HELO encoders','Tektronix waveform monitors','Master sync generator (tri-level / genlock)'],
-  preT:'Verify master reference sync across all stations, test SMPTE fiber paths to the field boxes, confirm router crosspoints, feed the HELO encoders main and backup program, then certify the station green on the C.L.E.W.S. dashboard.',
-  pre:['Verify master sync','Test SMPTE fiber paths','Confirm router crosspoints','Feed encoders main + backup','Certify green on dashboard'],
-  live:'Watch system health, signal integrity, frame sync, fiber optical levels and stream health. The EIC is the final escalation point for any technical failure.',liveR:['System health','Signal integrity and frame sync','Fiber optical levels','Stream health','Final escalation authority'],
-  postT:'Shut down the master rack, log hardware defects on the damage flag portal, confirm the backup archive, and sign off the technical teardown.',post:['Master rack shutdown','Log defects on damage flag portal','Confirm backup archive','Sign off teardown'],
-  qs:[{q:'What does the EIC feed to the AJA HELO encoders?',o:['Main and backup program lines','Only the clean wide shot','Audio only','The replay feed'],a:0,why:'Main and backup program, so the stream survives a failure.'},{q:'Who is the final escalation authority for technical failures?',o:['The EIC','The Producer','The Crew Steward','Camera 1'],a:0,why:'The EIC is the top technical authority on site.'}]},
- {id:'sop-prod',n:'Station 3: Producer',ic:'📝',stat:'PPL',blurb:'Run of show, IFB, sponsor reads, timing.',
-  what:'The Producer runs show flow, timing, sponsor reads and the client\'s vision. The station has the scripting console, IFB and comms to field, talent and director, the run of show dashboard and the sponsor read tracker.',
-  hw:['Scripting console','IFB / comms: field, talent, director','Run of show dashboard','Sponsor read tracker'],
-  preT:'Review the run of show with the Director and Show Caller, confirm commercial placement, check talent IFBs, cross-check graphics rosters with Clips/CG, and lock the script timeline.',
-  pre:['Review run of show with Director and Caller','Confirm commercial placement','Verify talent IFBs','Cross-check rosters with Clips/CG','Lock script timeline'],
-  live:'Keep the macro timing, prompt talent over IFB, place sponsor reads, run halftime or intermission segments, and keep the show in line with the contract.',liveR:['Macro timing','Prompt talent via IFB','Sponsor read integrations','Halftime / intermission segments','Contract compliance'],
-  postT:'Audit the run of show log, confirm every contracted sponsor read ran, submit the show report to the PM, and archive the scripts.',post:['Audit run of show log','Confirm 100% of sponsor reads','Show report to PM','Archive scripts'],
-  qs:[{q:'After the show, how many contracted sponsor reads must be confirmed?',o:['All of them, 100%','Most of them','The ones the client watched','Only the first'],a:0,why:'The SOP calls for 100% execution of contracted sponsor reads.'},{q:'Who does the Producer submit the show report to?',o:['The PM','The A1','Camera 4','The venue'],a:0,why:'The show report goes to the Project Manager.'}]},
- {id:'sop-td',n:'Station 4: Director / TD',ic:'🎬',stat:'VID',blurb:'Switcher, multiviewer, tally, shots.',
-  what:'The Director or Technical Director calls the shots and runs the switcher. The station has a TriCaster multi-bus switcher, a multiviewer, the tally controller and the playback trigger.',
-  hw:['NewTek / Vizrt TriCaster switcher','Multiviewer array','Master tally controller','Video playback trigger'],
-  preT:'Load the production session, test every input, verify ME routing, test camera tallies, run comms checks with the operators, and verify wipes and stingers.',
-  pre:['Load production session','Test physical inputs','Verify ME routing','Test camera tallies','Comms check with camera ops','Verify wipes and stingers'],
-  live:'Direct the picture, call shots, punch cuts, fire graphics, run replay wipes and own the program output.',liveR:['Call camera shots','Punch live cuts','Fire graphics overlays','Execute replay wipes','Control program output'],
-  postT:'Save the switcher session, export the production log, reset frame buffers and power down the surface.',post:['Save session state','Export production log','Reset frame buffers','Power down surface'],
-  qs:[{q:'What does the TD test with the camera operators before the show?',o:['Tallies and comms','Battery levels','Lens caps','Rain sleeves'],a:0,why:'Tally lights and a comms check, so operators know when they are live.'},{q:'What is the first post-show step at the switcher?',o:['Save the switcher session state','Unplug everything','Delete the session','Leave it running'],a:0,why:'Save the session so the next show starts from a known state.'}]},
- {id:'sop-v1',n:'Station 5: V1 / Video Shader',ic:'🎚️',stat:'CAM',blurb:'CCUs, white and black balance, irises.',
-  what:'V1 shades the cameras. The station has the CCU panels, Blackmagic fiber shading remotes, waveform and vectorscope, and a color reference display.',
-  hw:['CCU panel array','Blackmagic fiber shading remotes','Waveform and vectorscope','Master color reference display'],
-  preT:'Power the camera chains, white and black balance, match pedestals and gamma across every URSA, and verify return video and tally.',
-  pre:['Power camera chains','White / black balance','Match pedestals and gamma','Verify return video and tally'],
-  live:'Ride the irises and shading for stadium light changes, sun drift and shadows, so every angle matches.',liveR:['Ride irises','Sun drift and shadows','Match all angles'],
-  postT:'Close the irises, park the CCUs, write up sensor problems and save the color profiles.',post:['Irises closed','Park CCUs','Document sensor anomalies','Store color profiles'],
-  qs:[{q:'The sun drops behind the press box and Camera 2 goes dark. What do you do?',o:['Open Camera 2\'s iris to match the others','Tell the director to stop using it','Change the switcher input','Nothing, it is outside'],a:0,why:'V1 rides the irises live so every angle stays matched.'},{q:'Before the show, what do you match across all cameras?',o:['Pedestals and gamma','Lens caps','Tripod heights','Tally colors'],a:0,why:'Matched pedestal and gamma makes the cameras cut together.'}]},
- {id:'sop-replay',n:'Station 6: Replay Operator',ic:'⏪',stat:'VID',blurb:'3Play, tag plays, roll slow motion.',
-  what:'Replay runs a 3Play multi-channel replay controller with two monitors and its own audio monitor.',
-  hw:['NewTek / Vizrt 3Play controller','Dual monitor interface','Dedicated audio monitor'],
-  preT:'Launch the 1080p session, map the camera inputs, test record on every angle, check audio and video sync, and clear the clip banks.',
-  pre:['Launch 1080p session','Map camera inputs','Test record triggers','Audio / video sync check','Clear clip banks'],
-  live:'Tag key plays, cue slow motion on the director\'s call, build packages during stoppages and push playback to program or the videoboard.',liveR:['Tag key plays','Cue slow motion on Director call','Build packages in stoppages','Push to program or videoboard'],
-  postT:'Export the highlight melt reel to the master server, clear caches, and check out with the EIC.',post:['Export highlight melt reel','Clear working caches','Check out with EIC'],
-  qs:[{q:'When do you build replay packages?',o:['During stoppages','During live play','After the show only','Never'],a:0,why:'Stoppages are your window to build playlists.'},{q:'What must be exported after the game?',o:['The highlight melt reel','The tally log','The rosters','The comms recording'],a:0,why:'The SOP calls for a mandatory post-game highlight melt reel.'}]},
- {id:'sop-cg',n:'Station 7: Clips / CG',ic:'🔤',stat:'VID',blurb:'Rosters, lower thirds, scorebug, sponsors.',
-  what:'Clips and CG builds and fires the graphics: lower thirds, scorebugs, rosters and sponsor loops, from Ross XPression or the TriCaster CG workstation, with key and fill outputs.',
-  hw:['Ross XPression / TriCaster CG workstation','Dual key / fill SDI outputs','High-speed media storage'],
-  preT:'Import rosters, check lower third spelling, load sponsor loops, verify the scorebug data connection and test alpha transparency.',
-  pre:['Import rosters','Verify lower third spelling','Load sponsor loops','Verify scorebug data','Test alpha transparency'],
-  live:'Fire lower thirds, update the scorebug live, fire sponsor animations, crowd prompts and stat overlays as directed.',liveR:['Lower thirds','Scorebug updates','Sponsor animations','Crowd prompts','Stat overlays'],
-  postT:'Export final stat graphics, archive the project, and reset templates for the next show.',post:['Export final stats','Archive project files','Reset templates'],
-  qs:[{q:'What do you check on every lower third before the show?',o:['Spelling','Font size only','Nothing','The color of the bug'],a:0,why:'A misspelled name on air is the fastest way to lose a client.'},{q:'A touchdown is scored. What do you update?',o:['The scorebug, right away','The roster','The sponsor loop','Nothing until halftime'],a:0,why:'The scorebug updates in real time.'}]},
- {id:'sop-a1',n:'Station 8: A1 Lead Audio',ic:'🎛️',stat:'AUD',blurb:'Console, Dante, wireless, PA vs stream mix.',
-  what:'The A1 runs the digital console (Yamaha DM7, Allen and Heath SQ-5 or Behringer X32), Dante, Shure wireless and the stadium PA interface.',
-  hw:['Digital console: DM7 / SQ-5 / X32','Dante Controller network','Shure Wireless Manager','Crestron stadium PA interface'],
-  preT:'Set Dante routes, scan wireless frequencies, check batteries, balance talent mics, build separate PA and broadcast mix buses, and check comms audio.',
-  pre:['Establish Dante routes','Wireless frequency scan','Check batteries','Balance talent mics','Separate PA and stream buses','Verify comms audio'],
-  live:'Mix dialogue, crowd, referee, playback and music, and keep the broadcast mix inside the LUFS loudness standard.',liveR:['Dialogue and crowd FX','Referee signals','Playback and music','Broadcast loudness in LUFS'],
-  postT:'Do a post-show quality check, zero the console, mute the masters, lock Dante, and inventory every wireless mic.',post:['Post-show audio QC','Zero console channels','Mute master outputs','Lock Dante routing','Wireless mic inventory'],
-  qs:[{q:'Why two separate mix buses?',o:['The PA and the broadcast stream need different mixes','To save channels','In case one breaks','The client asked'],a:0,why:'The room and the stream hear different things, so each gets its own mix.'},{q:'What standard does the broadcast mix stay within?',o:['LUFS loudness','Whatever sounds loud','Peak at 0 dBFS','Room SPL'],a:0,why:'Broadcast loudness is measured in LUFS.'}]},
- {id:'sop-a2',n:'Station 9: A2 Audio Assist',ic:'📡',stat:'AUD',blurb:'Field boxes, RF walk test, ref mic, handoffs.',
-  what:'The A2 runs the field: the audio cart, RF handhelds and lavs, the referee transmitter and mute switch, field stage boxes and comms beltpacks.',
-  hw:['Mobile field audio cart','RF handhelds and lavs','Referee transmitter and mute switch','Field stage boxes','Comms beltpacks'],
-  preT:'Deploy the field stage boxes, walk the RF across the venue, check the referee mute switch, fit field talent, and check comms.',
-  pre:['Deploy field stage boxes','RF walk test','Verify referee mute switch','Fit field talent','Check comms channels'],
-  live:'Run sideline audio, hand off mics, watch transmitter batteries, and help Camera 4 as cable assist during play.',liveR:['Sideline audio','Mic handoffs','Transmitter batteries','Camera 4 cable assist'],
-  postT:'Bring back every mic, transmitter and beltpack, clean the headsets, pull field cable and put wireless in the charging racks.',post:['Retrieve all RF and beltpacks','Clean and sanitize headsets','Remove field cabling','Wireless to charging racks'],
-  qs:[{q:'What is an RF walk test?',o:['Walking the venue with a transmitter to find dropouts','Walking cable to the truck','Testing the PA','Counting batteries'],a:0,why:'You walk the boundaries with the transmitter live and listen for dropouts.'},{q:'During active play the A2 also helps which position?',o:['Camera 4 as cable assist','Replay','The producer','The PM'],a:0,why:'The SOP has the A2 grip Camera 4\'s cable during play.'}]},
- {id:'sop-cams',n:'Stations 10 to 14: Cameras',ic:'🎥',stat:'CAM',blurb:'Main wide, tight, endzone, handheld, beauty.',
-  what:'Five camera positions. Camera 1 is the main wide from high center. Camera 2 is the tight iso next to it. Camera 3 is endzone or high angle, or stage left and ASL at graduations. Camera 4 is the handheld sideline. Camera 5 is beauty, clock and crowd.',
-  hw:['Cam 1: main wide, high center','Cam 2: tight / iso, high center','Cam 3: endzone, or ASL at graduations','Cam 4: handheld sideline','Cam 5: beauty, clock and crowd'],
-  preT:'Mount the camera and long lens, level the head, connect SMPTE fiber, verify return video, test zoom and focus demands, and open comms with the director.',
-  pre:['Mount camera and lens','Level tripod head','Connect SMPTE fiber','Verify return video','Test zoom / focus demands','Comms with Director'],
-  live:'Camera 1 holds smooth wide coverage. Camera 2 follows the ball carrier and reactions. Camera 3 covers depth and the goal line. Camera 4 gets tunnel runs, huddles and the band. Camera 5 gives beauty and crowd cutaways.',liveR:['Cam 1 smooth wide','Cam 2 ball carrier and reactions','Cam 3 goal line depth','Cam 4 sideline action','Cam 5 beauty and crowd'],
-  postT:'Lock the head, cap the lens, disconnect and cap the fiber, put travel covers on, and coil cable over under.',post:['Lock pan / tilt','Cap lens','Disconnect fiber','Travel covers on','Over-under coil'],
-  qs:[{q:'At a graduation, what does Camera 3 cover?',o:['The ASL interpreter or stage left speaker','The parking lot','The crowd only','The scoreboard'],a:0,why:'Camera 3 holds the ASL interpreter or stage left at graduations.'},{q:'Which camera is the handheld on the sideline?',o:['Camera 4','Camera 1','Camera 2','Camera 5'],a:0,why:'Camera 4 is the shoulder-rig sideline camera.'}]}
-];
-const SOP_COURSES=[
- {id:'sop-roles',track:'sop',n:'The 14 positions',ic:'🪪',stat:'PPL',xp:80,blurb:'Every crew role, its minimum call and its job.',by:SOP_BY,
-  steps:[
-   {t:'ADV Media runs a 14 position structure. Positions one through seven have a five hour minimum call. Positions eight through fourteen have a ten hour minimum call.',d:sopDraw('The 14 positions','Minimum call',['1 to 7: five hour minimum','8 to 14: ten hour minimum'],false)},
-   {t:'The five hour positions: Delivery Specialist or Truck Loader, Stagehand, Spotlight Operator, General AV labor, Forklift Operator, Crew Steward, and the L2, A2 and V2 engineer assists.',d:sopDraw('Five hour positions','',['Truck Loader','Stagehand','Spotlight Operator','GAV','Forklift Operator','Crew Steward','L2 / A2 / V2 Assist'],false)},
-   {t:'The ten hour positions: On-Site Labor Coordinator, Camera Operator, the L1, A1 and V1 engineers, Stage Manager, Producer, Show Caller, and the Engineer in Charge.',d:sopDraw('Ten hour positions','',['Labor Coordinator','Camera Operator','L1 / A1 / V1 Engineer','Stage Manager','Producer','Show Caller','Engineer in Charge'],false)},
-   {t:'Watch the lines between jobs. The Crew Steward signs crew in and checks compliance, but does not hand out tasks. The On-Site Labor Coordinator manages crews under eleven positions and does delegate.',d:sopDraw('Who does what','',['Crew Steward: sign-in, compliance','Crew Steward: does not delegate','Labor Coordinator: delegates, breaks','Labor Coordinator: crews under 11'],false)},
-   {t:'Specialty roles join on complex shows: Master Engineer, Director or Technical Director, Graphics Operator, and PowerPoint and Teleprompter operators.',d:sopDraw('Specialty roles','',['Master Engineer','Director / TD','Graphics Operator (XPression)','PowerPoint and Teleprompter'],false)}],
-  drill:[{type:'quiz',qs:[{q:'What is the minimum call for a Stagehand?',o:['5 hours','10 hours','4 hours','8 hours'],a:0,why:'Positions one through seven carry a five hour minimum.'},{q:'What is the minimum call for a Camera Operator?',o:['10 hours','5 hours','6 hours','12 hours'],a:0,why:'Camera Operator is a ten hour position.'},{q:'Does the Crew Steward delegate tasks?',o:['No, they sign in crew and verify compliance','Yes, to everyone','Only to stagehands','Only at strike'],a:0,why:'The SOP says the Crew Steward does not delegate tasks.'},{q:'Who calls real-time cues across lighting, audio, video, graphics and stage?',o:['The Show Caller','The Producer','The EIC','The Crew Steward'],a:0,why:'That is the Show Caller\'s job.'}]}]},
- {id:'sop-clews',track:'sop',n:'C.L.E.W.S. lifecycle',ic:'🟢',stat:'TEC',xp:80,blurb:'Clock-in, Lineup, Execution, Wrap-up, Sign-off.',by:SOP_BY,
-  steps:[
-   {t:'Every station runs the C.L.E.W.S. lifecycle. C is Clock-in: credentials, physical check-in and the first briefing.',d:sopDraw('C.L.E.W.S.','Clock-in',['C  Clock-in','L  Lineup ready','E  Execution','W  Wrap-up','S  Sign-off'],false)},
-   {t:'L is Lineup: the red to green pre-flight. Patch your signal, verify sync, and turn your station green on the dashboard.',d:sopDraw('L: Lineup ready','Red to green pre-flight',['Signal patch','Sync verification','Station goes green'],true)},
-   {t:'E is Execution: live show calling, shading, switching and audio mixing.',d:sopDraw('E: Execution','Live show',['Show calling','Shading','Switching','Audio mixing'],false)},
-   {t:'W is Wrap-up: strike the station, coil cable and archive files. S is Sign-off: the final quality check, rack lock-down and release by the PM.',d:sopDraw('W and S','Wrap-up and sign-off',['Station strike','Cable coiling','File archiving','Final QC pass','Rack lock-down','PM release'],true)}],
-  drill:[{type:'order',chains:[{n:'C.L.E.W.S. in order',s:['Clock-in','Lineup ready','Execution','Wrap-up','Sign-off'],cap:'Tap the C.L.E.W.S. steps in order.',ok:'C.L.E.W.S. complete.'}]},{type:'quiz',qs:[{q:'What does red to green mean?',o:['Your station passed pre-flight and is ready','The show is over','You are on break','The light is broken'],a:0,why:'Green on the dashboard means ready.'},{q:'Who releases the crew at sign-off?',o:['The PM','Whoever leaves first','Camera 1','The client'],a:0,why:'PM release is the last step.'}]}]},
- {id:'sop-strike',track:'sop',n:'1-hour QC and strike',ic:'🧳',stat:'TEC',xp:80,blurb:'Inspect, re-pack, fiber care, PM sign-off.',by:SOP_BY,
-  steps:[
-   {t:'After the program fades out, everyone enters the mandatory one hour quality control and strike window. Nobody leaves until it is done.',d:sopDraw('1-hour QC window','Release depends on it',['Step 1  Physical inspection','Step 2  Rack and case return','Step 3  Fiber integrity check','Step 4  C.L.E.W.S. sign-off'],false)},
-   {t:'Step one. Every station lead inspects their hardware for damage, heat problems and cable stress.',d:sopDraw('Step 1','Physical inspection',['Physical damage','Thermal issues','Cable stress'],true)},
-   {t:'Step two. Everything goes back to its flight case by the color-coded labels: cables, adapters, headsets and mounts.',d:sopDraw('Step 2','Rack and case return',['Cables','Adapters','Headsets','Mounting hardware','Match color-coded labels'],true)},
-   {t:'Step three. Inspect every SMPTE and tactical fiber, clean the tips with lint-free optical swabs, cap them with rubber dust caps and coil them into their trunks.',d:sopDraw('Step 3','Fiber integrity',['Inspect connections','Clean with lint-free swabs','Fit rubber dust caps','Coil into trunks'],true)},
-   {t:'Step four. The PM and the EIC inspect every station. The PM makes the final change on the dashboard. Crew release waits for the PM.',d:sopDraw('Step 4','C.L.E.W.S. sign-off',['PM and EIC inspect stations','PM sets final status','Crew released'],true)}],
-  drill:[{type:'order',chains:[{n:'Strike protocol',s:['Physical inspection','Rack and case return','Fiber integrity check','C.L.E.W.S. sign-off'],cap:'Tap the four strike steps in order.',ok:'Strike complete. You are released.'}]},{type:'quiz',qs:[{q:'What do you clean fiber tips with?',o:['Lint-free optical swabs','Your shirt','Water','Compressed air only'],a:0,why:'Lint-free optical swabs, then rubber dust caps.'},{q:'Who makes the final status change on the dashboard?',o:['The PM','The EIC','Any station lead','The client'],a:0,why:'The PM and EIC inspect, and the PM executes the final change.'}]}]},
- ...SOP_STATIONS.map(sopCourse)];
-COURSES.push(...SOP_COURSES);
+/* ADV Media's station courses load from the crew pack (see ADV MEDIA CREW PACK below). */
 /* the order drill was written for signal flow: let a chain carry its own instructions */
 /* ================= NEW SHOW POSITIONS =================
    Each one is a live minigame: the better you play it, the better the show rates. */
@@ -3264,8 +3157,8 @@ VEN.stadium.st.spot=[398,352];
 [['UTIL',['FORK','STEWARD']],['GAV',['SPOT']],['A2',['L2']],['CAM',['PPT']],['V1',['L1']]].forEach(([r,alt])=>{const l=LADDER.find(x=>x.r===r);if(l)l.alt=alt});
 function ladderIdx(role){return LADDER.findIndex(l=>l.r===role||(l.alt||[]).includes(role))}
 function ladderNext(){const i=ladderIdx(G.role),l=LADDER[i+1];if(!l)return null;const pick=(G.track||{})[i+1];const opts=[l.r,...(l.alt||[])];return {r:opts.includes(pick)?pick:l.r,xp:l.xp,opts,tier:i+1}}
-Object.assign(ROLE_CERTS,{FORK:['role-fork','safety'],STEWARD:['role-steward','sop-roles'],SPOT:['role-spot','kyc-light'],L2:['kyc-light','role-l2','hands-lights','safety'],PPT:['role-ppt','kyc-video'],L1:['role-l1','hands-lights','sop-clews'],
- GAV:['run','hands-xlr','safety'],SM:['sop-roles','sop-strike','role-sm'],CALLER:['sop-roles','sop-td','kyc-light','role-caller']});
+Object.assign(ROLE_CERTS,{FORK:['role-fork','safety'],STEWARD:['safety','handoffs'],SPOT:['role-spot','kyc-light'],L2:['kyc-light','role-l2','hands-lights','safety'],PPT:['role-ppt','kyc-video'],L1:['role-l1','hands-lights','sop-clews'],
+ GAV:['run','hands-xlr','safety'],SM:['role-sm','handoffs'],PROD:['handoffs'],CALLER:['kyc-light','role-caller','handoffs']});
 Object.assign(SOP_TASKS,{
  FORK:[{id:'forkop',t:'Unload pallets with the forklift',st:'ramp',kind:'gate',g:'forkop'}],
  STEWARD:[{id:'signin',t:'Sign in the crew and check credentials',st:'ctrl',kind:'gate',g:'signin'}],
@@ -3283,7 +3176,7 @@ const GATES={
  rig:{ph:'setup',st:'stage',venue:'theater',t:'Truss load',q:'The lighting truss needs two more fixtures and a video panel. How do you know it can hold them?',o:['Add up the weight, check it against the truss load table, and get the rigger to sign off','Eyeball it','If the motor lifts it, it is fine','Hang it and watch for sag'],why:'Never exceed the rated load. The load table and a qualified rigger decide, not the motor.',fail:'The truss was loaded past its rating. The rigger made the crew pull it down and re-hang it, and the show ran late.',sev:8},
  ada:{ph:'setup',st:'cam0',t:'Camera riser placement',q:'Camera 1\'s riser would sit right in front of the wheelchair seating. What do you do?',o:['Move the riser so the wheelchair spaces keep a clear view','Leave it, it is one night','Ask the guests to move somewhere else','Lower the camera a little'],why:'ADA standards require wheelchair spaces to have lines of sight comparable to other seats. Cameras do not get to block them.',fail:'The riser blocked the wheelchair seating. The venue made you move it during the show.',sev:6},
  asl:{ph:'setup',st:'stage',t:'ASL interpreter placement',q:'Graduation with an ASL interpreter. Where do they stand?',o:['Lit, near the speaker, in clear view of the Deaf seating section and in Camera 3\'s frame','Behind the podium, out of the way','In the dark so they do not distract','On the floor off stage'],why:'An interpreter needs light and a clear sightline to the people who rely on them, and Camera 3 holds them for the stream.',fail:'The interpreter ended up in the dark. Guests complained and the district called the next morning.',sev:6},
- fiber:{ph:'strike',st:'ctrl',t:'Fiber at strike',q:'You unplug a SMPTE fiber. What happens before it goes in the trunk?',o:['Clean the tip with a lint-free optical swab and put the dust cap on','Blow on it and coil it','Coil it now, cap it at the shop','Tape the two ends together'],why:'That is step 3 of the strike protocol: clean, cap, then coil into the trunk.',fail:'A fiber went into the trunk uncapped. It failed at the next show.',sev:4}};
+ fiber:{ph:'strike',st:'ctrl',t:'Fiber at strike',q:'You unplug a SMPTE fiber. What happens before it goes in the trunk?',o:['Clean the tip with a lint-free optical swab and put the dust cap on','Blow on it and coil it','Coil it now, cap it at the shop','Tape the two ends together'],why:'Clean the tip, cap it, then coil it loose into the trunk. A dirty tip fails at the next show.',fail:'A fiber went into the trunk uncapped. It failed at the next show.',sev:4}};
 const LIGHTNING={q:'Thunder rolls during the second quarter. What does the crew do?',o:['Suspend, get everyone off the field to the safe shelter, and wait 30 minutes after the last thunder or lightning within 10 miles','Keep rolling, it sounds far away','Put rain sleeves on and stay at your positions','Wait until it actually rains'],
  why:'Texas UIL follows the NFHS guidelines: if you hear thunder or see lightning, suspend and shelter. Resume only after 30 minutes with no strike within 10 miles. Any new strike restarts the clock.'};
 function sopShowInit(){W.res={};W.chainEv=[];W.safety=0;W.hold=0;const v=G.gig.venue;
@@ -3392,12 +3285,6 @@ const SEAT_COURSES=[
   showT:'During the show the truck is parked, keyed off, forks down, and the dock is clear.',showS:['Park and key off','Forks down','Dock clear'],
   outT:'Load out with a spotter, stage pallets where the truck needs them, and park the forklift where the venue wants it.',outS:['Load out with a spotter','Stage pallets','Park the forklift'],
   qs:[{q:'How often must a forklift operator\'s performance be evaluated?',o:['At least once every three years','Never','Every ten years','Only once'],a:0,why:'OSHA requires an evaluation at least once every three years.'},{q:'Who is allowed to drive the forklift?',o:['Only trained and certified operators','Anyone on the crew','Whoever is closest','The client'],a:0,why:'Only trained and certified operators.'}]}),
- roleCourse({id:'role-steward',n:'Crew Steward',ic:'🪪',stat:'PPL',blurb:'Sign-in, credentials, compliance.',
-  what:'The Crew Steward signs in every crew position, checks credentials and compliance, and contacts the labor coordinator. The steward does not hand out tasks.',kit:['Crew list','Credentials','Sign-in sheet or app','Labor coordinator\'s number'],
-  inT:'Set up sign-in before call time, check each person against the crew list, issue credentials, and send anyone not on the list to the labor coordinator.',inS:['Set up before call time','Check against crew list','Issue credentials','Escalate to labor coordinator'],
-  showT:'Track breaks and late arrivals and keep the labor coordinator in the loop.',showS:['Track breaks','Track late arrivals','Update the labor coordinator'],
-  outT:'Collect credentials, record sign-out times, and hand the hours to the PM.',outS:['Collect credentials','Record sign-outs','Hours to the PM'],
-  qs:[{q:'Someone shows up who is not on the list. You:',o:['Hold them and call the labor coordinator','Let them in','Give them a job','Ignore them'],a:0,why:'Verify first. The coordinator assigns.'},{q:'Does the Crew Steward assign tasks?',o:['No','Yes','Only at strike','Only to stagehands'],a:0,why:'The steward signs in and checks compliance only.'}]}),
  roleCourse({id:'role-delivery',n:'Delivery Specialist',ic:'🚚',stat:'HUS',blurb:'Truck, dock, staging bay, case order.',
   what:'The Delivery Specialist or Truck Loader moves the gear: the truck, the dock, the staging bay and the order cases come off.',kit:['Box truck','Load plan','Ratchet straps and load bars','Dock schedule'],
   inT:'Check your dock time, back in with a spotter, unload in the order the crew needs, and stage cases by department.',inS:['Check dock time','Back in with a spotter','Unload in order','Stage by department'],
@@ -3638,3 +3525,47 @@ function gardenPhone(back){const gens=stations().map((s,i)=>[s,i]).filter(([s])=
  return back+`<h3>The Gardens</h3><p class="small muted">A garden west of the city where the music moves everything. Bass pumps the flowers and rolls rings across the ground. Drift mode hides the screen and floats the camera through it.</p>`+
   (GD.on?`<div class="it"><button data-ph="gdrift" class="primary">Drift (ambient mode)</button></div><div class="it"><b>Station</b><span class="small muted">Made-in-game stations make the garden dance.</span><div style="display:flex;gap:6px;flex-wrap:wrap">${gens.map(([s,i])=>`<button data-ph="rst:${i}" style="${RADIO.i===i?'border-color:var(--accent)':''}">${esc(s.name)}</button>`).join('')}</div></div><div class="it"><button data-ph="gleave">Leave the gardens</button></div>`
   :`<div class="it"><button data-ph="genter" class="primary">Go to the gardens</button><span class="small muted">Open on your days off.</span></div>`)}
+
+/* ================= ADV MEDIA CREW PACK =================
+   The game is for everyone. ADV Media's own procedures and station SOPs are not in this file. They live in ADV Media's Firebase at /academyPack and load only
+   for crew signed in with an approved ADV Media Teams account. */
+const ADV_FB={apiKey:'AIzaSyDOf3aLq2gFJSr3ThRgeFLFu-VYc49ihW4',authDomain:'crowley-football.firebaseapp.com',databaseURL:'https://crowley-football-default-rtdb.firebaseio.com',projectId:'crowley-football'};
+const ADV_GCID='56102489603-cam8dpnm79ktgm32adp5e3djoccd7hdr.apps.googleusercontent.com';
+const ADV_ADMINS=['dustin12342986@gmail.com','aracely.valencia10@gmail.com'];
+const ADV={state:'off',user:null,pack:null,msg:'',base:null};
+let SOP_COURSES=[];
+function advScript(src){return new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('load '+src));document.head.appendChild(s)})}
+async function advInit(){if(ADV.state!=='off'&&ADV.state!=='error')return;ADV.state='loading';advRender();
+ try{const V='https://www.gstatic.com/firebasejs/10.12.2/';await advScript(V+'firebase-app-compat.js');await advScript(V+'firebase-auth-compat.js');await advScript(V+'firebase-database-compat.js');
+  if(!firebase.apps.length)firebase.initializeApp(ADV_FB);
+  firebase.auth().onAuthStateChanged(u=>{ADV.user=u;if(u)advCheck();else{ADV.state='signin';advRender()}})}
+ catch(e){ADV.state='error';ADV.msg='Could not reach the ADV Media sign-in. Check your connection.';advRender()}}
+async function advCheck(){ADV.state='checking';advRender();const db=firebase.database(),u=ADV.user;
+ try{const ok=(await db.ref('approvedUsers/'+u.uid).once('value')).val()===true||ADV_ADMINS.includes(u.email);
+  if(!ok){ADV.state='pending';advRender();return}
+  const snap=await db.ref('academyPack').once('value');const pack=snap.val();
+  if(!pack){ADV.state='nopack';advRender();return}
+  advApply(pack);ADV.state='on';try{localStorage.setItem('sd_adv','1')}catch(e){}advRender();toast('ADV Media crew pack loaded.')}
+ catch(e){ADV.state='pending';ADV.msg=e&&e.code==='PERMISSION_DENIED'?'Your account is not approved for the crew pack yet.':(e.message||'');advRender()}}
+function advApply(pack){ADV.pack=pack;
+ SOP_COURSES=(pack.courses||[]).map(c=>({...c,steps:(c.steps||[]).map(s=>({t:s.t,d:sopDraw(s.d.title,s.d.sub||'',s.d.rows||[],!!s.d.green)}))}));
+ for(let i=COURSES.length-1;i>=0;i--)if(COURSES[i].track==='adv')COURSES.splice(i,1);COURSES.push(...SOP_COURSES);
+ if(!ADV.base)ADV.base=JSON.parse(JSON.stringify(ROLE_CERTS));
+ Object.keys(ADV.base).forEach(r=>ROLE_CERTS[r]=ADV.base[r].slice());Object.entries(pack.certs||{}).forEach(([r,l])=>ROLE_CERTS[r]=[...(ROLE_CERTS[r]||[]),...l])}
+function advSignOut(){try{firebase.auth().signOut()}catch(e){}if(ADV.base)Object.keys(ADV.base).forEach(r=>ROLE_CERTS[r]=ADV.base[r].slice());for(let i=COURSES.length-1;i>=0;i--)if(COURSES[i].track==='adv')COURSES.splice(i,1);SOP_COURSES=[];ADV.pack=null;try{localStorage.removeItem('sd_adv')}catch(e){}ADV.state='signin';advRender()}
+async function advGsi(){const box=$('#advgsi');if(!box)return;try{await advScript('https://accounts.google.com/gsi/client');google.accounts.id.initialize({client_id:ADV_GCID,callback:r=>{ADV.msg='Signing in…';advRender();firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(r.credential)).catch(e=>{ADV.msg=e.message;advRender()})}});google.accounts.id.renderButton(box,{theme:'filled_black',size:'large',text:'signin_with'})}catch(e){box.textContent='Google sign-in could not load here.'}}
+async function advUpload(file){try{const j=JSON.parse(await file.text());if(!j.courses)throw new Error('That file is not a crew pack.');await firebase.database().ref('academyPack').set(j);toast('Crew pack published to ADV Media Firebase.');advCheck()}catch(e){toast('Upload failed: '+esc(e.message||''))}}
+/* the card in the Academy app */
+function advCard(){setTimeout(advWire,0);const s=ADV.state,adm=ADV.user&&ADV_ADMINS.includes(ADV.user.email);let body='';
+ if(s==='off'||s==='error')body=`<span class="small muted">ADV Media employees and contractors: sign in with your ADV Media Teams account to unlock ADV procedures and station SOPs.</span>${ADV.msg?`<span class="small">${esc(ADV.msg)}</span>`:''}<button data-ph="advsign">ADV crew sign in</button>`;
+ else if(s==='loading'||s==='checking')body='<span class="small muted">Checking your ADV Media account…</span>';
+ else if(s==='signin')body=`<span class="small muted">Sign in with the Google account you use for ADV Media Teams.</span><div id="advgsi" style="min-height:44px"></div>${ADV.msg?`<span class="small">${esc(ADV.msg)}</span>`:''}`;
+ else if(s==='pending')body=`<span class="small muted">Signed in as ${esc(ADV.user.email)}, but this account is not approved for ADV Media crew yet. Ask Aracely to approve you in ADV Media Teams.</span><button data-ph="advout">Sign out</button>`;
+ else if(s==='nopack')body=`<span class="small muted">Signed in as ${esc(ADV.user.email)}. The crew pack has not been published yet.</span>${adm?`<label class="small">Admin: upload crew pack (.json) <input type="file" id="advfile" accept=".json,application/json"></label>`:''}<button data-ph="advout">Sign out</button>`;
+ else if(s==='on')body=`<span class="small muted">Signed in as ${esc(ADV.user.email)}. ADV procedures and station SOPs are unlocked, and your promotions now include them.</span>${adm?`<label class="small">Admin: publish an updated pack (.json) <input type="file" id="advfile" accept=".json,application/json"></label>`:''}<button data-ph="advout">Sign out</button>`;
+ return `<div class="it" id="advcard"><b>ADV Media crew</b>${body}</div>`}
+function advRender(){const c=$('#advcard');if(c){c.outerHTML=advCard();advWire()}}
+function advWire(){if(ADV.state==='signin')advGsi();const f=$('#advfile');if(f)f.onchange=()=>f.files[0]&&advUpload(f.files[0])}
+/* returning crew: reconnect quietly */
+try{if(localStorage.getItem('sd_adv')==='1')setTimeout(advInit,2500)}catch(e){}
+window.__TR.applyPack=p=>{advApply(p);ADV.state='on';ADV.user={email:'test@x'};};
