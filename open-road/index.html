@@ -214,6 +214,13 @@ body.drift #ui>*{opacity:0!important;pointer-events:none!important;transition:op
 .co-task{position:absolute;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#101115;z-index:2;border:1px solid #3a3b42;border-radius:8px;padding:6px 10px;pointer-events:auto;max-width:760px}.co-task span{flex:1 1 220px;min-width:0}
 .co-ctl{position:absolute;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:4px;background:rgba(16,17,21,.85);border-radius:10px;padding:8px;pointer-events:auto;max-width:240px}.co-g{display:flex;align-items:center;gap:4px}.co-g span{width:52px;font-size:12px;color:#9b978f}
 #coroot .muted{color:#9b978f}#coroot .small{font-size:11px}
+
+#dialog.call{bottom:calc(46px + env(safe-area-inset-bottom));width:min(560px,94vw);background:rgba(20,21,26,.84);padding:8px 12px;border-radius:12px}
+#dialog.call .nm{font-size:13px}#dialog.call .tx{font-size:15px;min-height:0}
+#dialog.call .ch{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:2px}#dialog.call .ch button{flex:0 0 auto;max-width:300px;font-size:13px;padding:6px 10px}
+#ticker{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom);height:34px;overflow:hidden;background:rgba(16,17,21,.88);border-top:1px solid #3a3b42;z-index:40;cursor:pointer}
+#ticker .tk{position:absolute;top:0;left:0;white-space:nowrap;line-height:34px;font-size:15px;color:#ecebe7;padding-right:40px}#ticker b{color:var(--accent)}
+@media (pointer:coarse){#dialog.call{bottom:calc(178px + env(safe-area-inset-bottom));width:min(480px,90vw)}#ticker{bottom:calc(140px + env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -240,6 +247,6 @@ window.addEventListener('error',function(e){show((e.message||'error')+' @ '+Stri
 window.addEventListener('unhandledrejection',function(e){show('promise: '+(e.reason&&(e.reason.message||e.reason)))});
 setTimeout(function(){if(!window.__g)show('Game script did not start after 20 s. '+navigator.userAgent)},20000)})();
 </script>
-<script type="module" src="game.js?v=mus1"></script>
+<script type="module" src="game.js?v=call1"></script>
 </body>
 </html>

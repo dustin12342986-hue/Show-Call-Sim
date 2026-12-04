@@ -119,7 +119,7 @@ function newCrewNPC(r,lv){const sk={AUD:rnd(1,3),CAM:rnd(1,3),VID:rnd(1,3),LGT:r
 
 /* ================= INPUT ================= */
 const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',KeyE:'a',Enter:'a',KeyF:'a',Space:'hb',KeyQ:'b',Escape:'b',KeyR:'r',ShiftLeft:'run',ShiftRight:'run',KeyH:'horn'};
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='KeyP'){togglePhone();return}const k=KEYMAP[e.code];if(k){e.preventDefault();if(!K[k])KP[k]=1;K[k]=1;if(k==='hb'&&!(W&&W.p.inTruck)){KP.a=1}}if(OV&&OV.key)OV.key(e.key);audioInit()});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='KeyP'){if(W&&W.ringing&&$('#phone').hidden){answerCall();return}togglePhone();return}const k=KEYMAP[e.code];if(k){e.preventDefault();if(!K[k])KP[k]=1;K[k]=1;if(k==='hb'&&!(W&&W.p.inTruck)){KP.a=1}}if(OV&&OV.key)OV.key(e.key);audioInit()});
 addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k)K[k]=0});
 function just(k){if(KP[k]){KP[k]=0;return true}return false}
 const CAM={yaw:Math.PI,pitch:.32,dist:7.5,drag:null,auto:0};
@@ -578,7 +578,7 @@ function placeCaseMesh(c){if(c.state==='truck'||c.state==='gone'){c.mesh.visible
 
 /* ================= PHONE ================= */
 let phoneView='home';
-function addText(from,text){W.texts.unshift({from,text,t:fmtClock(W.clock),new:1});G.texts=W.texts.slice(0,12)}
+function addText(from,text){W.texts.unshift({from,text,t:fmtClock(W.clock),new:1});G.texts=W.texts.slice(0,12);if(typeof tickerPush==='function')tickerPush(`<b>💬 ${esc(from)}</b> ${esc(text)}`);if(!$('#phone').hidden)renderPhone()}
 function togglePhone(force){const p=$('#phone');const open=force!==undefined?force:p.hidden;p.hidden=!open;if(open){if(W&&W.ringing)phoneView='call';renderPhone()}}
 $('#phoneBtn').onclick=()=>{audioInit();togglePhone()};
 function renderPhone(){
@@ -616,7 +616,7 @@ $('#phone').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');i
  if(a==='course'){startCourse(v);return}
  if(a==='train'){startTraining(v);return}
  if(a==='trainexit'){togglePhone(false);trainLeave();return}
- if(a==='answer'){W.ringing=false;phoneView='home';togglePhone(false);bossCall();return}
+ if(a==='answer'){answerCall();return}
  if(a==='decline'){W.ringing=false;W.ringAt=W.secs+40;phoneView='home';renderPhone();setTasks();return}
  if(a==='callboss'){togglePhone(false);bossCall();return}
  if(a==='gps'){setGPS(v);renderPhone();return}
@@ -637,12 +637,12 @@ $('#phone').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');i
  if(a==='install'&&installEvt){installEvt.prompt();installEvt=null}
 });
 function bossCall(){
- if(G.mode==='owner'){say([{who:G.boss?G.boss.name:'Office',text:'You run your own shop now. Book shows from the Bookings app.'}]);return}
+ if(G.mode==='owner'){callSay([{who:G.boss?G.boss.name:'Office',text:'You run your own shop now. Book shows from the Bookings app.'}]);return}
  const n=G.boss.name;
- if(G.gig){say([{who:n,text:`You have the ${G.gig.n} call. Get the truck loaded and get over there. Call time is 2:00.`}]);return}
- if(W.phase!=='free'){say([{who:n,text:'Go home and get some sleep.'}]);return}
+ if(G.gig){callSay([{who:n,text:`You have the ${G.gig.n} call. Get the truck loaded and get over there. Call time is 2:00.`}]);return}
+ if(W.phase!=='free'){callSay([{who:n,text:'Go home and get some sleep.'}]);return}
  const offers=crewOffers();
- say([{who:n,text:G.shows===0?`Morning. Welcome to ${G.company}. You are on as ${ROLE[G.role].n}. I have a few calls today. Which one do you want?`:'Got a few calls today. Which one?',ch:offers.map(o=>({t:`${o.n} · ${o.venue==='stadium'?'stadium':'theater'}`,sub:`${o.client} · ${o.cams} cameras · difficulty ${o.diff} · ${money(rateNow())}/day`,fn:()=>{acceptGig(o);say([{who:n,text:`${o.n}. I texted you the call sheet. Restock at the cage, load the truck, and drive it over. Whatever we need first goes in the truck last.`}])}})).concat([{t:'Call me back later',fn:()=>{W.ringAt=W.secs+40;setTasks()}}])}]);
+ callSay([{who:n,text:G.shows===0?`Morning. Welcome to ${G.company}. You are on as ${ROLE[G.role].n}. I have a few calls today. Which one do you want?`:'Got a few calls today. Which one?',ch:offers.map(o=>({t:`${o.n} · ${o.venue==='stadium'?'stadium':'theater'}`,sub:`${o.client} · ${o.cams} cameras · difficulty ${o.diff} · ${money(rateNow())}/day`,fn:()=>{acceptGig(o);callSay([{who:n,text:`${o.n}. I texted you the call sheet. Restock at the cage, load the truck, and drive it over. Whatever we need first goes in the truck last.`}])}})).concat([{t:'Call me back later',fn:()=>{W.ringAt=W.secs+40;setTasks()}}])}]);
 }
 const RENT_CAM=650;
 function crewFor(o){const need=['A1'];for(let i=0;i<o.cams;i++)need.push('CAM');if(o.diff>=2)need.push('DIR');if(o.cams>=3)need.push('UTIL');if(o.venue==='theater'&&o.diff>=2)need.push('LD');
@@ -851,9 +851,10 @@ function loop(t){
  /* the console covers the screen: skip the 3D world so the band and meters get the CPU */
  if(typeof CS!=='undefined'&&CS.on){if(OV&&OV.update)OV.update(dt*1000);requestAnimationFrame(loop);return}
  if(W){
-  if(DLG||OV)$('#prompt').textContent='';
+  if((DLG&&!DLG.call)||OV)$('#prompt').textContent='';
   if(OV&&OV.update)OV.update(dt*1000);
-  if(DLG)dlgUpdate();
+  if(DLG&&DLG.call)callUpdate(dt);
+  if(DLG&&!DLG.call)dlgUpdate();
   else if(!OV)play(dt);
   else if(OV.live){tick(dt);if(just('b')&&OV&&OV.exit)OV.exit();if(just('r'))radioMenu()}
   ambient(dt);
@@ -917,7 +918,7 @@ function tick(dt){
 }
 function second(){
  const rate={free:1,prep:1,drive:1,loadin:1,setup:1,show:1.2,strike:1.2,return:1}[W.phase]||1;W.clock+=rate;
- if(W.phase==='free'&&G.mode!=='owner'&&!W.ringing&&W.secs>=W.ringAt){W.ringing=true;if(!$('#phone').hidden){phoneView='call';renderPhone()}beep(880,.3);setTimeout(()=>beep(990,.3),350);toast(TOUCH?'Your phone is ringing. Tap the phone.':'Your phone is ringing. Press P.');setTasks()}
+ if(W.phase==='free'&&G.mode!=='owner'&&!W.ringing&&!(DLG&&DLG.call)&&W.secs>=W.ringAt){W.ringing=true;if(!$('#phone').hidden){phoneView='call';renderPhone()}beep(880,.3);setTimeout(()=>beep(990,.3),350);tickerPush(`<b>📞 ${esc(G.boss?G.boss.name:'Office')} is calling.</b> ${TOUCH?'Tap here to answer.':'Click here or press P to answer.'} You can keep driving.`,answerCall);setTasks()}
  $('#phoneBtn').classList.toggle('ring',!!W.ringing);if(W.ringing&&W.secs%2===0)beep(880,.2,.05);
  if((W.phase==='setup'||W.phase==='loadin')&&W.clock>=18*60+30)doorsOpen();
  if(W.phase==='show'){
@@ -2218,13 +2219,26 @@ function say(lines,done){DLG={lines:lines.slice(),i:0,shown:0,done,sel:0};fixSel
 function fixSel(){const L=DLG&&DLG.lines[DLG.i];if(L&&L.ch){DLG.sel=Math.max(0,L.ch.findIndex(c=>!c.dis))}}
 function drawDialog(){
  const d=$('#dialog');if(!DLG){d.hidden=true;return}
- const L=DLG.lines[DLG.i];d.hidden=false;
+ const L=DLG.lines[DLG.i];d.hidden=false;d.classList.toggle('call',!!DLG.call);
+ if(DLG.call){const txt=L.text.slice(0,Math.floor(DLG.shown));d.innerHTML=`<div class="nm">📞 ${esc(L.who||'')}</div><div class="tx">${esc(txt)}</div>${L.ch&&DLG.shown>=L.text.length?`<div class="ch">${L.ch.map((c,i)=>`<button data-c="${i}" ${c.dis?'disabled':''}>${TOUCH?'':(i+1)+' · '}${esc(c.t)}${c.sub?`<span>${esc(c.sub)}</span>`:''}</button>`).join('')}</div>`:''}`;return}
  const txt=L.text.slice(0,Math.floor(DLG.shown));
  d.innerHTML=`<div class="nm">${esc(L.who||'')}</div><div class="tx">${esc(txt)}</div>${L.ch&&DLG.shown>=L.text.length?`<div class="ch">${L.ch.map((c,i)=>`<button data-c="${i}" class="${i===DLG.sel?'sel':''}" ${c.dis?'disabled':''}>${esc(c.t)}${c.sub?`<span>${esc(c.sub)}</span>`:''}</button>`).join('')}</div>`:`<div class="more">${DLG.shown>=L.text.length?'A to continue':''}</div>`}`;
 }
 $('#dialog').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b&&!b.disabled){chooseDlg(+b.dataset.c);return}if(!e.target.closest('button'))advanceDlg()});
 function advanceDlg(){if(!DLG)return;const L=DLG.lines[DLG.i];if(DLG.shown<L.text.length){DLG.shown=L.text.length;drawDialog();return}if(L.ch)return;DLG.i++;DLG.shown=0;DLG.sel=0;fixSel();if(DLG.i>=DLG.lines.length){const f=DLG.done;DLG=null;drawDialog();f&&f()}else drawDialog()}
 function chooseDlg(i){const L=DLG.lines[DLG.i],c=L.ch[i];if(!c||c.dis)return;DLG=null;drawDialog();c.fn&&c.fn()}
+function callSay(lines,done){say(lines,done);DLG.call=true;DLG.hold=0;drawDialog()}
+function callUpdate(dt){if(!DLG||!DLG.call)return;const L=DLG.lines[DLG.i];if(DLG.shown<L.text.length){DLG.shown=Math.min(L.text.length,DLG.shown+dt*38);drawDialog();return}
+ if(L.ch)return;DLG.hold+=dt;if(DLG.hold>1.6+L.text.length*.035){DLG.hold=0;advanceDlg()}}
+addEventListener('keydown',e=>{if(!DLG||!DLG.call)return;const m=/^(Digit|Numpad)([1-9])$/.exec(e.code);if(!m)return;const L=DLG.lines[DLG.i];if(L&&L.ch&&DLG.shown>=L.text.length){e.preventDefault();e.stopPropagation();chooseDlg(+m[2]-1)}},true);
+/* texts and rings scroll along the bottom without stopping you */
+const TICK={q:[],busy:false};
+function tickerPush(html,onTap){TICK.q.push({html,onTap});tickerNext()}
+function tickerNext(){if(TICK.busy||!TICK.q.length)return;let el=$('#ticker');if(!el){el=document.createElement('div');el.id='ticker';el.innerHTML='<div class="tk"></div>';document.getElementById('hud')?document.body.appendChild(el):document.body.appendChild(el)}
+ const it=TICK.q.shift(),tk=el.querySelector('.tk');TICK.busy=true;el.hidden=false;tk.innerHTML=it.html;el.onclick=it.onTap?(()=>{it.onTap()}):(()=>{phoneView='msg';togglePhone(true)});
+ const w=tk.scrollWidth,W0=el.clientWidth,sec=Math.max(6,(w+W0)/90);tk.style.transition='none';tk.style.transform=`translateX(${W0}px)`;void tk.offsetWidth;tk.style.transition=`transform ${sec}s linear`;tk.style.transform=`translateX(${-w}px)`;
+ clearTimeout(TICK.t);TICK.t=setTimeout(()=>{TICK.busy=false;if(!TICK.q.length)el.hidden=true;tickerNext()},sec*1000+150)}
+function answerCall(){if(!W||!W.ringing)return;W.ringing=false;W.ringAt=W.secs+90;phoneView='home';togglePhone(false);bossCall();const el=$('#ticker');if(el){TICK.q=[];clearTimeout(TICK.t);TICK.busy=false;el.hidden=true}}
 function dlgUpdate(){if(!DLG)return;const L=DLG.lines[DLG.i];if(DLG.shown<L.text.length){DLG.shown=Math.min(L.text.length,DLG.shown+1.6);drawDialog()}
  if(L.ch&&DLG.shown>=L.text.length){if(just('up')){do{DLG.sel=(DLG.sel+L.ch.length-1)%L.ch.length}while(L.ch[DLG.sel].dis);drawDialog()}if(just('down')){do{DLG.sel=(DLG.sel+1)%L.ch.length}while(L.ch[DLG.sel].dis);drawDialog()}if(just('a')){if(!L.ch[DLG.sel].dis)chooseDlg(DLG.sel)}}
  else if(just('a'))advanceDlg();just('b')}
