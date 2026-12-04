@@ -1449,7 +1449,8 @@ addEventListener('resize',postResize);
 function renderFrame(night){
  if(!POST.on){renderer.render(scene,camera);return}
  const g=POST.grade.uniforms;g.time.value=(performance.now()%10000)/1000;g.night.value=night;g.vig.value=.28+.18*night;g.sat.value=1.06-.1*night;
- POST.bloom.strength=.28+.55*night;POST.bloom.threshold=night>.4?.75:.95;
+ POST.bloom.strength=.28+.55*night;POST.bloom.threshold=night>.4?.75:.95;POST.bloom.radius=.55;
+ if(typeof GD!=='undefined'&&GD.on){const b=GD.b[0];POST.bloom.strength=.6+b*.3;POST.bloom.threshold=.5;POST.bloom.radius=.6;g.sat.value=1.18;g.vig.value=.42;g.con.value=1.1}else g.con.value=1.08;
  POST.composer.render();
 }
 /* frame-rate watch: if the game runs slow for a few seconds, step the quality down once */
@@ -3607,7 +3608,80 @@ function buildGarden(){if(GD.grp)return;const g=new THREE.Group();g.position.set
  const O=160;GD.orbs=new THREE.InstancedMesh(new THREE.SphereGeometry(.22,10,8),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}),O);
  GD.ob=[];for(let i=0;i<O;i++){const r=4+Math.random()*60,a=Math.random()*Math.PI*2;GD.ob.push({x:Math.cos(a)*r,z:Math.sin(a)*r,y:1+Math.random()*12,ph:Math.random()*6.3,sp:.2+Math.random()*.6,hue:Math.random()})}g.add(GD.orbs);
  GD.light=new THREE.PointLight(0xff66cc,0,60,1.5);GD.light.position.set(0,8,0);g.add(GD.light);
- g.visible=false}
+ gardenUpgrade(g);g.visible=false}
+
+/* ---------- Groove Garden graphics pass: nebula sky, glowing veins, grass, fireflies, jellyfish ---------- */
+const GD2_NOISE=`vec2 hh(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return -1.+2.*fract(sin(p)*43758.5453);}
+ float nz(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);return mix(mix(dot(hh(i),f),dot(hh(i+vec2(1,0)),f-vec2(1,0)),u.x),mix(dot(hh(i+vec2(0,1)),f-vec2(0,1)),dot(hh(i+vec2(1,1)),f-vec2(1,1)),u.x),u.y);}
+ float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*nz(p);p*=2.03;a*=.5;}return s;}
+ vec3 h2r(float h){return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);}`;
+function gardenUpgrade(g){const q=GFX.q|0;
+ /* sky: nebula clouds, stars and aurora ribbons */
+ GD.dome.material=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{t:{value:0},bass:{value:0},hue:{value:0},hi:{value:0}},
+  vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec3 vP;uniform float t,bass,hue,hi;${GD2_NOISE}
+   void main(){vec3 d=normalize(vP);float e=d.y;vec2 uv=vec2(atan(d.z,d.x)*1.6,e*3.);
+    float n=fbm(uv*1.3+vec2(t*.015,t*.01));float n2=fbm(uv*2.7-vec2(t*.02,0.)+n);
+    vec3 neb=h2r(fract(hue+n*.35+.6))*smoothstep(-.1,.7,n2)*.55+h2r(fract(hue+.33+n2*.3))*smoothstep(.1,.8,n)*.35;
+    vec3 base=mix(vec3(.01,.0,.03),vec3(.05,.02,.12),smoothstep(-.2,.8,e));
+    float st=pow(max(0.,nz(d.xz*180.+d.y*90.)),18.)*40.*(.6+.4*sin(t*3.+d.x*90.));
+    float band=exp(-pow((e-.32-.08*sin(uv.x*1.3+t*.08))*9.,2.));float rib=band*(.5+.5*sin(uv.x*6.+t*.6+n*4.));
+    vec3 aur=h2r(fract(hue+.42+uv.x*.05))*rib*(.35+bass*1.1);
+    vec3 c=base+neb*(.45+bass*.5)+aur*.8+vec3(st)*smoothstep(0.,.3,e)*(.6+hi);
+    c*=.4+.6*smoothstep(-.25,.25,e);gl_FragColor=vec4(c,1.);}`});
+ /* ground: moss with bioluminescent veins that pulse out from the pond on the beat */
+ GD.gmat=new THREE.ShaderMaterial({fog:false,uniforms:{t:{value:0},bass:{value:0},hue:{value:0},pulse:{value:0}},
+  vertexShader:'varying vec2 vU;void main(){vU=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec2 vU;uniform float t,bass,hue,pulse;${GD2_NOISE}
+   void main(){float r=length(vU);float n=fbm(vU*.06);float v=abs(fbm(vU*.09+n*1.4));float vein=smoothstep(.022,.0,v)+.35*smoothstep(.035,.0,abs(fbm(vU*.23-n)));
+    float wave=smoothstep(.0,.35,1.-abs(fract(r*.035-t*.25-pulse)-.5)*2.);vec3 moss=mix(vec3(.02,.015,.04),vec3(.05,.03,.09),fbm(vU*.4)*.5+.5);
+    vec3 glow=h2r(fract(hue+.55+r*.004+n*.2));vec3 c=moss+glow*vein*(.12+.55*wave*(.35+bass));c*=1.-smoothstep(60.,80.,r);gl_FragColor=vec4(c,1.);}`});
+ GD.gm2=GD.grp.children.find(o=>o.material===GD.gm);if(GD.gm2){GD.gm2.geometry=new THREE.PlaneGeometry(160,160,1,1).rotateX(-Math.PI/2);GD.gm2.material=GD.gmat}
+ /* pond: shimmering water with ripples */
+ GD.pond.material=new THREE.ShaderMaterial({fog:false,transparent:false,uniforms:{t:{value:0},bass:{value:0},hue:{value:0}},
+  vertexShader:'varying vec2 vU;void main(){vU=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec2 vU;uniform float t,bass,hue;${GD2_NOISE}
+   void main(){float r=length(vU);float rip=sin(r*5.-t*4.)*.5+.5;float n=fbm(vU*.5+vec2(t*.1,-t*.08));vec3 deep=vec3(.01,.03,.08);
+    vec3 sh=h2r(fract(hue+.5+n*.3))*(pow(rip,6.)*(.3+bass*.9)+smoothstep(.3,.9,n)*.25);float edge=smoothstep(6.2,7.,r);gl_FragColor=vec4(deep+sh+edge*h2r(fract(hue+.6))*.6,1.);}`});
+ // glowing lily pads
+ GD.lily=new THREE.InstancedMesh(new THREE.CircleGeometry(.5,14,.3,Math.PI*1.85).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}),9);GD.lp=[];for(let i=0;i<9;i++){const a=Math.random()*6.28,r=1.5+Math.random()*4.5;GD.lp.push({x:Math.cos(a)*r,z:Math.sin(a)*r,s:.6+Math.random()*.9,ph:Math.random()*6})}g.add(GD.lily);
+ /* real flowers: six petals each */
+ const pet=[];for(let k=0;k<6;k++){const p=new THREE.SphereGeometry(.5,10,6);p.scale(.42,.12,1);p.translate(0,.12,.55);p.rotateX(-.45);p.rotateY(k/6*Math.PI*2);pet.push(p)}
+ const merge=(arr)=>{let n=0;arr.forEach(a=>n+=a.attributes.position.count);const pos=new Float32Array(n*3),nor=new Float32Array(n*3),idx=[];let o=0,vo=0;arr.forEach(a=>{const ai=a.index?a.index.array:null;pos.set(a.attributes.position.array,o*3);nor.set(a.attributes.normal.array,o*3);if(ai)for(let i=0;i<ai.length;i++)idx.push(ai[i]+o);o+=a.attributes.position.count});const G_=new THREE.BufferGeometry();G_.setAttribute('position',new THREE.BufferAttribute(pos,3));G_.setAttribute('normal',new THREE.BufferAttribute(nor,3));G_.setIndex(idx);return G_};
+ GD.blooms.geometry=merge(pet);GD.blooms.material=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:.0,roughness:.4,toneMapped:false});
+ GD.blooms.material.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\n totalEmissiveRadiance=vColor.rgb*1.4;\n#endif')};
+ /* grass: thousands of glowing blades swaying to the beat (instanced, animated on the GPU) */
+ const NG=[3500,7000,11000][q];const bl=new THREE.BufferGeometry();bl.setAttribute('position',new THREE.Float32BufferAttribute([-.035,0,0,.035,0,0,-.02,.5,0,.02,.5,0,0,1,0],3));bl.setIndex([0,1,2,1,3,2,2,3,4]);
+ GD.grassMat=new THREE.ShaderMaterial({fog:false,side:THREE.DoubleSide,uniforms:{t:{value:0},bass:{value:0},hue:{value:0},md:{value:0}},
+  vertexShader:`uniform float t,bass,md;varying float vH;varying vec3 vW;void main(){vec4 w=instanceMatrix*vec4(0.,0.,0.,1.);float h=position.y;vH=h;
+   float ph=w.x*.21+w.z*.17;float sway=sin(t*1.6+ph)*.25*(1.+md)+sin(t*4.-length(w.xz)*.2)*.18*bass;vec3 p=position;
+   vec4 wp=instanceMatrix*vec4(p,1.);wp.x+=sway*h*h;wp.z+=sway*.6*h*h;wp.y+=h*bass*.25;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}`,
+  fragmentShader:`uniform float hue,bass;varying float vH;varying vec3 vW;vec3 h2r(float h){return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);}
+   void main(){vec3 c=mix(vec3(.08,.16,.14),h2r(fract(hue+.35+length(vW.xz)*.004))*(.42+bass*.4),pow(vH,1.4));gl_FragColor=vec4(c,1.);}`});
+ GD.grass=new THREE.InstancedMesh(bl,GD.grassMat,NG);GD.grass.frustumCulled=false;const D=new THREE.Object3D();
+ for(let i=0;i<NG;i++){let x,z;do{const a=Math.random()*6.28,r=7.6+Math.sqrt(Math.random())*64;x=Math.cos(a)*r;z=Math.sin(a)*r}while(false);D.position.set(x,.2,z);D.rotation.set(0,Math.random()*6.28,0);const s=.25+Math.random()*.55;D.scale.set(.8+Math.random()*.6,s,1);D.updateMatrix();GD.grass.setMatrixAt(i,D.matrix)}g.add(GD.grass);
+ /* fireflies: soft points that swirl and flash on the highs */
+ const NF=[600,1400,2400][q];const fp=new Float32Array(NF*3),fs=new Float32Array(NF);for(let i=0;i<NF;i++){const a=Math.random()*6.28,r=3+Math.random()*66;fp[i*3]=Math.cos(a)*r;fp[i*3+1]=.5+Math.random()*9;fp[i*3+2]=Math.sin(a)*r;fs[i]=Math.random()*6.28}
+ const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(fp,3));fg.setAttribute('seed',new THREE.BufferAttribute(fs,1));
+ GD.ffMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,uniforms:{t:{value:0},hi:{value:0},hue:{value:0},px:{value:renderer.getPixelRatio()}},
+  vertexShader:`attribute float seed;uniform float t,hi,px;varying float vS;varying float vA;void main(){vec3 p=position;p.x+=sin(t*.3+seed)*2.;p.z+=cos(t*.27+seed*1.3)*2.;p.y+=sin(t*.6+seed*2.)*.8;
+   vec4 mv=modelViewMatrix*vec4(p,1.);vA=.25+.6*pow(max(0.,sin(t*2.+seed*7.)),3.)+hi*.4;vS=seed;gl_PointSize=min(14.,(2.2+hi*3.5)*px*(28./max(4.,-mv.z)));gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform float hue;varying float vS;varying float vA;vec3 h2r(float h){return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.);}void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.0,d);gl_FragColor=vec4(mix(vec3(1.,.95,.7),h2r(fract(hue+vS*.05)),.5)*a*vA,a*vA);}`});
+ GD.ff=new THREE.Points(fg,GD.ffMat);GD.ff.frustumCulled=false;g.add(GD.ff);
+ /* jellyfish drifting overhead: bells that pulse on the kick, trailing glow tentacles */
+ GD.jelly=[];const bellG=new THREE.LatheGeometry([[0,1],[.6,.95],[1,.7],[1.15,.35],[1.05,.05],[.85,0]].map(([x,y])=>new THREE.Vector2(x,y)),28);
+ for(let i=0;i<[4,7,9][q];i++){const jm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});const j=new THREE.Group();const bell=new THREE.Mesh(bellG,jm);j.add(bell);
+  const tm=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,toneMapped:false});const tents=[];for(let k=0;k<8;k++){const pts=[];for(let s=0;s<14;s++)pts.push(new THREE.Vector3(0,0,0));const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),tm);j.add(ln);tents.push({ln,a:k/8*6.28})}
+  const a=Math.random()*6.28,r=12+Math.random()*40;j.position.set(Math.cos(a)*r,9+Math.random()*10,Math.sin(a)*r);const s=1.2+Math.random()*1.8;j.scale.setScalar(s);g.add(j);GD.jelly.push({j,bell,jm,tm,tents,ph:Math.random()*6,hue:Math.random(),a,r,y:j.position.y})}}
+function gardenFrame2(dt,bs,md,hi,hue){const t=GD.t;if(!GD.gmat)return;
+ const U=GD.dome.material.uniforms;U.hi.value=hi;GD.gmat.uniforms.t.value=t;GD.gmat.uniforms.bass.value=bs;GD.gmat.uniforms.hue.value=hue;
+ GD.pond.material.uniforms.t.value=t;GD.pond.material.uniforms.bass.value=bs;GD.pond.material.uniforms.hue.value=hue;
+ GD.grassMat.uniforms.t.value=t;GD.grassMat.uniforms.bass.value=bs;GD.grassMat.uniforms.hue.value=hue;GD.grassMat.uniforms.md.value=md;
+ GD.ffMat.uniforms.t.value=t;GD.ffMat.uniforms.hi.value=hi;GD.ffMat.uniforms.hue.value=hue;
+ const D=new THREE.Object3D(),col=new THREE.Color();GD.lp.forEach((l,i)=>{D.position.set(l.x+Math.sin(t*.2+l.ph)*.3,.26,l.z+Math.cos(t*.17+l.ph)*.3);D.rotation.set(0,t*.05+l.ph,0);D.scale.setScalar(l.s*(1+bs*.15));D.updateMatrix();GD.lily.setMatrixAt(i,D.matrix);col.setHSL((hue+.3+i*.03)%1,.8,.3+bs*.3);GD.lily.setColorAt(i,col)});GD.lily.instanceMatrix.needsUpdate=true;if(GD.lily.instanceColor)GD.lily.instanceColor.needsUpdate=true;
+ GD.jelly.forEach((J,i)=>{const pulse=Math.pow(Math.max(0,Math.sin(t*1.8+J.ph)),2)*.5+bs*.6;J.a+=dt*.02*(i%2?1:-1);J.j.position.set(Math.cos(J.a)*J.r,J.y+Math.sin(t*.4+J.ph)*1.5+pulse*.4,Math.sin(J.a)*J.r);J.bell.scale.set(1-pulse*.18,1+pulse*.2,1-pulse*.18);
+  J.jm.color.setHSL((J.hue+hue)%1,.9,.55);J.jm.opacity=.22+pulse*.3;J.tm.color.setHSL((J.hue+hue+.1)%1,.9,.6);
+  J.tents.forEach(T=>{const P_=T.ln.geometry.attributes.position;for(let s=0;s<14;s++){const k=s/13;P_.setXYZ(s,Math.cos(T.a)*.75*(1-k*.4)+Math.sin(t*1.5+s*.5+T.a)*.25*k,-k*4.5,Math.sin(T.a)*.75*(1-k*.4)+Math.cos(t*1.3+s*.5+T.a)*.25*k)}P_.needsUpdate=true})})}
 /* read the music. Made-in-game stations are analysed live; anything else gets a slow built-in groove */
 function gardenBands(dt){const an=GD.an,st=RS.st;let b=0,m=0,h=0,live=false;
  if(an&&st&&st.kind==='gen'){an.getByteFrequencyData(GD.buf);const B=GD.buf,avg=(a,z)=>{let s=0;for(let i=a;i<z;i++)s+=B[i];return s/(z-a)/255};b=avg(1,4);m=avg(4,40);h=avg(40,140);live=b+m+h>.02}
@@ -3615,9 +3689,9 @@ function gardenBands(dt){const an=GD.an,st=RS.st;let b=0,m=0,h=0,live=false;
  const k=Math.min(1,dt*10);GD.b[0]+=(b-GD.b[0])*k;GD.b[1]+=(m-GD.b[1])*Math.min(1,dt*4);GD.b[2]+=(h-GD.b[2])*k;GD.avg+=(GD.b[0]-GD.avg)*Math.min(1,dt*.8);GD.live=live;
  if(GD.b[0]>GD.avg*1.25+.08&&GD.t-GD.last>.28){GD.last=GD.t;const r=GD.rings.find(x=>x.life<=0)||GD.rings[0];r.r=7;r.life=1;r.hue=(GD.t*.05+Math.random()*.2)%1}}
 function gardenFrame(dt){if(!GD.on||!GD.grp)return;GD.t+=dt;gardenBands(dt);const [bs,md,hi]=GD.b,t=GD.t,hue=(t*.02+md*.25)%1,D=new THREE.Object3D(),col=new THREE.Color();
- GD.dome.material.uniforms.t.value=t;GD.dome.material.uniforms.bass.value=bs;GD.dome.material.uniforms.hue.value=hue;
- GD.gm.emissive.setHSL((hue+.7)%1,.8,.08+bs*.12);GD.pond.material.emissive.setHSL((hue+.55)%1,.9,.15+bs*.25);GD.light.intensity=40+bs*260;GD.light.color.setHSL(hue,.9,.6);
- GD.rings.forEach(r=>{if(r.life<=0){r.m.material.opacity=0;return}r.r+=dt*(22+bs*18);r.life-=dt*.55;r.m.scale.setScalar(r.r);r.m.material.opacity=Math.max(0,r.life)*.8;r.m.material.color.setHSL(r.hue,.9,.6)});
+ GD.dome.material.uniforms.t.value=t;GD.dome.material.uniforms.bass.value=bs;GD.dome.material.uniforms.hue.value=hue;gardenFrame2(dt,bs,md,hi,hue);
+ GD.light.intensity=40+bs*260;GD.light.color.setHSL(hue,.9,.6);
+ GD.rings.forEach(r=>{if(r.life<=0){r.m.material.opacity=0;return}r.r+=dt*(22+bs*18);r.life-=dt*.55;r.m.scale.setScalar(r.r);r.m.material.opacity=Math.max(0,r.life)*.55;r.m.material.color.setHSL(r.hue,.9,.6)});
  GD.fl.forEach((f,i)=>{const wave=Math.sin(t*2.2-f.r*.18+f.ph*.2);const pump=1+bs*.55*(.6+.4*wave),sway=Math.sin(t*.8+f.ph)*.12*(1+md);
   D.position.set(f.x,.2,f.z);D.rotation.set(sway,0,sway*.6);D.scale.set(1,f.h*(1+bs*.12*wave),1);D.updateMatrix();GD.stems.setMatrixAt(i,D.matrix);
   const top=f.h*(1+bs*.12*wave);D.position.set(f.x+Math.sin(sway)*top*.5,.2+top,f.z+Math.sin(sway*.6)*top*.5);D.rotation.set(sway,t*(.2+md*.6)+f.ph,sway*.6);D.scale.setScalar(f.s*pump);D.updateMatrix();GD.blooms.setMatrixAt(i,D.matrix);
@@ -3625,7 +3699,7 @@ function gardenFrame(dt){if(!GD.on||!GD.grp)return;GD.t+=dt;gardenBands(dt);cons
   col.setHSL((f.hue+hue+wave*.05)%1,.95,.45+bs*.2*Math.max(0,wave));GD.blooms.setColorAt(i,col)});
  GD.stems.instanceMatrix.needsUpdate=GD.blooms.instanceMatrix.needsUpdate=GD.cores.instanceMatrix.needsUpdate=true;if(GD.blooms.instanceColor)GD.blooms.instanceColor.needsUpdate=true;
  GD.mu.forEach((m,i)=>{const p=1+bs*.4*Math.max(0,Math.sin(t*3+m.ph));D.rotation.set(0,0,0);D.position.set(m.x,.2,m.z);D.scale.set(m.s,m.h,m.s);D.updateMatrix();GD.mst.setMatrixAt(i,D.matrix);
-  D.position.set(m.x,.2+m.h*m.s*.95,m.z);D.scale.set(m.s*1.6*p,m.s*.9*p,m.s*1.6*p);D.updateMatrix();GD.caps.setMatrixAt(i,D.matrix);col.setHSL((m.hue+hue*.5)%1,.9,.35+bs*.3);GD.caps.setColorAt(i,col)});
+  D.position.set(m.x,.2+m.h*m.s*.95,m.z);D.scale.set(m.s*1.6*p,m.s*.9*p,m.s*1.6*p);D.updateMatrix();GD.caps.setMatrixAt(i,D.matrix);col.setHSL((m.hue+hue*.5)%1,.9,.32+bs*.18);GD.caps.setColorAt(i,col)});
  GD.mst.instanceMatrix.needsUpdate=GD.caps.instanceMatrix.needsUpdate=true;if(GD.caps.instanceColor)GD.caps.instanceColor.needsUpdate=true;
  GD.trees.forEach((tr,i)=>{tr.tr.rotation.y=t*(.15+md*.4)*(i%2?1:-1);tr.tm.emissive.setHSL((hue+i*.1)%1,.9,.5);tr.tm.emissiveIntensity=.3+bs*1.4;tr.orb.scale.setScalar(1+bs*.7);tr.orb.material.color.setHSL((hue+i*.1+.5)%1,.9,.6);tr.orb.position.y=14.6+Math.sin(t+i)*.6});
  GD.ob.forEach((o,i)=>{const y=o.y+Math.sin(t*o.sp+o.ph)*1.5;D.position.set(o.x+Math.sin(t*.3+o.ph)*2,y,o.z+Math.cos(t*.25+o.ph)*2);D.scale.setScalar(.6+hi*2.4*Math.max(0,Math.sin(t*6+o.ph)));D.updateMatrix();GD.orbs.setMatrixAt(i,D.matrix);col.setHSL((o.hue+hue)%1,1,.6);GD.orbs.setColorAt(i,col)});
@@ -4481,3 +4555,4 @@ window.__setCam=y=>{CAM.yaw=y};
 window.__acad={sit:()=>acadSit(),left:()=>orientLeft()};
 window.__LENS=LENS;window.__lensCount=()=>[LENS.specks.length,LENS.init?lensCount()/LENS.init:0];
 window.__lensRub=(a,b)=>lensRub(a,b);
+window.__GD=GD;window.__enterGarden=()=>enterGarden();
