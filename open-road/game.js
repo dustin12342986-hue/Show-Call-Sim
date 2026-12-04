@@ -100,10 +100,11 @@ const VEN={
  theater:{name:'the performing arts center',dock:[110,461,144,490],center:[144,432],st:{power:[128,455],foh:[144,452],stage:[144,418],client:[160,419],craft:[171,457],cam0:[153,452],cam1:[116,432],cam2:[172,432],cam3:[117,408],spot:[163,454]}},
  rental:{name:'the rental house',st:{rental:[432,183]}},
  coffee:{name:'the coffee shop',st:{coffee:[240,183]}},
- diner:{name:'the Sunrise Diner',st:{diner:[336,183]}}
+ diner:{name:'the Sunrise Diner',st:{diner:[336,183]}},
+ pool:{name:'Pine Street Billiards',st:{pool:[336,279]}}
 };
-Object.assign(STLABEL,{rental:'Rental house counter',coffee:'Coffee shop',diner:'Sunrise Diner',cage:'Gear cage',ramp:'Back of the truck',ctrl:'Truck side door'});
-const GPSLIST=[['shop','The shop',[144,170]],['stadium','Stadium',[315,415]],['theater','Performing arts center',[127,472]],['rental','Rental house',[432,186]],['coffee','Coffee shop',[240,186]],['diner','Sunrise Diner',[336,186]]];
+Object.assign(STLABEL,{rental:'Rental house counter',coffee:'Coffee shop',diner:'Sunrise Diner',pool:'Pine Street Billiards',cage:'Gear cage',ramp:'Back of the truck',ctrl:'Truck side door'});
+const GPSLIST=[['shop','The shop',[144,170]],['stadium','Stadium',[315,415]],['theater','Performing arts center',[127,472]],['rental','Rental house',[432,186]],['coffee','Coffee shop',[240,186]],['diner','Sunrise Diner',[336,186]],['pool','Pine Street Billiards',[336,282]]];
 
 /* ================= STATE ================= */
 let G=null,W=null,OV=null,DLG=null;
@@ -265,6 +266,7 @@ function buildCity(){
   if(key==='2,1'){buildStore(cx,cz+21,'COFFEE','#6b4a32');lots=[[-20,-20],[20,-20]]}
   if(key==='4,1'){buildStore(cx,cz+21,'RENTALS','#3d4a63',30);lots=[[-20,-20],[20,-20]]}
   if(key==='3,1'){buildStore(cx,cz+21,'DINER','#2f6f73',24);lots=[[-20,-20],[20,-20]]}
+  if(key==='3,2'){buildStore(cx,cz+21,'BILLIARDS','#1f6b4a',26);lots=[[-20,-20],[20,-20]]}
   if(Math.random()<.25&&lots.length===4){const h=rnd(40,110),w=rnd(56,66);tower(cx,cz,w,w,h);continue}
   lots.forEach(([ox,oz])=>{const w=rnd(24,34),d=rnd(24,34),dist=Math.hypot(cx-288,cz-288),h=Math.max(10,rnd(12,64)-dist*.05);tower(cx+ox,cz+oz,w,d,h)});
   [[-36.5,-36.5],[36.5,36.5],[-36.5,36.5],[36.5,-36.5],[0,-36.5],[0,36.5]].forEach(([ox,oz])=>{if(Math.random()<.7)tree(cx+ox,cz+oz,.8)});
@@ -712,7 +714,7 @@ function npcArrive(n,afterWait){
 /* ================= ACTIONS ================= */
 function near(id,r=2.8){const p=stPos(id);return p&&dist2(p,W.p.x,W.p.z)<r}
 function nearNPC(){let best=null,bd=1e9;W.npcs.forEach(n=>{if(n.gone)return;let d=Math.hypot(n.x-W.p.x,n.z-W.p.z);if(d>2.6)return;if(W.phase==='setup'&&!n.client&&!W.done['c_'+n.name])d-=3;if(d<bd){bd=d;best=n}});return best}
-function nearStation(){let best=null,bd=2.8;const ids=Object.keys(VEN[W.ven]?.st||{}).concat(['ramp','ctrl','cage','rental','coffee','diner']);ids.forEach(id=>{const p=stPos(id);if(!p)return;const d=dist2(p,W.p.x,W.p.z);if(d<bd){bd=d;best=id}});return best}
+function nearStation(){let best=null,bd=2.8;const ids=Object.keys(VEN[W.ven]?.st||{}).concat(['ramp','ctrl','cage','rental','coffee','diner','pool']);ids.forEach(id=>{const p=stPos(id);if(!p)return;const d=dist2(p,W.p.x,W.p.z);if(d<bd){bd=d;best=id}});return best}
 function action(){
  const p=W.p,ph=W.phase,g=G.gig;
  if(p.inTruck){
@@ -729,6 +731,7 @@ function action(){
  if(dist2(truckDoor(),p.x,p.z)<3.2&&['free','prep','drive','return'].includes(ph))return {l:'Get in the truck',fn:enterTruck};
  if(st==='coffee'&&!p.inTruck)return {l:'Go inside the coffee shop',fn:()=>hangEnter('coffee')};
  if(st==='diner'&&!p.inTruck)return {l:'Go inside the Sunrise Diner',fn:()=>hangEnter('diner')};
+ if(st==='pool'&&!p.inTruck)return {l:'Go inside Pine Street Billiards',fn:()=>hangEnter('pool')};
  if(st==='coffee')return {l:'Grab a coffee',fn:()=>{if(W.clock>22*60){toast('The coffee shop is closed.');return}p.energy=Math.min(100,p.energy+40);toast('Large coffee. Energy up.');beep(660,.15)}};
  if(st==='rental'&&g&&g.rent&&!W.rented&&ph==='drive')return {l:`Pick up ${g.rent} rental camera${g.rent>1?'s':''}`,fn:pickupRental};
  if(ph==='prep'){
@@ -3790,12 +3793,12 @@ function buildDiner(){const g=new THREE.Group(),[ox,oz]=HANG.diner.o;scene.add(g
  [[-6,0],[-2,1],[2,0],[6,1],[0,-3.5]].forEach(([dx,dz])=>hgLight(g,ox+dx,3,oz+dz,0xffd9a0,10,8));
  HG.st.diner={counter:[ox-1,oz-.5],booth:[HG.crewBooth[0],HG.crewBooth[1]-1.8],jukebox:[ox+7.3,oz-4.2],door:[ox,oz+5.4]};return g}
 function hangEnter(id){const H=HANG[id];if(!W||!H)return;if(W.p.inTruck)return;const c=W.clock%1440;if(c<H.open[0]||c>H.open[1]){toast(H.name+' is closed right now.');return}
- fadeTo(H.name,()=>{HG.st=HG.st||{};if(!HG.built[id])HG.built[id]=id==='coffee'?buildCoffee():buildDiner();HG.built[id].visible=true;HG.col.forEach(c=>COL.push(c));
+ fadeTo(H.name,()=>{HG.st=HG.st||{};if(!HG.built[id])HG.built[id]=id==='coffee'?buildCoffee():id==='pool'?buildPool():buildDiner();HG.built[id].visible=true;HG.col.forEach(c=>COL.push(c));
   HG.cam=null;HG.back={x:W.p.x,z:W.p.z,yaw:W.p.yaw,ear:RADIO.ear};HG.inside=id;W.inside=id;const d=HG.st[id].door;W.p.x=d[0];W.p.z=d[1]-.6;W.p.yaw=Math.PI;CAM.yaw=0;
-  if(id==='diner')RADIO.ear=true;setTasks();hud(true);toast(id==='diner'?'Smells like coffee and waffles. The crew booth is in the back.':'Warm in here. Order at the counter or grab a seat by the window.')})}
-function hangLeave(){const id=HG.inside;if(!id)return;stopCozy();fadeTo('Back outside',()=>{HG.built[id].visible=false;HG.col.forEach(c=>{const i=COL.indexOf(c);if(i>=0)COL.splice(i,1)});const b=HG.back;W.p.x=b.x;W.p.z=b.z+1.2;W.p.yaw=0;RADIO.ear=b.ear;HG.inside=null;W.inside=null;setTasks();hud(true)})}
+  if(id==='diner'||id==='pool')RADIO.ear=true;HG.nextIssue=null;setTasks();hud(true);toast(id==='diner'?'Smells like coffee and waffles. The crew booth is in the back.':id==='pool'?'Click of balls and a band checking in the corner. Table one is open.':'Warm in here. Order at the counter or grab a seat by the window.')})}
+function hangLeave(){const id=HG.inside;if(!id)return;stopCozy();if(PL.on)plClose();hgIssueClear();fadeTo('Back outside',()=>{HG.built[id].visible=false;HG.col.forEach(c=>{const i=COL.indexOf(c);if(i>=0)COL.splice(i,1)});const b=HG.back;W.p.x=b.x;W.p.z=b.z+1.2;W.p.yaw=0;RADIO.ear=b.ear;HG.inside=null;W.inside=null;setTasks();hud(true)})}
 function hangPay(cost){const k=G.mode==='owner'?'cash':'money';if((G[k]||0)<cost){const day=Math.floor(W.clock/1440)+':'+(G.day||0);if(HG.comp!==day){HG.comp=day;toast('Short on cash? This one is on the house.');return true}toast('Not enough cash for that.');return false}G[k]-=cost;save();hud(true);return true}
-function hangOrder(id){const H=HANG[id];say([{who:id==='diner'?'Server':'Barista',text:id==='diner'?'What can I get you, hon?':'Hey! What are we having?',ch:H.menu.map(([n,c,e,fed])=>({t:`${n} · $${c}`,fn:()=>{if(!hangPay(c))return;W.p.energy=Math.min(100,W.p.energy+e);if(fed){W.p.fed=Math.max(W.p.fed||0,900);}beep(660,.12);toast(`${n}. Energy +${e}${fed?'. Well fed: you tire out slower for a while.':''}`)}})).concat([{t:'Just looking',fn:()=>{}}])}])}
+function hangOrder(id){const H=HANG[id];say([{who:id==='diner'?'Server':id==='pool'?'Bartender':'Barista',text:id==='diner'?'What can I get you, hon?':id==='pool'?'What\'ll it be?':'Hey! What are we having?',ch:H.menu.map(([n,c,e,fed])=>({t:`${n} · $${c}`,fn:()=>{if(!hangPay(c))return;W.p.energy=Math.min(100,W.p.energy+e);if(fed){W.p.fed=Math.max(W.p.fed||0,900);}beep(660,.12);toast(`${n}. Energy +${e}${fed?'. Well fed: you tire out slower for a while.':''}`)}})).concat([{t:'Just looking',fn:()=>{}}])}])}
 function hangStory(){const s=DINER_STORIES[(HG.si=(HG.si||0)+1)%DINER_STORIES.length];const first=!HG.seen[s[1]];HG.seen[s[1]]=1;say([{who:s[0]+' · crew booth',text:s[1]}],()=>{if(first){xp(5,'Crew stories');}})}
 function hangBoard(){say([{who:'Corkboard',text:COFFEE_BOARD.slice().sort(()=>Math.random()-.5).slice(0,3).join('   •   ')}])}
 function hangJuke(){const gens=stations().map((s,i)=>[s,i]).filter(([s])=>s.kind==='gen'||s.kind==='talk');const cur=gens.findIndex(([s,i])=>i===RADIO.i);const nx=gens[(cur+1)%gens.length];if(!nx)return;radioSet(nx[1]);beep(880,.08);toast('Jukebox: '+esc(nx[0].name))}
@@ -3805,12 +3808,16 @@ function startCozy(){HG.cozy=true;HG.t=0;document.body.classList.add('drift');co
 function stopCozy(){if(!HG.cozy)return;HG.cozy=false;document.body.classList.remove('drift');OV=null}
 function hangFrame(dt){const id=HG.inside;if(!id)return;HG.t+=dt;const night=W.clock%1440<6*60||W.clock%1440>19.5*60;
  sun.intensity*=.25;hemi.intensity*=.55;(HG.wins||[]).forEach(w=>w.material.color.setHex(night?0x27324a:0xffffff));
+ if(HG.poolNeon)HG.poolNeon.material.opacity=.8+.2*Math.sin(HG.t*7)*Math.sin(HG.t*.9);hgIssueTick(dt);
  if(HG.jukeArch)HG.jukeArch.material.color.setHSL((HG.t*.05)%1,.8,.6);if(HG.neon)HG.neon.material.opacity=.85+.15*Math.sin(HG.t*9)*Math.sin(HG.t*1.3);
  HG.peeps.forEach((p,i)=>{p.shL.rotation.z=Math.sin(HG.t*1.2+i)*.06;p.g.rotation.y+=Math.sin(HG.t*.5+i)*.0006});
+ if(PL.on){plFrame(dt);return}
  if(!HG.cozy){const [ox,oz]=HANG[id].o,p=W.p,tx=p.x*.75+ox*.25,tz=Math.min(p.z,oz+3);HG.cam=HG.cam||[tx,tz];HG.cam[0]+=(tx-HG.cam[0])*Math.min(1,dt*3);HG.cam[1]+=(tz-HG.cam[1])*Math.min(1,dt*3);camera.position.set(HG.cam[0],6.8,HG.cam[1]+8.2);camera.lookAt(HG.cam[0],1.1,HG.cam[1]-.6)}
  if(HG.cozy){const [ox,oz]=HANG[id].o,a=HG.t*.06;camera.position.set(ox+Math.cos(a)*5,2.4+Math.sin(HG.t*.2)*.3,oz+Math.sin(a)*3.5);camera.lookAt(ox+Math.cos(a+1.6)*2,1.2,oz+Math.sin(a+1.6)*1.5);PLAYER.g.visible=false}else if(PLAYER)PLAYER.g.visible=true}
 function hangAction(){const id=HG.inside,S=HG.st[id],p=W.p,near=(q,r=1.6)=>q&&Math.hypot(q[0]-p.x,q[1]-p.z)<r;
  if(near(S.door,1.3))return {l:'Head back outside',fn:hangLeave};
+ if(HG.issue&&!HG.issue.helping&&near(HG.issue.spot,1.9))return {l:'Help: '+HG.issue.def.t,fn:hgIssueHelp};
+ if(id==='pool'&&near(S.table,1.7))return {l:'Play 8-ball with Lou',fn:plOpen};
  if(near(S.counter,2))return {l:id==='diner'?'Order at the counter':'Order at the counter',fn:()=>hangOrder(id)};
  if(id==='coffee'&&near(S.seat,1.8))return {l:'Sit by the window and unwind',fn:startCozy};
  if(id==='coffee'&&near(S.board,1.6))return {l:'Read the corkboard',fn:hangBoard};
@@ -3818,8 +3825,142 @@ function hangAction(){const id=HG.inside,S=HG.st[id],p=W.p,near=(q,r=1.6)=>q&&Ma
  if(id==='diner'&&near(S.jukebox,1.6))return {l:'Play the jukebox',fn:hangJuke};
  return null}
 function hangTasks(T){const id=HG.inside,H=HANG[id];T.push({t:H.name});T.push({t:'Order at the counter'});
- if(id==='coffee'){T.push({t:'Sit by the window to unwind'});T.push({t:'Read the corkboard'})}else{T.push({t:'Swap stories in the crew booth'});T.push({t:'Play the jukebox'})}
+ if(id==='coffee'){T.push({t:'Sit by the window to unwind'});T.push({t:'Read the corkboard'})}else if(id==='pool'){T.push({t:'Play 8-ball on table one'})}else{T.push({t:'Swap stories in the crew booth'});T.push({t:'Play the jukebox'})}
+ if(HG.issue)T.push({t:'Optional: help with '+HG.issue.def.t.toLowerCase()});
  T.push({t:'Leave through the front door'})}
+
+/* ================= PINE STREET BILLIARDS: a pool hall with a real 8-ball table ================= */
+HANG.pool={name:'Pine Street Billiards',o:[-240,610],door:[336,279],open:[11*60,1440],
+ menu:[['Fountain soda',2,15,0],['Basket of wings',9,35,1],['Loaded nachos',7,30,1],['Coffee',2,25,0],['Pretzel bites',5,20,0]]};
+function buildPool(){const g=new THREE.Group(),[ox,oz]=HANG.pool.o;scene.add(g);
+ const fl=new THREE.MeshStandardMaterial({map:TX.wood,color:0x5a3e2a,roughness:.55});hgRoom(g,HANG.pool.o,20,14,4.2,fl,'#3b302b','pool');
+ hgBox(g,20,1.2,.1,ox,.87,oz-6.8,'#5b2a22');hgBox(g,.1,1.2,14,ox-9.9,.87,oz,'#5b2a22');hgBox(g,.1,1.2,14,ox+9.9,.87,oz,'#5b2a22');
+ const felt=hgMat('#1f6b4a',.85),rail=hgMat('#4a2a18',.45,.05);
+ const table=(tx,tz)=>{const t=new THREE.Group();t.position.set(tx,.27,tz);g.add(t);hgBox(t,2.24,.05,1.12,0,.78,0,felt);
+  [[0,.6,2.5,.12],[0,-.6,2.5,.12]].forEach(([x,z,w,d])=>hgBox(t,w,.1,d,x,.81,z,rail));[[1.18,0],[-1.18,0]].forEach(([x])=>hgBox(t,.12,.1,1.32,x,.81,0,rail));
+  hgBox(t,2.3,.28,1.2,0,.6,0,rail);[[-1,-.45],[1,-.45],[-1,.45],[1,.45]].forEach(([x,z])=>hgBox(t,.16,.5,.16,x,.25,z,rail));
+  [[-1.12,-.56],[0,-.58],[1.12,-.56],[-1.12,.56],[0,.58],[1.12,.56]].forEach(([x,z])=>{const pk=new THREE.Mesh(new THREE.CircleGeometry(.06,16).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x050505}));pk.position.set(x,.811,z);t.add(pk)});
+  [-.56,0,.56].forEach(x=>[-.6,.6].forEach(z=>hgBox(t,.03,.005,.03,x,.866,z,'#e8e1cc')));
+  const sh=hgBox(t,1.6,.18,.4,0,2.55,0,hgMat('#244d3a',.5,.2));const L=new THREE.PointLight(0xfff0cf,10,4.5,1.6);L.position.set(0,2.35,0);t.add(L);HG.lights.push(L);
+  HG.col.push({x0:tx-1.35,z0:tz-.75,x1:tx+1.35,z1:tz+.75});return t};
+ PL.table=table(ox-3.8,oz-.6);table(ox+3.8,oz-.6);
+ // rack on the decor table
+ const t2=[ox+3.8,oz-.6];for(let i=0;i<15;i++){const b=new THREE.Mesh(new THREE.SphereGeometry(.0286,14,10),new THREE.MeshStandardMaterial({map:plBallTex(i+1),roughness:.25}));const row=Math.floor((Math.sqrt(8*i+1)-1)/2),k=i-row*(row+1)/2;b.position.set(t2[0]+.5+row*.05,.27+.8+.0286,t2[1]+(k-row/2)*.058);g.add(b)}
+ // bar
+ hgBox(g,7,1.05,.8,ox+5.5,.8,oz-5.3,'#3d2418');hgBox(g,7.2,.06,.95,ox+5.5,1.35,oz-5.3,hgMat('#6b4228',.35,.1));HG.col.push({x0:ox+1.9,z0:oz-5.8,x1:ox+9.1,z1:oz-4.8});
+ for(let i=0;i<9;i++)hgCyl(g,.05,.05,.3,ox+3+i*.6,1.95,oz-6.55,pick(['#4a6b2f','#7a3b1e','#c9a865','#2f4a6b']),8);hgBox(g,6,.05,.3,ox+5.5,1.78,oz-6.6,'#3d2418');
+ for(let i=0;i<5;i++){const x=ox+3+i*1.2;hgCyl(g,.19,.19,.08,x,.8,oz-4.5,hgMat('#7a2a22',.5));hgCyl(g,.035,.035,.5,x,.52,oz-4.5,'#888',8)}
+ hgSit(g,ox+4.2,.85,oz-4.4,Math.PI);hgSit(g,ox+6.6,.85,oz-4.4,Math.PI);hgStand(g,ox+5.5,oz-6.1,0,hgLook('#1d1d1f'));
+ // the little stage: two speakers on sticks, a mic, a mixer and the big TV
+ hgBox(g,4.4,.3,3,ox-7.6,.42,oz-5.1,'#26272d');HG.col.push({x0:ox-9.9,z0:oz-6.7,x1:ox-5.4,z1:oz-3.6});
+ [-9,-6.2].forEach(dx=>{hgCyl(g,.02,.02,1.5,ox+dx,1.3,oz-4,'#222',6);hgBox(g,.45,.7,.4,ox+dx,2.3,oz-4,'#1a1a1c');hgCyl(g,.14,.14,.02,ox+dx,2.2,oz-3.79,'#333',16)});
+ hgCyl(g,.012,.012,1.4,ox-7.6,1.27,oz-4.6,'#222',6);hgCyl(g,.03,.02,.16,ox-7.6,2,oz-4.6,'#444',8);hgBox(g,.6,.08,.4,ox-8.6,1.0,oz-5.8,'#2b2d33');
+ const tv=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.5),new THREE.MeshBasicMaterial({map:hgText([['FIGHT NIGHT · LIVE','bold 44px Arial',30,40],['Main card starts 9 PM','30px Arial',30,120]],512,290,'#13233d','#e9eef5'),toneMapped:false}));tv.position.set(ox,2.9,oz-6.72);g.add(tv);HG.poolTV=tv;
+ const neon=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.7),new THREE.MeshBasicMaterial({map:hgText([['BILLIARDS','bold 70px Arial',20,6]],460,94,'#000','#5fd3ff'),transparent:true,blending:THREE.AdditiveBlending,toneMapped:false}));neon.position.set(ox+5.5,3.3,oz-6.72);g.add(neon);HG.poolNeon=neon;
+ const dart=new THREE.Mesh(new THREE.CircleGeometry(.23,24),new THREE.MeshStandardMaterial({map:canvasTex(128,128,c=>{[['#111',64],['#c33',56],['#eee',48],['#111',30],['#2a7a3a',10],['#c33',5]].forEach(([col,r])=>{c.fillStyle=col;c.beginPath();c.arc(64,64,r,0,7);c.fill()})})}));dart.position.set(ox+9.83,1.75,oz+3);dart.rotation.y=-Math.PI/2;g.add(dart);
+ hgStand(g,ox+3.2,oz+.7,-2.6,hgLook('#2f4a6b'));hgStand(g,ox+4.8,oz+.9,2.8,hgLook('#6b2f2a'));hgStand(g,ox-1.3,oz-1.4,-1.2,hgLook('#3a3a3a'));
+ [[-6,-.6],[0,2],[6,2],[-6,4]].forEach(([dx,dz])=>hgLight(g,ox+dx,3.3,oz+dz,0xffb46a,5,7));
+ HG.st.pool={counter:[ox+5.5,oz-4],table:[ox-3.8,oz+.55],stage:[ox-7.6,oz-3.2],tv:[ox,oz-5.6],door:[ox,oz+6.4]};return g}
+
+/* ---------- the table: real ball physics in table space (x along the length, y across) ---------- */
+const PL={on:false,L:2.24,Wd:1.12,r:.0286,balls:[],aim:0,pow:.55,turn:'you',grp:{you:null,cpu:null},phase:'aim',wins:0,losses:0};
+const PL_COL=['#f4f1e6','#e8b923','#1f4fb0','#c8312b','#5b2d86','#e46a1f','#1d6b3a','#7a1f1f','#111111','#e8b923','#1f4fb0','#c8312b','#5b2d86','#e46a1f','#1d6b3a','#7a1f1f'];
+const PL_PK=[[-1.12,-.56,.06],[0,-.585,.055],[1.12,-.56,.06],[-1.12,.56,.06],[0,.585,.055],[1.12,.56,.06]];
+function plBallTex(n){return canvasTex(128,64,c=>{const col=PL_COL[n];c.fillStyle=n>8?'#f4f1e6':col;c.fillRect(0,0,128,64);if(n>8){c.fillStyle=col;c.fillRect(0,18,128,28)}
+ if(n>0)[32,96].forEach(x=>{c.fillStyle='#f4f1e6';c.beginPath();c.ellipse(x,32,9,11,0,0,7);c.fill();c.fillStyle='#111';c.font='bold 12px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(String(n),x,33)})})}
+const plType=n=>n===0?'cue':n===8?'eight':n<8?'solid':'stripe';
+function plRack(){const T=PL.table;PL.balls.forEach(b=>b.m&&T.remove(b.m));PL.balls=[];const r=PL.r,mk=(n,x,y)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,20,14),new THREE.MeshStandardMaterial({map:plBallTex(n),roughness:.22,metalness:0}));m.castShadow=true;m.rotation.set(Math.random()*6,Math.random()*6,0);T.add(m);PL.balls.push({n,x,y,vx:0,vy:0,in:false,m})};
+ mk(0,-.56,0);const order=[1,9,2,10,8,3,11,7,14,4,5,13,15,6,12];let k=0;for(let row=0;row<5;row++)for(let j=0;j<=row;j++){mk(order[k++],.56+row*r*1.74,(j-row/2)*r*2.02)}
+ PL.grp={you:null,cpu:null};PL.turn='you';PL.phase='aim';PL.aim=0;PL.msg='Break. Drag on the table to aim, set power, then Shoot.';plSync()}
+function plSync(){const y=.78+.025+PL.r;PL.balls.forEach(b=>{b.m.visible=!b.in;b.m.position.set(b.x,y,b.y)})}
+function plCue(){return PL.balls[0]}
+function plStep(h){const B=PL.balls,r=PL.r,L2=PL.L/2,W2=PL.Wd/2;
+ B.forEach(b=>{if(b.in)return;const sp=Math.hypot(b.vx,b.vy);if(sp>0){const ns=Math.max(0,sp-h*(.18+sp*.12));b.vx*=ns/sp;b.vy*=ns/sp;const dx=b.vx*h,dy=b.vy*h;b.x+=dx;b.y+=dy;
+   const d=Math.hypot(dx,dy);if(d>0){const ax=new THREE.Vector3(dy,0,-dx).normalize();b.m.rotateOnWorldAxis(ax,d/r)}}
+  for(const [px,py,pr] of PL_PK){if(Math.hypot(b.x-px,b.y-py)<pr){b.in=true;b.vx=b.vy=0;PL.shot.pot.push(b.n);beep(b.n===0?200:330,.06);return}}
+  const nearPocket=PL_PK.some(([px,py])=>Math.hypot(b.x-px,b.y-py)<.1);
+  if(!nearPocket){if(b.x>L2-r){b.x=L2-r;b.vx=-Math.abs(b.vx)*.78}if(b.x<-L2+r){b.x=-L2+r;b.vx=Math.abs(b.vx)*.78}if(b.y>W2-r){b.y=W2-r;b.vy=-Math.abs(b.vy)*.78}if(b.y<-W2+r){b.y=-W2+r;b.vy=Math.abs(b.vy)*.78}}
+  else{b.x=clamp(b.x,-L2-.02,L2+.02);b.y=clamp(b.y,-W2-.02,W2+.02)}});
+ for(let i=0;i<B.length;i++){const a=B[i];if(a.in)continue;for(let j=i+1;j<B.length;j++){const b=B[j];if(b.in)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<2*r&&d>0){const nx=dx/d,ny=dy/d,ov=2*r-d;a.x-=nx*ov/2;a.y-=ny*ov/2;b.x+=nx*ov/2;b.y+=ny*ov/2;
+   const rv=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rv>0){const imp=rv*.96;a.vx-=imp*nx;a.vy-=imp*ny;b.vx+=imp*nx;b.vy+=imp*ny;if(PL.shot.first==null&&(a.n===0||b.n===0))PL.shot.first=a.n===0?b.n:a.n;if(rv>.3)beep(1400+Math.random()*300,.015)}}}}}
+function plMoving(){return PL.balls.some(b=>!b.in&&Math.hypot(b.vx,b.vy)>.004)}
+function plShoot(){if(PL.phase!=='aim')return;const c=plCue(),v=.6+PL.pow*4.4;c.vx=Math.cos(PL.aim)*v;c.vy=Math.sin(PL.aim)*v;PL.phase='roll';PL.shot={pot:[],first:null,by:PL.turn};beep(900,.03);plUI()}
+function plLeft(who){const g=PL.grp[who];if(!g)return 7;return PL.balls.filter(b=>!b.in&&plType(b.n)===g).length}
+function plSettle(){const s=PL.shot,me=s.by,op=me==='you'?'cpu':'you',pot=s.pot,scratch=pot.includes(0);
+ if(pot.includes(8)){const cleared=PL.grp[me]&&plLeft(me)===0&&!pot.filter(n=>n!==8&&plType(n)===PL.grp[me]).length?true:(PL.grp[me]&&plLeft(me)===0);const win=cleared&&!scratch;plOver(win?me:op,win?'8-ball down.':scratch?'Scratched on the 8.':'8-ball went early.');return}
+ const objs=pot.filter(n=>n!==0);if(!PL.grp.you&&objs.length&&!scratch){const t=plType(objs[0]);PL.grp[me]=t;PL.grp[op]=t==='solid'?'stripe':'solid'}
+ if(scratch){const c=plCue();c.in=false;c.vx=c.vy=0;c.x=-.56;c.y=0;while(PL.balls.some(b=>b!==c&&!b.in&&Math.hypot(b.x-c.x,b.y-c.y)<2*PL.r))c.y+=.06}
+ const good=!scratch&&objs.some(n=>!PL.grp[me]||plType(n)===PL.grp[me]);
+ PL.turn=good?me:op;PL.phase='aim';PL.msg=scratch?(me==='you'?'Scratch. Lou has the table.':'Lou scratched. Your shot.'):good?(me==='you'?'Nice. Keep shooting.':'Lou keeps the table.'):(PL.turn==='you'?'Your shot.':'Lou is up.');
+ if(PL.turn==='you'){const c=plCue();PL.aim=Math.atan2(-c.y,(c.x>0?-1:1)*.5)}plUI();if(PL.turn==='cpu')setTimeout(plCpu,1100)}
+function plOver(w,why){PL.phase='over';if(w==='you'){PL.wins++;PL.msg=why+' You win!';xp(8,'Pool');const tip=10;hangPay(-tip);toast(`You beat Lou. He pays up the $${tip} side bet.`)}else{PL.losses++;PL.msg=why+' Lou wins this one.'}plUI()}
+function plCpu(){if(!PL.on||PL.phase!=='aim'||PL.turn!=='cpu')return;const c=plCue(),r=PL.r,mine=PL.grp.cpu;const left=mine?plLeft('cpu'):7;
+ const targets=PL.balls.filter(b=>!b.in&&b.n!==0&&(left===0?b.n===8:b.n!==8&&(!mine||plType(b.n)===mine)));let best=null;
+ targets.forEach(b=>PL_PK.forEach(([px,py])=>{const dx=px-b.x,dy=py-b.y,dl=Math.hypot(dx,dy),gx=b.x-dx/dl*2*r,gy=b.y-dy/dl*2*r,ax=gx-c.x,ay=gy-c.y,al=Math.hypot(ax,ay);const cut=(ax*dx+ay*dy)/(al*dl);if(cut<.25)return;
+  const blocked=PL.balls.some(o=>!o.in&&o!==c&&o!==b&&(()=>{const t=clamp(((o.x-c.x)*ax+(o.y-c.y)*ay)/(al*al),0,1);return Math.hypot(c.x+ax*t-o.x,c.y+ay*t-o.y)<2*r})());if(blocked)return;
+  const sc=cut*2-al*.4-dl*.5;if(!best||sc>best.sc)best={sc,a:Math.atan2(ay,ax),d:al+dl}}));
+ if(!best){const b=targets.sort((p,q)=>Math.hypot(p.x-c.x,p.y-c.y)-Math.hypot(q.x-c.x,q.y-c.y))[0]||PL.balls.find(b=>!b.in&&b.n);best={a:Math.atan2(b.y-c.y,b.x-c.x),d:1}}
+ PL.aim=best.a+(Math.random()-.5)*.035;PL.pow=clamp(.25+best.d*.22,.25,.85);PL.msg='Lou is lining it up...';plUI();setTimeout(()=>{if(PL.on&&PL.turn==='cpu'){PL.phase='aim';plShoot()}},900)}
+/* aim guide: line from the cue ball to what it hits first, plus a ghost ball */
+function plGuide(){if(!PL.line){const geo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);PL.line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.7}));PL.table.add(PL.line);
+  PL.ghost=new THREE.Mesh(new THREE.RingGeometry(PL.r*.85,PL.r,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.7}));PL.table.add(PL.ghost);
+  PL.stick=new THREE.Mesh(new THREE.CylinderGeometry(.006,.012,1.4,10),hgMat('#c9a865',.4));PL.table.add(PL.stick)}
+ const show=PL.phase==='aim';PL.line.visible=PL.ghost.visible=show&&PL.turn==='you';PL.stick.visible=show;if(!show)return;const c=plCue(),dx=Math.cos(PL.aim),dy=Math.sin(PL.aim),r=PL.r;
+ let t=3;PL.balls.forEach(b=>{if(b.in||b===c)return;const fx=b.x-c.x,fy=b.y-c.y,pr=fx*dx+fy*dy;if(pr<0)return;const perp=Math.hypot(fx-dx*pr,fy-dy*pr);if(perp<2*r){const tt=pr-Math.sqrt(4*r*r-perp*perp);if(tt<t)t=tt}});
+ const L2=PL.L/2-r,W2=PL.Wd/2-r;[dx?((dx>0?L2:-L2)-c.x)/dx:9,dy?((dy>0?W2:-W2)-c.y)/dy:9].forEach(v=>{if(v>0&&v<t)t=v});
+ const y=.78+.025+r,P=PL.line.geometry.attributes.position;P.setXYZ(0,c.x,y,c.y);P.setXYZ(1,c.x+dx*t,y,c.y+dy*t);P.needsUpdate=true;PL.ghost.position.set(c.x+dx*t,.78+.03,c.y+dy*t);
+ const back=.03+PL.pow*.18;PL.stick.position.set(c.x-dx*(.7+back+r),y+.03,c.y-dy*(.7+back+r));PL.stick.rotation.set(0,0,0);PL.stick.rotation.z=Math.PI/2;PL.stick.rotation.y=-PL.aim;PL.stick.rotateZ(-.05)}
+function plFrame(dt){if(!PL.on)return;if(PL.phase==='roll'){for(let i=0;i<12;i++)plStep(Math.min(dt,.033)/12);plSync();if(!plMoving()){PL.balls.forEach(b=>{b.vx=b.vy=0});plSettle()}}
+ if(PL.phase==='aim'&&PL.turn==='you'){const ax=axes();PL.aim+=(-ax.x)*dt*.9*(K.run?.25:1);if(ax.y)PL.pow=clamp(PL.pow-ax.y*dt*.5,.05,1);const sl=$('#plpow');if(sl&&ax.y)sl.value=Math.round(PL.pow*100);if(just('hb')||just('a'))plShoot()}
+ plGuide();const T=PL.table.position;camera.position.set(T.x,T.y+2.75,T.z+1.25);camera.lookAt(T.x,T.y+.8,T.z+.05);if(just('b'))plClose()}
+function plUI(){let R=$('#plroot');if(!R){R=document.createElement('div');R.id='plroot';document.body.appendChild(R)}R.hidden=false;const g=PL.grp.you;
+ R.innerHTML=`<div class="pl-top"><b>8-ball vs Lou</b><span class="small muted">You ${PL.wins} · Lou ${PL.losses}</span><span>${g?`You: ${g==='solid'?'solids 1 to 7':'stripes 9 to 15'} (${plLeft('you')} left) · Lou: ${plLeft('cpu')} left`:'Table is open'}</span><span id="plmsg" style="color:var(--accent)">${esc(PL.msg||'')}</span><span style="flex:1"></span><button id="plx">Leave table</button></div>
+ <div class="pl-ctl">${PL.phase==='over'?`<button id="plnew" class="primary">Rack 'em again</button>`:`<label class="small muted">Power <input id="plpow" type="range" min="5" max="100" value="${Math.round(PL.pow*100)}"></label><button id="plshoot" class="primary" ${PL.turn==='you'&&PL.phase==='aim'?'':'disabled'}>Shoot</button>`}<span class="small muted">${TOUCH?'Drag on the table to aim':'Move the mouse or A/D to aim, W/S power, Space to shoot'}</span></div>`;
+ $('#plx').onclick=plClose;const s=$('#plshoot');if(s)s.onclick=plShoot;const pw=$('#plpow');if(pw)pw.oninput=()=>{PL.pow=pw.value/100};const n=$('#plnew');if(n)n.onclick=()=>{plRack();plUI()}}
+function plPoint(e){const rc=new THREE.Raycaster(),v=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);rc.setFromCamera(v,camera);const T=PL.table.position,pl=new THREE.Plane(new THREE.Vector3(0,1,0),-(T.y+.8));const p=new THREE.Vector3();if(!rc.ray.intersectPlane(pl,p))return null;return [p.x-T.x,p.z-T.z]}
+function plPtr(e){if(!PL.on||PL.phase!=='aim'||PL.turn!=='you')return;if(e.type==='pointermove'&&e.pointerType!=='mouse'&&!e.buttons)return;const q=plPoint(e);if(!q)return;const c=plCue();PL.aim=Math.atan2(q[1]-c.y,q[0]-c.x)}
+function plOpen(){if(!PL.table)return;PL.on=true;if(!PL.balls.length)plRack();OV={live:false,update(){}};PLAYER.g.visible=false;renderer.domElement.addEventListener('pointermove',plPtr);renderer.domElement.addEventListener('pointerdown',plPtr);plUI();toast('Lou racks them up. Loser buys the next round.')}
+function plClose(){PL.on=false;const R=$('#plroot');if(R)R.hidden=true;OV=null;PLAYER.g.visible=true;renderer.domElement.removeEventListener('pointermove',plPtr);renderer.domElement.removeEventListener('pointerdown',plPtr);HG.cam=null}
+
+/* ================= AV PROBLEMS AT THE HANGOUTS: help out for a tip, or keep hanging out ================= */
+const HG_ISSUES={
+ coffee:[
+  {spot:'board',t:'Open mic: the vocal mic is squealing',who:'Barista',q:[
+   {text:'Every time she leans in, it screams. What do you look at first?',ch:[['Where the speakers point compared to the mic',1,'Right. The speaker is aimed straight back at the mic.'],['Turn the master up so she cuts through',0,'Louder made it worse.'],['Swap the mic cable',0,'Cable is fine. Still squealing.']]},
+   {text:'Speaker is firing right at the mic. Now what?',ch:[['Move the speaker in front of the mic line and pull the vocal down a touch',1,''],['Point the mic at the speaker so it hears itself better',0,'Ouch. Way worse.'],['Unplug the speaker',0,'Now nobody can hear her.']]}]},
+  {spot:'counter',t:'The menu screen says NO SIGNAL',who:'Barista',q:[
+   {text:'The menu TV just says no signal. What first?',ch:[['Check the input on the TV and the HDMI at the little player',1,'The HDMI got knocked half out when they cleaned.'],['Reboot the Wi-Fi',0,'Wi-Fi is fine, still no signal.'],['Order a new TV',0,'Let\'s not.']]},
+   {text:'Cable is half out. Fix it how?',ch:[['Reseat it and strain-relieve the cable with a tie so it stays put',1,''],['Hold it in place with tape over the port',0,'It slips again a minute later.']]}]},
+  {spot:'seat',t:'The music is only coming out of one speaker',who:'Manager',q:[
+   {text:'Only the left speaker plays. What do you check?',ch:[['The balance on the amp and the cable to the right speaker',1,'Balance knob is fine. The right speaker wire came loose at the amp.'],['Turn the music up',0,'Still one side.'],['Change the playlist',0,'Same thing.']]},
+   {text:'Loose speaker wire at the amp. Next?',ch:[['Power the amp down, reconnect the wire with the right polarity, power up',1,''],['Twist it back on with the amp running',0,'Pop. That was loud. Shut it off first.']]}]}],
+ diner:[
+  {spot:'counter',t:'The game is on but the TV has no sound',who:'Server',q:[
+   {text:'Picture is fine, no sound. What first?',ch:[['Mute, and whether the audio is set to the TV speakers or an output',1,'Audio output is set to optical. There is no soundbar anymore.'],['Unplug the cable box',0,'Now there is no picture either.']]},
+   {text:'Set to optical with nothing connected. Fix?',ch:[['Switch audio output back to the TV speakers',1,''],['Turn the volume all the way up',0,'Still nothing. The sound is going out the optical port.']]}]},
+  {spot:'jukebox',t:'The jukebox has a loud hum',who:'Cook',q:[
+   {text:'Constant low hum, even between songs. What is it?',ch:[['A ground loop between the jukebox and the amp',1,'The amp is on a different outlet across the room.'],['A bad song',0,'It hums between songs too.'],['Feedback',0,'No mic in the system. It is not feedback.']]},
+   {text:'Two outlets on different circuits. Fix?',ch:[['Put both on the same outlet strip, or use an isolator. Never lift the safety ground on the power cord',1,''],['Snap the ground pin off the plug',0,'Never. That ground is there to keep people safe.']]}]}],
+ pool:[
+  {spot:'stage',t:'The band\'s bass DI is buzzing',who:'Bartender',q:[
+   {text:'Band is checking. The bass has a nasty buzz through the PA. First move?',ch:[['Try the ground lift on the DI box',1,'Buzz is gone with the lift on.'],['Turn the bass channel down',0,'Quieter buzz is still a buzz.'],['Ask the player to play harder',0,'He looked at you funny.']]},
+   {text:'Lift fixed it. Anything else?',ch:[['Tell the band, leave it lifted for the show, and mark it on the patch notes',1,''],['Unplug the PA ground instead',0,'No. Lift the audio ground on the DI only.']]}]},
+  {spot:'stage',t:'The karaoke wireless mic keeps cutting out',who:'Karaoke host',q:[
+   {text:'Mic drops out every few seconds. What do you check?',ch:[['Battery level on the mic and the RF meter on the receiver',1,'Battery shows one bar.'],['Turn up the mic channel',0,'The dropouts are still there, just louder in between.']]},
+   {text:'One bar on the battery. Then?',ch:[['Fresh batteries, and make sure the receiver antennas are up and in sight of the stage',1,''],['Hold the mic closer to your mouth',0,'Does not fix a dying battery.']]}]},
+  {spot:'tv',t:'The fight feed froze on the big TV',who:'Bartender',q:[
+   {text:'Main card is about to start and the stream is frozen. First?',ch:[['Check the streaming box network and restart the app',1,'The box dropped off Wi-Fi.'],['Change the TV input back and forth',0,'Still frozen.']]},
+   {text:'Box keeps dropping Wi-Fi. Best fix for tonight?',ch:[['Run a network cable to it if you can, then restart the stream',1,''],['Move the TV',0,'The TV was never the problem.']]}]}]};
+function hgIssueTick(dt){const id=HG.inside;if(!id||!HG_ISSUES[id]||PL.on||HG.cozy&&false)return;
+ if(HG.issue){HG.issue.t+=dt;if(HG.issue.mk){HG.issue.mk.scale.setScalar(1+.15*Math.sin(HG.t*5));HG.issue.mk.rotation.y+=dt}
+  if(HG.issue.t>100&&!HG.issue.helping){toast(`Someone sorted out the ${HG.issue.def.t.toLowerCase().replace(/^[^:]*: /,'')}.`);hgIssueClear()}return}
+ HG.nextIssue=(HG.nextIssue==null?25+Math.random()*25:HG.nextIssue)-dt;if(HG.nextIssue>0)return;HG.nextIssue=70+Math.random()*80;
+ const def=pick(HG_ISSUES[id]),S=HG.st[id][def.spot];if(!S)return;const mk=new THREE.Mesh(new THREE.TorusGeometry(.45,.05,8,32).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:0xd9a04a,toneMapped:false}));mk.position.set(S[0],.35,S[1]);HG.built[id].add(mk);
+ HG.issue={def,t:0,mk,spot:S};setTasks();tickerPush(`<b>🔧 ${esc(HANG[id].name)}:</b> ${esc(def.t)}. Walk over to the marker to help, or keep hanging out.`,()=>{});beep(520,.12)}
+function hgIssueClear(){const I=HG.issue;if(!I)return;if(I.mk&&I.mk.parent)I.mk.parent.remove(I.mk);HG.issue=null;setTasks()}
+function hgIssueHelp(){const I=HG.issue;if(!I)return;I.helping=true;let miss=0;const step=k=>{const q=I.def.q[k];if(!q){const tip=miss?8:15;hangPay(-tip);xp(miss?8:15,'Helped with AV');beep(990,.12);say([{who:I.def.who,text:miss?`That did it. Thanks for sticking with it. Here's $${tip} for your trouble.`:`You're a lifesaver. Here's $${tip}, and your next one is on us.`}],()=>{hgIssueClear()});return}
+  say([{who:I.def.who,text:q.text,ch:q.ch.map(([t,ok,res])=>({t,fn:()=>{if(ok){if(res)say([{who:I.def.who,text:res}],()=>step(k+1));else step(k+1)}else{miss++;beep(260,.1);say([{who:I.def.who,text:res||'Hmm, that did not fix it.'}],()=>step(k))}}})).concat([{t:'Actually, I am off the clock. Keep hanging out.',fn:()=>{I.helping=false}}])}])};step(0)}
+
 
 /* ================= MERIDIAN M8 DIGITAL CONSOLE (fictional model, real behavior) =================
    Every knob drives a real Web Audio node: preamp gain, high-pass, 4-band EQ, compressor, pan, fader,
@@ -4150,3 +4291,4 @@ TRAIN_JOBS.push({id:'camop',n:'Operate a broadcast camera',ic:'📹',stat:'CAM',
  steps:[{k:'get',at:'cam',l:'Get on the camera',t:'Get on Camera 2 in the house'},{k:'tool',tool:'camop',at:'cam',l:'Run Camera 2',t:'Set up the camera and take the calls',why:'Balance, expose and focus before the show. Then frame fast, hold steady on air, and stay with the talent.'}]});
 
 window.__CO=CO;Object.assign(ROLE_CERTS,{CAM:[...(ROLE_CERTS.CAM||[]),'hands-camop']});
+window.__PL=PL;window.__HG=HG;window.__hang=hangEnter;window.__hgHelp=()=>hgIssueHelp();

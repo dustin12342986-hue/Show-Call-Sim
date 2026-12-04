@@ -221,6 +221,12 @@ body.drift #ui>*{opacity:0!important;pointer-events:none!important;transition:op
 #ticker{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom);height:34px;overflow:hidden;background:rgba(16,17,21,.88);border-top:1px solid #3a3b42;z-index:40;cursor:pointer}
 #ticker .tk{position:absolute;top:0;left:0;white-space:nowrap;line-height:34px;font-size:15px;color:#ecebe7;padding-right:40px}#ticker b{color:var(--accent)}
 @media (pointer:coarse){#dialog.call{bottom:calc(178px + env(safe-area-inset-bottom));width:min(480px,90vw)}#ticker{bottom:calc(140px + env(safe-area-inset-bottom))}}
+
+#plroot{position:fixed;inset:0;pointer-events:none;z-index:55;color:#ecebe7;font:14px system-ui}#plroot[hidden]{display:none}
+#plroot button{pointer-events:auto;background:rgba(36,37,43,.92);color:#ecebe7;border:1px solid #3a3b42;border-radius:6px;padding:6px 12px;font:inherit;touch-action:manipulation}#plroot button.primary{background:#d9a04a;color:#111;border-color:#d9a04a}#plroot button:disabled{opacity:.45}
+.pl-top{position:absolute;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:rgba(16,17,21,.88);border:1px solid #3a3b42;border-radius:8px;padding:6px 10px;pointer-events:auto}
+.pl-ctl{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(16,17,21,.88);border:1px solid #3a3b42;border-radius:10px;padding:8px 12px;pointer-events:auto;max-width:94vw}
+.pl-ctl input{width:160px;vertical-align:middle;accent-color:#d9a04a}#plroot .muted{color:#9b978f}#plroot .small{font-size:12px}
 </style>
 </head>
 <body>
@@ -247,6 +253,6 @@ window.addEventListener('error',function(e){show((e.message||'error')+' @ '+Stri
 window.addEventListener('unhandledrejection',function(e){show('promise: '+(e.reason&&(e.reason.message||e.reason)))});
 setTimeout(function(){if(!window.__g)show('Game script did not start after 20 s. '+navigator.userAgent)},20000)})();
 </script>
-<script type="module" src="game.js?v=call1"></script>
+<script type="module" src="game.js?v=pool1"></script>
 </body>
 </html>
