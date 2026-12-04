@@ -1882,19 +1882,20 @@ function openViewfinder(exit,camIndex){
  $('#overlay').innerHTML=`<div class="vf"><div class="hole" data-vp="op"></div>
   <div class="vfui"><div class="vftop"><span class="tally" id="vftal">CAM ${BC.opCam+1}</span><span>${esc(c.n)}</span><span id="vfz"></span><span id="crtc" class="tc"></span></div>
   <div class="safe"></div><div class="cross"></div>
-  <div class="vfbot"><span id="vfmsg" class="small"></span><span><button id="zin">Zoom in (Z)</button> <button id="zout">Zoom out (X)</button> <button id="mgr">Radio (R)</button> <button id="mgx">Leave (Q)</button></span></div></div></div>`;
- $('#mgx').onclick=()=>OV.exit();$('#mgr').onclick=()=>radioMenu();
+  <div class="vfbot"><span id="vfmsg" class="small"></span><span>${lensTools()} <button id="zin">Zoom in (Z)</button> <button id="zout">Zoom out (X)</button> <button id="mgr">Radio (R)</button> <button id="mgx">Leave (Q)</button></span></div></div></div>`;
+ $('#mgx').onclick=()=>OV.exit();$('#mgr').onclick=()=>radioMenu();lensDetach();lensAttach($('#overlay .vf'),()=>BC.tal>0);LENS.host='bc';LENS.onAir.warn=()=>{if(!BC.warned){BC.warned=1;BC.perf=Math.max(0,BC.perf-.15);toast('Never wipe on air. Wait for your tally to go off.');setTimeout(()=>BC.warned=0,3000)}};lensWire($('#overlay'));BC.lensT=rnd(25,70);BC.lensDone=0;
  let zi=0;$('#zin').onpointerdown=()=>zi=-1;$('#zout').onpointerdown=()=>zi=1;addEventListener('pointerup',()=>zi=0);
  const hole=$('#overlay .hole');let drag=null;hole.onpointerdown=e=>{drag=[e.clientX,e.clientY]};addEventListener('pointermove',e=>{if(!drag)return;BC.dx=(BC.dx||0)+(e.clientX-drag[0]);BC.dy=(BC.dy||0)+(e.clientY-drag[1]);drag=[e.clientX,e.clientY]});addEventListener('pointerup',()=>drag=null);
  const keyh=e=>{if(BC.mode!=='op')return;if(e.code==='KeyZ')zi=-1;if(e.code==='KeyX')zi=1};const keyu=e=>{if(e.code==='KeyZ'||e.code==='KeyX')zi=0};
  addEventListener('keydown',keyh,true);addEventListener('keyup',keyu,true);
  let uiT=0;
- OV={live:true,console:true,exit:()=>{removeEventListener('keydown',keyh,true);removeEventListener('keyup',keyu,true);bcClose();exit()},update(ms){const dt=ms/1000;BC.zi=zi;bcUpdate(dt);
-  const cc=BC.cams[BC.opCam],v=cc.val,sz=bcSize(cc);const good=v>.75&&sz>.12&&sz<.6;BC.perf+=((good?1:v*.6)-BC.perf)*Math.min(1,dt*.9);W.jobPerf=BC.perf;
+ OV={live:true,console:true,exit:()=>{removeEventListener('keydown',keyh,true);removeEventListener('keyup',keyu,true);lensDetach();bcClose();exit()},update(ms){const dt=ms/1000;BC.zi=zi;bcUpdate(dt);
+  lensFrame();BC.lensT-=dt;if(BC.lensT<0&&BC.lensDone<2){BC.lensDone++;BC.lensT=rnd(50,110);const kind=W.raining?'rain':G.gig&&G.gig.venue==='stadium'?pick(['smudge','dust','confetti']):pick(['smudge','dust']);lensDirty(kind);toast({rain:'Rain on your lens.',smudge:'Somebody bumped your lens. Fingerprint on the glass.',dust:'Dust on the front element.',confetti:'Confetti dust on your lens.'}[kind]+' Wait for your tally to go off, then clean it.');beep(520,.12)}
+  const dirty=lensDirtyNow();const cc=BC.cams[BC.opCam],v=cc.val*(dirty?.6:1),sz=bcSize(cc);const good=!dirty&&v>.75&&sz>.12&&sz<.6;BC.perf+=((good?1:v*.6)-BC.perf)*Math.min(1,dt*.9);W.jobPerf=BC.perf;
   // director cuts to you sometimes: tally light
   BC.tal=(BC.tal||0)-dt;if(BC.tal<-rnd(6,12)){BC.tal=rnd(4,9)}
   uiT+=dt;if(uiT>.12){uiT=0;$('#crtc').textContent=bcTC();$('#vftal').classList.toggle('on',BC.tal>0);$('#vfz').textContent=Math.round(55/ cc.cam.fov*10)/10+'x';
-   $('#vfmsg').innerHTML=(BC.tal>0?'<b class="hot">You are on program. Keep it steady.</b> ':'')+(v<.3?'Find the action. Drag, or use the arrow keys.':sz<.12?'Too wide. Zoom in.':sz>.6?'Too tight. Zoom out.':'Good framing.')}}};
+   $('#vfmsg').innerHTML=(BC.tal>0?'<b class="hot">You are on program. Keep it steady.</b> ':'')+(dirty?(BC.tal>0?'Dirty lens. Hold until your tally goes off.':'Dirty lens. Clean it now while you are off air.'):v<.3?'Find the action. Drag, or use the arrow keys.':sz<.12?'Too wide. Zoom in.':sz>.6?'Too tight. Zoom out.':'Good framing.')}}};
 }
 function bcSize(c){const d=c.cam.position.distanceTo(_s);return (1.8/d)/(2*Math.tan(c.cam.fov*Math.PI/360))}
 function bcOperator(c,dt){
@@ -4107,6 +4108,36 @@ function hgIssueHelp(){const I=HG.issue;if(!I)return;I.helping=true;let miss=0;c
   say([{who:I.def.who,text:q.text,ch:q.ch.map(([t,ok,res])=>({t,fn:()=>{if(ok){if(res)say([{who:I.def.who,text:res}],()=>step(k+1));else step(k+1)}else{miss++;beep(260,.1);say([{who:I.def.who,text:res||'Hmm, that did not fix it.'}],()=>step(k))}}})).concat([{t:'Actually, I am off the clock. Keep hanging out.',fn:()=>{I.helping=false}}])}])};step(0)}
 
 
+
+/* ================= LENS CARE: dust, smudges and rain on the front element =================
+   The real routine: blow off grit with a blower first, then lens tissue with a drop of fluid,
+   circles from the center out. Wiping grit across the glass scratches it. Never wipe on air. */
+const LENS={cv:null,ctx:null,dust:0,init:0,tool:null,onAir:()=>false,onWipe:null,scratch:0,last:0};
+function lensAttach(host,onAir){const cv=document.createElement('canvas');cv.width=320;cv.height=180;cv.className='lensdirt';host.appendChild(cv);LENS.cv=cv;LENS.ctx=cv.getContext('2d');LENS.onAir=onAir||(()=>false);LENS.dust=0;LENS.init=0;LENS.tool=null;LENS.specks=[];
+ const at=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)/r.width*320,(e.clientY-r.top)/r.height*180]};let down=false,lp=null;
+ cv.onpointerdown=e=>{if(LENS.tool!=='tissue')return;down=true;lp=at(e);cv.setPointerCapture(e.pointerId);lensRub(lp,lp)};cv.onpointermove=e=>{if(!down)return;const p=at(e);lensRub(lp,p);lp=p};cv.onpointerup=cv.onpointercancel=()=>{down=false}}
+function lensDetach(){if(LENS.cv){const sp=LENS.cv.nextSibling;if(sp&&sp.className==='lensspecks')sp.remove();LENS.cv.remove()}LENS.cv=null;LENS.tool=null;LENS.specks=[];LENS.init=0}
+function lensDirty(kind){const c=LENS.ctx;if(!c)return;const R=Math.random;
+ if(kind==='dust'||kind==='confetti'){const n=kind==='dust'?55:30;for(let i=0;i<n;i++)LENS.specks.push({x:R()*320,y:R()*180,r:kind==='dust'?.6+R()*1.4:2+R()*3,c:kind==='dust'?`rgba(30,26,20,${.35+R()*.4})`:pick(['#d9a04a','#c8312b','#1f4fb0','#ecebe7','#5fd3ff'])});LENS.dust+=1}
+ else if(kind==='smudge'){for(let i=0;i<5+R()*4;i++){const x=60+R()*200,y=30+R()*120,rx=14+R()*30,ry=10+R()*22;const g=c.createRadialGradient(x,y,0,x,y,rx);g.addColorStop(0,'rgba(235,230,220,.26)');g.addColorStop(1,'rgba(235,230,220,0)');c.save();c.translate(x,y);c.rotate(R()*3);c.scale(1,ry/rx);c.translate(-x,-y);c.fillStyle=g;c.beginPath();c.arc(x,y,rx,0,7);c.fill();c.restore()}
+  c.strokeStyle='rgba(240,235,225,.18)';c.lineWidth=1;const fx=80+R()*160,fy=50+R()*80;for(let k=0;k<9;k++){c.beginPath();c.ellipse(fx,fy,6+k*2.2,4+k*1.6,.4,0,7);c.stroke()}}
+ else if(kind==='rain'){for(let i=0;i<26;i++){const x=R()*320,y=R()*180,r=2+R()*6;const g=c.createRadialGradient(x-r*.3,y-r*.3,0,x,y,r);g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(.6,'rgba(170,190,210,.25)');g.addColorStop(1,'rgba(60,70,80,.35)');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill()}}
+ lensDraw();LENS.init=Math.max(LENS.init,lensCount(true))}
+function lensDraw(){/* specks live on top of the smear layer and are drawn each frame */}
+function lensCount(force){if(!LENS.ctx)return 0;const now=performance.now();if(!force&&LENS.cc!=null&&now-LENS.ct<250)return LENS.cc;LENS.ct=now;LENS.cc=(()=>{const d=LENS.ctx.getImageData(0,0,320,180).data;let n=0;for(let i=3;i<d.length;i+=16)if(d[i]>14)n++;return n})();return LENS.cc}
+function lensLeft(){if(!LENS.ctx)return 0;const smear=LENS.init?lensCount()/LENS.init:0;return Math.max(smear,LENS.specks.length?1:0)}
+function lensDirtyNow(){return LENS.specks.length>0||(LENS.init&&lensCount()/LENS.init>.08)}
+function lensRub(a,b){const c=LENS.ctx;if(LENS.onAir()){LENS.onAir.warn&&LENS.onAir.warn();}if(LENS.specks.length){LENS.scratch++;if(performance.now()-LENS.last>1500){LENS.last=performance.now();toast('Grit on the glass. Use the blower before you wipe, or you will scratch the front element.');beep(220,.1)}return}
+ c.save();c.globalCompositeOperation='destination-out';c.lineCap='round';c.lineWidth=22;c.strokeStyle='rgba(0,0,0,.55)';c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();c.restore();LENS.ct=0;if(LENS.onWipe)LENS.onWipe()}
+function lensBlow(){if(!LENS.ctx)return;if(LENS.onAir()&&LENS.onAir.warn)LENS.onAir.warn();const k=Math.ceil(LENS.specks.length*.55);LENS.specks.sort(()=>Math.random()-.5).splice(0,Math.max(k,LENS.specks.length<6?LENS.specks.length:0));beep(140,.18);if(!LENS.specks.length)toast(LENS.init&&lensCount()/LENS.init>.08?'Grit is off. Now lens tissue, circles from the center out.':'Dust is off the glass.')}
+function lensFrame(){const cv=LENS.cv;if(!cv)return;cv.style.pointerEvents=LENS.tool==='tissue'?'auto':'none';cv.style.cursor=LENS.tool==='tissue'?'grab':'';
+ const c=LENS.ctx;if(!LENS.base){LENS.base=document.createElement('canvas');LENS.base.width=320;LENS.base.height=180}
+ // specks are drawn on a second canvas sitting on top
+ let sp=cv.nextSibling&&cv.nextSibling.className==='lensspecks'?cv.nextSibling:null;if(!sp){sp=document.createElement('canvas');sp.width=320;sp.height=180;sp.className='lensspecks';cv.after(sp)}const s=sp.getContext('2d');s.clearRect(0,0,320,180);LENS.specks.forEach(p=>{s.fillStyle=p.c;s.beginPath();s.arc(p.x,p.y,p.r,0,7);s.fill()});
+ const left=lensLeft();cv.style.filter=left>.08?'blur(.6px)':''}
+function lensTools(){return `<span class="lenstools"><button data-lens="blow">💨 Blower</button><button data-lens="tissue">🧻 Lens tissue</button></span>`}
+function lensWire(root){root.querySelectorAll('[data-lens]').forEach(b=>b.onclick=()=>{const t=b.dataset.lens;if(t==='blow'){lensBlow();return}LENS.tool=LENS.tool==='tissue'?null:'tissue';root.querySelectorAll('[data-lens=tissue]').forEach(x=>x.classList.toggle('on',LENS.tool==='tissue'));if(LENS.tool==='tissue')toast(TOUCH?'Rub the picture in circles to wipe.':'Drag across the picture in circles to wipe.')})}
+
 /* ================= MERIDIAN M8 DIGITAL CONSOLE (fictional model, real behavior) =================
    Every knob drives a real Web Audio node: preamp gain, high-pass, 4-band EQ, compressor, pan, fader,
    aux sends (pre-fader, for monitors), DCAs and the main bus. A synthesized band plays through it,
@@ -4391,6 +4422,7 @@ const CO_SHOTS={
  gtr:{call:'Camera 2, find the guitar player. Medium shot.',who:'gtr',ck:()=>{const r=coFrameOf(CO.peeps.gtr);if(Math.abs(r.cx)>.25)return 'Center the guitar player.';if(r.hf<1)return 'Too wide. Waist up.';return r.hf>2.6?'Too tight for a medium.':''}}};
 const CO_TASKS=[
  {t:'White balance',d:'The stage is lit with tungsten. Set the color temperature to match the light (around 3200 K) so skin looks right.',ck:()=>CO.K>=3000&&CO.K<=3400?'':'Set color temperature between 3000 K and 3400 K.'},
+ {t:'Clean the lens',d:'Dust and a fingerprint on the front element. The real routine: blower first to get the grit off, then lens tissue in small circles from the center out. Never wipe grit across the glass.',dirt:['dust','smudge'],ck:()=>LENS.specks.length?'Blow the dust off first.':lensDirtyNow()?'Still smudged. Keep wiping in circles.':''},
  {t:'Expose the shot',d:'Get the exposure meter to zero (within half a stop). Keep the shutter at 1/60 for this 30p show and gain at 6 dB or less. Use iris and ND.',ck:()=>{const s=coStops();if(CO.shut<50||CO.shut>100)return 'Shutter should be 1/60 (1/50 to 1/100 is acceptable).';if(CO.gain>6)return 'Too much gain. You are adding noise. Open the iris or drop ND instead.';return Math.abs(s)<=.5?'':`Exposure is ${s>0?'+':''}${s.toFixed(1)} stops.`}},
  {t:'Set focus the broadcast way',d:'Zoom all the way in on the singer\'s face (at least 120 mm), focus sharp on her eyes, then zoom back out. A good lens holds focus through the zoom.',ck:()=>CO.bf?'':(CO.f<120?'Zoom in to at least 120 mm first.':'Focus sharp on her, then press Check.'),hook:()=>{if(CO.f>=120&&coBlurPx(coSubDist([coSinger().x,coSinger().y+1.6,coSinger().z]))<1.2)CO.bf=true}},
  {t:'Take the calls',d:'The director calls shots. You are 37 m from the stage, so tight shots need the 2x extender (it costs 2 stops of light). Frame it, press Ready, and when your tally goes red you are on air. Hold it steady and in focus until the director moves on.',calls:['wide','med','tight','gtr']},
@@ -4400,7 +4432,7 @@ function coHTML(){const T=CO_TASKS[CO.task];return `<div id="covf"><div class="c
  <div class="co-bar"><span id="coinfo"></span><span class="co-meter"><i id="coexp"></i></span><span id="cozeb"></span></div>
  <div class="co-task">${T?`<b>${CO.task+1}/${CO_TASKS.length} · ${esc(T.t)}</b><span>${esc(T.d)}</span><span id="cohint" style="color:var(--accent)"></span>${T.calls||T.follow?`<button id="costart" class="primary">${T.follow?'Start':'Start the calls'}</button><button id="coready">Ready</button>`:`<button id="cock" class="primary">Check</button>`}`:'<b>Camera lessons done.</b><span>Practice your shots.</span>'}<button id="cox">Close</button></div>
  <div class="co-ctl">${[['Zoom','zw','W','zt','T'],['Focus','fn','Near','ff','Far'],['Iris','io','Open','ic','Close'],['Gain','g-','−','g+','+'],['WB','k-','Cooler K−','k+','K+']].map(([n,a,al,b,bl])=>`<div class="co-g"><span>${n}</span><button data-c="${a}">${al}</button><button data-c="${b}">${bl}</button></div>`).join('')}
- <div class="co-g"><span>EXT</span><button data-c="ext">2x extender</button></div><div class="co-g"><span>ND</span><button data-c="nd">Cycle ND</button></div><div class="co-g"><span>Shutter</span><button data-c="sh">Cycle</button></div><div class="small muted">Drag the picture or use WASD / arrows to pan and tilt</div></div>`}
+ <div class="co-g"><span>EXT</span><button data-c="ext">2x extender</button></div><div class="co-g"><span>Lens</span>${lensTools()}</div><div class="co-g"><span>ND</span><button data-c="nd">Cycle ND</button></div><div class="co-g"><span>Shutter</span><button data-c="sh">Cycle</button></div><div class="small muted">Drag the picture or use WASD / arrows to pan and tilt</div></div>`}
 function coUI(){let R=$('#coroot');if(!R){R=document.createElement('div');R.id='coroot';document.body.appendChild(R)}R.hidden=false;R.innerHTML=coHTML();
  const rep=(el,fn)=>{let t=null;const go=()=>{fn();t=setTimeout(go,t?45:300)};el.onpointerdown=e=>{e.preventDefault();go()};el.onpointerup=el.onpointerleave=el.onpointercancel=()=>{clearTimeout(t);t=null}};
  R.querySelectorAll('[data-c]').forEach(b=>{const c=b.dataset.c;const fn=()=>{if(c==='zw')CO.f=Math.max(8.5,CO.f/1.05);if(c==='zt')CO.f=Math.min(CO.ext?340:170,CO.f*1.05);if(c==='ext'){CO.ext=!CO.ext;CO.f=CO.ext?Math.min(340,CO.f*2):Math.max(8.5,CO.f/2)}if(c==='fn')CO.focus=Math.max(.8,CO.focus/1.04);if(c==='ff')CO.focus=Math.min(120,CO.focus*1.04);
@@ -4408,15 +4440,18 @@ function coUI(){let R=$('#coroot');if(!R){R=document.createElement('div');R.id='
   if(c==='nd')CO.nd=(CO.nd+1)%4;if(c==='sh')CO.shut=CO_SHUT[(CO_SHUT.indexOf(CO.shut)+1)%CO_SHUT.length]};
   if(['zw','zt','fn','ff','k-','k+'].includes(c))rep(b,fn);else b.onclick=fn});
  const vf=$('#covf');vf.onpointerdown=e=>{vf.setPointerCapture(e.pointerId);let lx=e.clientX,ly=e.clientY;vf.onpointermove=m=>{const k=coVfov(CO.f)/innerHeight*Math.PI/180;CO.vy-=(m.clientX-lx)*k*.9/Math.max(.016,CO.dt||.016)*.06;CO.vp-=(m.clientY-ly)*k*.9/Math.max(.016,CO.dt||.016)*.06;lx=m.clientX;ly=m.clientY}};vf.onpointerup=()=>{vf.onpointermove=null};
+ if(LENS.cv&&LENS.host==='co'){const sp=LENS.cv.nextSibling;$('#covf').appendChild(LENS.cv);if(sp&&sp.className==='lensspecks')$('#covf').appendChild(sp)}else{lensDetach();lensAttach($('#covf'),()=>CO.tally===2);LENS.host='co';LENS.onAir.warn=()=>{if(!CO.warned){CO.warned=1;CO.miss++;toast('Never wipe the lens while your tally is red. You are on air.');setTimeout(()=>CO.warned=0,3000)}}}lensWire(R);
+ {const T_=CO_TASKS[CO.task];if(T_&&T_.dirt&&CO.dirtied!==CO.task){CO.dirtied=CO.task;T_.dirt.forEach(lensDirty)}}
  const ck=$('#cock');if(ck)ck.onclick=coCheck;const st=$('#costart');if(st)st.onclick=coStartCalls;const rd=$('#coready');if(rd)rd.onclick=coReady;$('#cox').onclick=coClose}
 function coCheck(){const T=CO_TASKS[CO.task];const h=T.ck();if(h){$('#cohint').textContent=h;CO.miss++;beep(260,.12);return}beep(990,.12);toast('Done: '+T.t);CO.task++;coUI()}
 function coSay(t){$('#cocall').textContent='Director: '+t;speakLine(t,{voice:hostVoice('director',1)},()=>{})}
 function coStartCalls(){const T=CO_TASKS[CO.task];if(T.follow){CO.walk=CO.t;CO.tally=2;CO.follow={on:0,tot:0,start:CO.t};coSay('Stay with her. You are on air.');return}CO.queue=T.calls.slice();CO.score=0;coNext()}
-function coNext(){const k=CO.queue&&CO.queue.shift();CO.tally=0;if(!k){const ok=CO.score>=3;coSay(ok?'Nice work, camera 2. Clear.':'Clear. Let\'s run those again.');if(ok){CO.task++;setTimeout(coUI,1200)}else setTimeout(()=>{CO.queue=null;coUI()},1500);return}CO.call=k;CO.tally=1;coSay(CO_SHOTS[k].call)}
-function coReady(){if(!CO.call)return;const h=CO_SHOTS[CO.call].ck();const who=CO_SHOTS[CO.call].who;const sharp=who?coBlurPx(coSubDist(coSubPos(who)))<1.6:true;if(h||!sharp){$('#cohint').textContent=h||'It is soft. Fix your focus.';CO.miss++;beep(260,.1);return}
+function coNext(){if(CO.queue&&CO.queue.length===2&&!CO.smudged){CO.smudged=1;CO.tally=0;lensDirty(pick(['smudge','dust']));CO.waitClean=true;coSay('Camera 2, you have something on your lens. Clean it now, I am staying off you.');$('#cohint').textContent='Blower first if there is dust, then tissue. Your tally is off, so you are safe to clean.';return}
+ const k=CO.queue&&CO.queue.shift();CO.tally=0;if(!k){const ok=CO.score>=3;coSay(ok?'Nice work, camera 2. Clear.':'Clear. Let\'s run those again.');if(ok){CO.task++;setTimeout(coUI,1200)}else setTimeout(()=>{CO.queue=null;coUI()},1500);return}CO.call=k;CO.tally=1;coSay(CO_SHOTS[k].call)}
+function coReady(){if(CO.waitClean){$('#cohint').textContent='Clean your lens first.';return}if(!CO.call)return;if(lensDirtyNow()){$('#cohint').textContent='Your lens is dirty. Clean it before you go on air.';return}const h=CO_SHOTS[CO.call].ck();const who=CO_SHOTS[CO.call].who;const sharp=who?coBlurPx(coSubDist(coSubPos(who)))<1.6:true;if(h||!sharp){$('#cohint').textContent=h||'It is soft. Fix your focus.';CO.miss++;beep(260,.1);return}
  coSay('Take two.');CO.tally=2;CO.hold={t:0,bad:0};$('#cohint').textContent='You are on air. Hold it steady.'}
 function coSubPos(who){const p=CO.peeps[who].g.position;return [p.x,p.y+1.6,p.z]}
-function coFrame(dt){if(!CO.on)return;CO.t+=dt;CO.dt=dt;coAnimPeople(dt);const ax=axes();const sl=Math.max(.15,Math.min(1,20/CO.f));CO.vy+=(-ax.x)*dt*1.6*sl;CO.vp+=(-ax.y)*dt*1.1*sl;
+function coFrame(dt){if(!CO.on)return;CO.t+=dt;lensFrame();if(CO.waitClean&&!lensDirtyNow()){CO.waitClean=false;coSay('Thanks, two. Back to it.');setTimeout(coNext,1600)}CO.dt=dt;coAnimPeople(dt);const ax=axes();const sl=Math.max(.15,Math.min(1,20/CO.f));CO.vy+=(-ax.x)*dt*1.6*sl;CO.vp+=(-ax.y)*dt*1.1*sl;
  CO.vy*=Math.pow(.02,dt);CO.vp*=Math.pow(.02,dt);CO.yaw+=CO.vy*dt;CO.pitch=clamp(CO.pitch+CO.vp*dt,-.6,.4);
  const fv=coVfov(CO.f);if(CO.fov0==null)CO.fov0=camera.fov;camera.fov=fv;camera.updateProjectionMatrix();camera.position.set(...CO.pos);camera.rotation.set(CO.pitch,CO.yaw,0,'YXZ');
  const stops=coStops();renderer.toneMappingExposure*=Math.pow(2,clamp(stops,-4,4)*.85);
@@ -4430,7 +4465,7 @@ function coFrame(dt){if(!CO.on)return;CO.t+=dt;CO.dt=dt;coAnimPeople(dt);const a
  if(CO.follow){const r=coFrameOf(CO.peeps.singer);CO.follow.tot+=dt;if(Math.abs(r.cx)<.25&&r.hf>1&&r.hf<2.8&&coBlurPx(coSubDist(coSubPos('singer')))<2.2)CO.follow.on+=dt;$('#cohint').textContent=`On her ${Math.round(100*CO.follow.on/Math.max(.1,CO.follow.tot))}% of the time`;
   if(CO.t-CO.follow.start>14){const pct=CO.follow.on/CO.follow.tot;CO.walk=null;CO.tally=0;const f=CO.follow;CO.follow=null;if(pct>=.7){coSay('Beautiful. Clear.');CO.task++;setTimeout(()=>{coUI();if(CO.onDone){const d=CO.onDone;CO.onDone=null;d(CO.miss)}},1200)}else{coSay(`You were on her ${Math.round(pct*100)} percent of the time. Again.`);CO.miss++}}}}
 function coOpen(onDone){coPeople();CO.on=true;CO.onDone=onDone||null;if(CO.task===0){CO.yaw=Math.atan2(-(144-CO.pos[0]),-(410-CO.pos[2]));CO.pitch=-.03}coUI();OV={live:false,update(){if(just('b'))coClose()}};toast('You are on Camera 2. Wear the headset: the director calls your shots.')}
-function coClose(){CO.on=false;CO.tally=0;CO.walk=null;CO.follow=null;const R=$('#coroot');if(R)R.hidden=true;renderer.domElement.style.filter='';if(CO.fov0!=null){camera.fov=CO.fov0;camera.updateProjectionMatrix()}OV=null}
+function coClose(){CO.on=false;lensDetach();LENS.host=null;CO.dirtied=null;CO.tally=0;CO.walk=null;CO.follow=null;const R=$('#coroot');if(R)R.hidden=true;renderer.domElement.style.filter='';if(CO.fov0!=null){camera.fov=CO.fov0;camera.updateProjectionMatrix()}OV=null}
 TRAIN_JOBS.push({id:'camop',n:'Operate a broadcast camera',ic:'📹',stat:'CAM',xp:80,blurb:'White balance, exposure, focus, framing on the director\'s calls, following talent.',
  intro:'You are Camera 2 tonight, on the riser in the house. The band is on stage. Set up your camera, then take the director\'s calls.',
  steps:[{k:'get',at:'cam',l:'Get on the camera',t:'Get on Camera 2 in the house'},{k:'tool',tool:'camop',at:'cam',l:'Run Camera 2',t:'Set up the camera and take the calls',why:'Balance, expose and focus before the show. Then frame fast, hold steady on air, and stay with the talent.'}]});
@@ -4440,3 +4475,5 @@ window.__PL=PL;window.__HG=HG;window.__hang=hangEnter;window.__hgHelp=()=>hgIssu
 window.__LIFE=LIFE;
 window.__setCam=y=>{CAM.yaw=y};
 window.__acad={sit:()=>acadSit(),left:()=>orientLeft()};
+window.__LENS=LENS;window.__lensCount=()=>[LENS.specks.length,LENS.init?lensCount()/LENS.init:0];
+window.__lensRub=(a,b)=>lensRub(a,b);
