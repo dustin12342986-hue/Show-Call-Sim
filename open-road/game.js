@@ -99,13 +99,13 @@ const VEN={
  stadium:{name:'the stadium',dock:[298,396,332,436],center:[384,384],st:{power:[330,396],foh:[404,355],stage:[364,412],client:[412,413],craft:[310,372],cam0:[384,354],cam1:[328,384],cam2:[440,384],cam3:[388,413]}},
  theater:{name:'the performing arts center',dock:[110,461,144,490],center:[144,432],st:{power:[128,455],foh:[144,452],stage:[144,418],client:[160,419],craft:[171,457],cam0:[153,452],cam1:[116,432],cam2:[172,432],cam3:[117,408],spot:[163,454]}},
  rental:{name:'the rental house',st:{rental:[432,183]}},
- coffee:{name:'the coffee shop',st:{coffee:[240,183]}},
- diner:{name:'the Sunrise Diner',st:{diner:[336,183]}},
- pool:{name:'Pine Street Billiards',st:{pool:[336,279]}},
- academy:{name:'the ADV Media Academy',st:{academy:[144,279]}}
+ coffee:{name:'the coffee shop',st:{coffee:[240,173.4]}},
+ diner:{name:'the Sunrise Diner',st:{diner:[336,173.4]}},
+ pool:{name:'Pine Street Billiards',st:{pool:[336,269.4]}},
+ academy:{name:'the ADV Media Academy',st:{academy:[144,269.4]}}
 };
 Object.assign(STLABEL,{rental:'Rental house counter',coffee:'Coffee shop',diner:'Sunrise Diner',pool:'Pine Street Billiards',academy:'ADV Media Academy',cage:'Gear cage',ramp:'Back of the truck',ctrl:'Truck side door'});
-const GPSLIST=[['shop','The shop',[144,170]],['stadium','Stadium',[315,415]],['theater','Performing arts center',[127,472]],['rental','Rental house',[432,186]],['coffee','Coffee shop',[240,186]],['diner','Sunrise Diner',[336,186]],['pool','Pine Street Billiards',[336,282]],['academy','ADV Media Academy',[144,282]]];
+const GPSLIST=[['shop','The shop',[144,170]],['stadium','Stadium',[315,415]],['theater','Performing arts center',[127,472]],['rental','Rental house',[432,186]],['coffee','Coffee shop',[240,176]],['diner','Sunrise Diner',[336,176]],['pool','Pine Street Billiards',[336,272]],['academy','ADV Media Academy',[144,272]]];
 
 /* ================= STATE ================= */
 let G=null,W=null,OV=null,DLG=null;
@@ -271,7 +271,7 @@ function buildCity(){
   if(key==='1,2'){buildStore(cx,cz+21,'ACADEMY','#b8862f',30);lots=[[-20,-20],[20,-20]]}
   if(Math.random()<.25&&lots.length===4){const h=rnd(40,110),w=rnd(56,66);tower(cx,cz,w,w,h);continue}
   lots.forEach(([ox,oz])=>{const w=rnd(24,34),d=rnd(24,34),dist=Math.hypot(cx-288,cz-288),h=Math.max(10,rnd(12,64)-dist*.05);tower(cx+ox,cz+oz,w,d,h)});
-  [[-36.5,-36.5],[36.5,36.5],[-36.5,36.5],[36.5,-36.5],[0,-36.5],[0,36.5]].forEach(([ox,oz])=>{if(Math.random()<.7)tree(cx+ox,cz+oz,.8)});
+  [[-36.5,-36.5],[36.5,36.5],[-36.5,36.5],[36.5,-36.5],[0,-36.5]].forEach(([ox,oz])=>{if(Math.random()<.7)tree(cx+ox,cz+oz,.8)});
  }
  buildStadium();
  const S2=(NN-1)*P;col(-60,-60,S2+60,-40);col(-60,S2+40,S2+60,S2+60);col(-60,-60,-40,S2+60);col(S2+40,-60,S2+60,S2+60);
@@ -291,7 +291,9 @@ function tower(x,z,w,d,h){
 function sign(text,bg){return new THREE.MeshStandardMaterial({map:canvasTex(512,128,(c)=>{c.fillStyle=bg;c.fillRect(0,0,512,128);c.fillStyle='#f2efe8';c.font='bold 74px system-ui';c.textAlign='center';c.fillText(text,256,92)}),emissive:0xffffff,emissiveMap:null,emissiveIntensity:.15,roughness:.6})}
 function buildStore(cx,cz,label,col1,w=22){const d=14,h=6.5;bGeo(M.brick,roundedBox(w,h,d,.15,1),cx,h/2,cz);col(cx-w/2,cz-d/2,cx+w/2,cz+d/2);bBox(M.glass,w*.62,2.8,.12,cx,1.7,cz+d/2+.02);bBox(M.trim,w+.3,.4,d+.3,cx,h,cz);
  const aw=new THREE.Mesh(new THREE.CylinderGeometry(1,1,w*.7,16,1,false,0,Math.PI),mc(col1,.9));aw.rotation.z=Math.PI/2;aw.scale.set(1,1,.9);aw.position.set(cx,3.6,cz+d/2+.2);aw.castShadow=true;scene.add(aw);
- const s=new THREE.Mesh(new THREE.PlaneGeometry(8,2),sign(label,col1));s.position.set(cx,h-1.2,cz+d/2+.05);scene.add(s)}
+ const s=new THREE.Mesh(new THREE.PlaneGeometry(8,2),sign(label,col1));s.position.set(cx,h-1.2,cz+d/2+.05);scene.add(s);
+ const fz=cz+d/2;bBox(mc('#1d1d1f',.5,.4),1.9,2.75,.14,cx,1.62,fz+.09);bBox(mc('#9fb7c4',.1,.2),1.5,2.3,.05,cx,1.5,fz+.17);bBox(mc('#c9a865',.3,.8),.06,.5,.08,cx+.55,1.4,fz+.22);bBox(mc('#2a2a2e',.6),2.2,.12,1.2,cx,.3,fz+.65);
+ const op=new THREE.Mesh(new THREE.PlaneGeometry(.9,.32),new THREE.MeshBasicMaterial({map:canvasTex(128,46,c=>{c.fillStyle='#120a0a';c.fillRect(0,0,128,46);c.fillStyle='#ff5a4a';c.font='bold 30px Arial';c.textAlign='center';c.fillText('OPEN',64,34)}),toneMapped:false}));op.position.set(cx-1.6,2.3,fz+.08);scene.add(op)}
 function wallsBox(x0,z0,x1,z1,h,mat,doors){
  const t=.6;const seg=(ax,az,bx,bz)=>{const w=Math.abs(bx-ax)||t,d=Math.abs(bz-az)||t;bBox(mat,w,h,d,(ax+bx)/2,h/2,(az+bz)/2);col((ax+bx)/2-w/2,(az+bz)/2-d/2,(ax+bx)/2+w/2,(az+bz)/2+d/2)};
  seg(x0,z0,x1,z0);seg(x0,z0,x0,z1);seg(x1,z0,x1,z1);
@@ -1016,7 +1018,9 @@ function second(){
  }
  if(W.gps&&(!W.routePts||W.secs%2===0)){const x=W.p.inTruck?TRUCK.x:W.p.x,z=W.p.inTruck?TRUCK.z:W.p.z;W.routePts=route(x,z,W.gps.x,W.gps.z);const d=Math.hypot(W.gps.x-x,W.gps.z-z);if(d<14&&!['drive','return'].includes(W.phase)){}$('#gps').textContent=`GPS · ${W.gps.name} · ${(d/1609).toFixed(2)} mi`}else if(!W.gps){W.routePts=null;$('#gps').textContent=''}
 }
-function ambient(dt){updateTraffic(dt);lifeUpdate(dt)}
+function ambient(dt){updateTraffic(dt);lifeUpdate(dt);walkIn(dt)}
+function walkIn(dt){if(!W||W.inside||W.p.inTruck||OV||DLG||!built)return;W.wiCD=Math.max(0,(W.wiCD||0)-dt);if(W.wiCD>0)return;const ax=axes();if(Math.hypot(ax.x,ax.y)<.3)return;
+ for(const id of ['coffee','diner','pool','academy']){const H=HANG[id];if(!H)continue;const d=H.door;if(Math.hypot(W.p.x-d[0],W.p.z-(d[1]-.9))<1.1){W.wiCD=4;hangEnter(id);return}}}
 const tmpV=new THREE.Vector3();
 function render3d(dt){
  const p=W.p,T=TRUCK,night=updateSky();
@@ -3786,9 +3790,9 @@ window.__TR.PA=PA;
 const hgLook=(shirt)=>({skin:pick(SKINS),hair:pick(HAIRS),style:rnd(0,3),shirt:shirt||pick(['#5b7fa8','#7f9a7a','#b07a6a','#c9a865','#6b5b8a','#3d4a63','#a8a39a'])});
 const HG={built:{},inside:null,col:[],back:null,cozy:false,t:0,lights:[],peeps:[],seen:{}};
 const HANG={
- coffee:{name:'Grounded Coffee',o:[-240,440],door:[240,183],open:[6*60,22*60],
+ coffee:{name:'Grounded Coffee',o:[-240,440],door:[240,173.4],open:[6*60,22*60],
   menu:[['Drip coffee',3,35,0],['Latte',5,45,0],['Cold brew',5,50,0],['Breakfast taco',6,30,1],['Blueberry muffin',4,20,0]]},
- diner:{name:'Sunrise Diner',o:[-240,520],door:[336,183],open:[0,24*60],
+ diner:{name:'Sunrise Diner',o:[-240,520],door:[336,173.4],open:[0,24*60],
   menu:[['Waffle plate',9,40,1],['Two eggs and bacon',8,35,1],['Hash browns',4,20,0],['Coffee, bottomless',2,25,0],['Pecan pie slice',5,20,0],['The crew special',12,60,1]]}};
 const DINER_STORIES=[
  ['Rosa','First broadcast I ever worked, the director said ready two and I punched two. Live. Ten minutes early. Learn the difference between ready and take before anything else.'],
@@ -3881,7 +3885,7 @@ function hangEnter(id){const H=HANG[id];if(!W||!H)return;if(W.p.inTruck)return;c
  fadeTo(H.name,()=>{HG.st=HG.st||{};if(!HG.built[id])HG.built[id]=id==='coffee'?buildCoffee():id==='pool'?buildPool():id==='academy'?buildAcademy():buildDiner();HG.built[id].visible=true;HG.col.forEach(c=>COL.push(c));
   HG.cam=null;HG.back={x:W.p.x,z:W.p.z,yaw:W.p.yaw,ear:RADIO.ear};HG.inside=id;W.inside=id;const d=HG.st[id].door;W.p.x=d[0];W.p.z=d[1]-.6;W.p.yaw=Math.PI;CAM.yaw=0;
   if(id==='diner'||id==='pool')RADIO.ear=true;HG.nextIssue=null;setTasks();hud(true);if(id==='academy'){setTimeout(()=>lifeSay({P:HG.instructor},orientLeft().length?'Welcome in. Grab the open desk up front.':'Hey, good to see you. Take a seat.'),900)}else toast(id==='diner'?'Smells like coffee and waffles. The crew booth is in the back.':id==='pool'?'Click of balls and a band checking in the corner. Table one is open.':'Warm in here. Order at the counter or grab a seat by the window.')})}
-function hangLeave(){const id=HG.inside;if(!id)return;stopCozy();HG.seated=null;if(PL.on)plClose();hgIssueClear();fadeTo('Back outside',()=>{HG.built[id].visible=false;HG.col.forEach(c=>{const i=COL.indexOf(c);if(i>=0)COL.splice(i,1)});const b=HG.back;W.p.x=b.x;W.p.z=b.z+1.2;W.p.yaw=0;RADIO.ear=b.ear;HG.inside=null;W.inside=null;setTasks();hud(true)})}
+function hangLeave(){const id=HG.inside;if(!id)return;stopCozy();HG.seated=null;if(PL.on)plClose();hgIssueClear();fadeTo('Back outside',()=>{HG.built[id].visible=false;HG.col.forEach(c=>{const i=COL.indexOf(c);if(i>=0)COL.splice(i,1)});const b=HG.back;W.p.x=b.x;W.p.z=Math.max(b.z,HANG[id].door[1])+1.6;W.p.yaw=0;W.wiCD=3;RADIO.ear=b.ear;HG.inside=null;W.inside=null;setTasks();hud(true)})}
 function hangPay(cost){const k=G.mode==='owner'?'cash':'money';if((G[k]||0)<cost){const day=Math.floor(W.clock/1440)+':'+(G.day||0);if(HG.comp!==day){HG.comp=day;toast('Short on cash? This one is on the house.');return true}toast('Not enough cash for that.');return false}G[k]-=cost;save();hud(true);return true}
 function hangOrder(id){const H=HANG[id];say([{who:id==='diner'?'Server':id==='pool'?'Bartender':'Barista',text:id==='diner'?'What can I get you, hon?':id==='pool'?'What\'ll it be?':'Hey! What are we having?',ch:H.menu.map(([n,c,e,fed])=>({t:`${n} · $${c}`,fn:()=>{if(!hangPay(c))return;W.p.energy=Math.min(100,W.p.energy+e);if(fed){W.p.fed=Math.max(W.p.fed||0,900);}beep(660,.12);toast(`${n}. Energy +${e}${fed?'. Well fed: you tire out slower for a while.':''}`)}})).concat([{t:'Just looking',fn:()=>{}}])}])}
 function hangStory(){const s=DINER_STORIES[(HG.si=(HG.si||0)+1)%DINER_STORIES.length];const first=!HG.seen[s[1]];HG.seen[s[1]]=1;say([{who:s[0]+' · crew booth',text:s[1]}],()=>{if(first){xp(5,'Crew stories');}})}
@@ -3917,7 +3921,7 @@ function hangTasks(T){const id=HG.inside,H=HANG[id];T.push({t:H.name});if(id==='
  T.push({t:'Leave through the front door'})}
 
 /* ================= PINE STREET BILLIARDS: a pool hall with a real 8-ball table ================= */
-HANG.pool={name:'Pine Street Billiards',o:[-240,610],door:[336,279],open:[11*60,1440],
+HANG.pool={name:'Pine Street Billiards',o:[-240,610],door:[336,269.4],open:[11*60,1440],
  menu:[['Fountain soda',2,15,0],['Basket of wings',9,35,1],['Loaded nachos',7,30,1],['Coffee',2,25,0],['Pretzel bites',5,20,0]]};
 function buildPool(){const g=new THREE.Group(),[ox,oz]=HANG.pool.o;scene.add(g);
  const fl=new THREE.MeshStandardMaterial({map:TX.wood,color:0x5a3e2a,roughness:.55});hgRoom(g,HANG.pool.o,20,14,4.2,fl,'#3b302b','pool');
@@ -3992,7 +3996,7 @@ function plCpu(){if(!PL.on||PL.phase!=='aim'||PL.turn!=='cpu')return;plLouMake()
 
 
 /* ================= ADV MEDIA ACADEMY: a real classroom you walk into ================= */
-HANG.academy={name:'ADV Media Academy',o:[-240,700],door:[144,279],open:[7*60,22*60],menu:[]};
+HANG.academy={name:'ADV Media Academy',o:[-240,700],door:[144,269.4],open:[7*60,22*60],menu:[]};
 const ORIENT=['safety','wrap'];
 function orientLeft(){if(!G||!G.needOrient)return [];return ORIENT.filter(id=>!((G.academy||{})[id]||{}).done)}
 function buildAcademy(){const g=new THREE.Group(),[ox,oz]=HANG.academy.o;scene.add(g);
